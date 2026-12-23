@@ -25,6 +25,8 @@ jobs:
       - run: cp LICENSE NOTICE src/
       # cada publicación lleva su propio sello: así los teléfonos notan que hay una versión nueva
       - run: sed -i "s/const SELLO = ''/const SELLO = '${GITHUB_SHA::10}'/" src/sw.js
+      - run: sed -i "s/sello: ''/sello: '${GITHUB_SHA::7}'/" src/app/creditos.js
+      - run: grep -q "sello: '[0-9a-f]" src/app/creditos.js && grep -q "SELLO = '[0-9a-f]" src/sw.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -2,6 +2,15 @@
 
 Las versiones siguen el [versionado semántico](https://semver.org/lang/es/).
 
+## 1.1.2
+
+- El aviso de versión nueva sale solo en la pantalla principal, con un botón «Actualizar». La app también pregunta al volver a ella, sin tener que cerrarla.
+- «Ajustes» lleva su nombre: antes era un engranaje sin texto.
+- La versión en uso se ve en la pantalla principal, y con su código exacto en Ajustes y «Acerca de».
+- Botón «Buscar versión nueva» en Ajustes.
+- Corregido: a veces «Usar la versión nueva» no recargaba la app.
+- Los nombres del equipo, en «Acerca de».
+
 ## 1.1.1
 
 - Corregido: en iPhone no se podía exportar. El teléfono solo deja compartir en el instante de un toque, y la app tardaba más preparando el fichero. Ahora lo prepara primero y después ofrece «Compartir o guardar».

@@ -24,6 +24,8 @@ Un proyecto abierto de [OpenOpitas](https://github.com/openopitas) · [English](
 
 Es gratis, no pide cuenta ni pasa por una tienda, y después funciona sin internet. No tienes que descargar nada de esta página de GitHub.
 
+**¿Ya la tienes?** Cuando hay una versión nueva, la app lo avisa en la pantalla principal. Si no te aparece, mira [cómo actualizarla](docs/continuidad.md#si-usas-la-app).
+
 ¿La quieres en un salón o junto al microscopio? [Imprime la hoja con el código](https://openopitas.github.io/opitascopio/hoja.html).
 
 <br clear="right">
@@ -119,6 +121,7 @@ Buscamos sobre todo **microscopios distintos**: cuéntanos cómo te fue con el t
 | [Pruebas](docs/pruebas.md) | Cómo comprobar un cambio y qué resultados hay |
 | [Privacidad](docs/privacidad.md) | Qué se guarda, dónde, y qué cuidar con láminas de pacientes |
 | [Guía técnica](AGENTS.md) | Mapa del código y reglas para cambiarlo |
+| [Para que dure](docs/continuidad.md) | Actualizar la app, no perder láminas y continuar el proyecto dentro de años |
 | [Mantenimiento](docs/mantenimiento.md) | Publicar versiones y administrar el repositorio |
 
 ## Créditos y licencia

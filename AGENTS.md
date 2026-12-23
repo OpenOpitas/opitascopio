@@ -63,6 +63,10 @@ node herramientas/ver-video.mjs video.mov    # voz a texto e imágenes de cada m
 
 `ver-video` necesita `herramientas/equipo.json`: se copia `equipo-ejemplo.json` y se pone la ruta de un Python con `av numpy pillow torch transformers` y la del modelo `openai/whisper-large-v3-turbo`. Lo marcado «dudoso» puede ser un invento del modelo.
 
+## Que el proyecto dure
+
+[docs/continuidad.md](docs/continuidad.md): qué puede dejar de funcionar con los años y dónde se arregla, cómo cambiar de sitio y cómo pasarle el proyecto a alguien más.
+
 ## Comprobar un cambio
 
 La tabla está en [docs/pruebas.md](docs/pruebas.md). Lo mínimo: `npm test`, y si cambia el motor, `/pruebas/banco.html` con tres semillas. Una foto mal puesta sin aviso es el peor fallo posible.

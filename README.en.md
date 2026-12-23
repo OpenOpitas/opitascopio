@@ -24,6 +24,8 @@ An open project by [OpenOpitas](https://github.com/openopitas) · [Español](REA
 
 It is free, needs no account or app store, and then works offline. You do not have to download anything from this GitHub page.
 
+**Already have it?** The app announces new versions on its main screen. How to update, and how to keep the project alive over the years: [continuity guide (Spanish)](docs/continuidad.md).
+
 <br clear="right">
 
 ## What it is

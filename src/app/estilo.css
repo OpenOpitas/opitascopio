@@ -295,3 +295,15 @@ input[type=file]{position:absolute;opacity:0;pointer-events:none}
 a.b { text-decoration: none; }
 .listaImagen { display: block; max-width: 100%; max-height: 32vh; margin: 0 auto 8px; border-radius: 10px;
   -webkit-touch-callout: default; }
+
+/* ---------- Ajustes con nombre y aviso de versión nueva ---------- */
+.aAjustes { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 22px;
+  background: var(--hema3); color: var(--hema); font-size: 15px; font-weight: 650; }
+.aAjustes svg.i { width: 20px; height: 20px; }
+.novedad { display: flex; align-items: center; gap: 12px; margin: 4px 16px 10px; padding: 12px 12px 12px 16px;
+  border-radius: 16px; background: var(--hema); color: #fff; }
+.novedad span { flex: 1; }
+.novedad small { display: block; font-size: 14px; color: #d3caee; }
+.novedad button { min-height: 44px; padding: 0 18px; border-radius: 14px; background: #fff; color: var(--hema);
+  font-weight: 700; }
+.version { display: block; margin-top: 3px; font: 500 14px/1.2 system-ui, sans-serif; color: var(--gris); }

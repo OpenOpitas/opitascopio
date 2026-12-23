@@ -50,7 +50,7 @@ La carpeta `src/` es una página web completa. Servida por `https`, la cámara f
 
 En esa forma las grabaciones se quedan en el teléfono y la persona las comparte desde **Ajustes**. Para pedirle una prueba a alguien, se le manda la dirección terminada en `?probar`: pregunta si acepta grabar antes de empezar.
 
-GitHub Pages exige que el repositorio sea público, salvo con un plan de pago. Cada publicación lleva su propio sello en `src/sw.js`; así los teléfonos notan que hay una versión nueva y la ofrecen en **Ajustes**. Si se publica en otro sitio, hay que cambiar ese sello a mano.
+GitHub Pages exige que el repositorio sea público, salvo con un plan de pago. Cada publicación lleva su propio sello en `src/sw.js`; así los teléfonos notan que hay una versión nueva y la ofrecen en la pantalla principal y en **Ajustes**. Si se publica en otro sitio, hay que cambiar ese sello a mano. El mismo código sale junto a la versión, en **Ajustes**, para saber qué tiene cada teléfono.
 
 ## Cómo se instala
 

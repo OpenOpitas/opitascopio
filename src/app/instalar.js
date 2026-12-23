@@ -8,6 +8,8 @@ Opitascopio.instalar = (() => {
   const deBolsillo = !conCodigo && (location.protocol === 'https:' || opciones.has('bolsillo'));
 
   let invitacion = null; // Android ofrece instalar con un botón propio
+  const CADA_CUANTO = 10 * 60e3;
+  let revisada = Date.now();
   let registro = null, lista = false, nueva = null, cambiando = false, recien = false;
   const api = { alCambiar: null }; // la guía de instalación se dibuja otra vez cuando algo cambia
 
@@ -29,9 +31,8 @@ Opitascopio.instalar = (() => {
 
   async function preparar() {
     if (!deBolsillo || !navigator.serviceWorker || !isSecureContext) return;
-    const habia = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (habia && cambiando) location.reload();
+      if (cambiando) location.reload();
     });
     try {
       registro = await navigator.serviceWorker.register('sw.js');
@@ -44,6 +45,24 @@ Opitascopio.instalar = (() => {
     await navigator.serviceWorker.ready;
     lista = true;
     pintar();
+    // la app instalada puede pasar días abierta sin recargarse: se pregunta al volver a ella
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && Date.now() - revisada > CADA_CUANTO) buscar().catch(() => {});
+    });
+  }
+
+  /** Pregunta si hay versión nueva. Devuelve lo que se le puede decir a la persona. */
+  async function buscar() {
+    if (nueva) return 'Hay una versión nueva';
+    if (!registro) return 'La app todavía no está guardada en este teléfono';
+    try {
+      await registro.update();
+    } catch {
+      return 'No pude revisar. Comprueba que tengas internet';
+    }
+    revisada = Date.now();
+    const llega = registro.waiting ?? registro.installing;
+    return llega || nueva ? 'Hay una versión nueva' : 'Ya tienes la última versión';
   }
 
   function seguir(trabajador) {
@@ -59,7 +78,7 @@ Opitascopio.instalar = (() => {
 
   function actualizar() {
     cambiando = true;
-    nueva?.postMessage('usar la nueva');
+    (registro?.waiting ?? nueva)?.postMessage('usar la nueva'); // la última que llegó, por si hubo varias
   }
 
   /* ---------- pantalla de Ajustes ---------- */
@@ -72,20 +91,34 @@ Opitascopio.instalar = (() => {
   const boton = (clase, accion, texto) => `<button class="${clase}" data-a="${accion}"
     style="width:100%;margin-top:10px">${texto}</button>`;
 
+  /** En la pantalla principal, para que nadie tenga que ir a buscarlo. */
+  const novedad = () => (nueva ? `<div class="novedad" role="status"><span><b>Hay una versión nueva</b>
+    <small>Tus láminas se conservan</small></span><button data-a="actualizar">Actualizar</button></div>` : '');
+
   function html() {
     const cambio = boton('b', 'actualizar', 'Usar la versión nueva');
     const guia = boton('b s', 'guia', 'Cómo instalarla');
+    const revisar = deBolsillo ? boton('b s', 'buscarNueva', 'Buscar versión nueva') : '';
+    const version = `Versión ${Opitascopio.creditos.versionExacta}. `;
     return `<b>${instalada() ? 'Instalada en este teléfono' : 'Ponerla en la pantalla de inicio'}</b>
-      <p style="margin-top:4px">${estadoSinRed()}</p>${instalada() ? '' : guia}${nueva ? cambio : ''}`;
+      <p style="margin-top:4px">${version}${estadoSinRed()}</p>${instalada() ? '' : guia}${nueva ? cambio : revisar}`;
   }
 
-  /** Solo escribe si la pantalla de Ajustes está abierta. */
+  /** Escribe en la pantalla principal y en Ajustes, si están abiertas. */
   function pintar() {
     api.alCambiar?.();
+    A.E.acc.actualizar = actualizar;
+    const aviso = $('#novedad');
+    if (aviso) aviso.innerHTML = novedad();
     const caja = $('#instalacion');
     if (!caja) return;
     caja.innerHTML = html();
-    A.E.acc.actualizar = actualizar;
+    A.E.acc.buscarNueva = async b => {
+      b.disabled = true;
+      b.textContent = 'Buscando…';
+      avisar(await buscar());
+      pintar();
+    };
     A.E.acc.guia = () => A.ir('instalar');
   }
 
@@ -98,7 +131,7 @@ Opitascopio.instalar = (() => {
   }
 
   preparar();
-  return Object.defineProperties(Object.assign(api, { deBolsillo, instalada, pintar, pedir }), {
+  return Object.defineProperties(Object.assign(api, { deBolsillo, instalada, pintar, pedir, buscar }), {
     lista: { get: () => lista },
     hayNueva: { get: () => Boolean(nueva) },
     conBoton: { get: () => Boolean(invitacion) },

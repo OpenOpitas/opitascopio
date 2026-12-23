@@ -194,7 +194,7 @@ Opitascopio.grabadora = (() => {
     sesion = `${local.toISOString().slice(0, 19).replace(/[:T]/g, '-')}-sesion-${Math.random().toString(36).slice(2, 5)}`;
     activa = true;
     encolar('sesion.json', JSON.stringify({
-      version: Opitascopio.creditos.version,
+      version: Opitascopio.creditos.versionExacta,
       cuando: new Date().toISOString(),
       navegador: navigator.userAgent,
       pantalla: [innerWidth, innerHeight, devicePixelRatio],
