@@ -19,6 +19,8 @@ Con `npm start`, en <http://localhost:5190>:
 | La unión | `/pruebas/union.html?caso=mano&muestra=rinon`, que compara con la verdad. Casos: `ideal`, `adaptador`, `mano`, `dura` |
 | Cámara o pantallas | `/?simulada`: el microscopio simulado hace de cámara |
 | La app de punta a punta | Con `/?simulada&fondo&inclinado#<código>` abierto, cargar `pruebas/recorrido.js` y llamar `recorrer({ mano, objetivo })` |
+| La versión sin computador | `npm run bolsillo` la sirve como GitHub Pages. Abrirla una vez, cerrar el programa y recargar: debe seguir funcionando |
+| El escaneo desde un video | Con `/?simulada&inclinado&pulso` a la vista, cargar `pruebas/recorrido.js` y `pruebas/video-simulado.js`, y llamar `probarVideo()` |
 | Una sesión grabada | `/pruebas/sesion.html`: cámara, pantalla, avisos y decisiones, momento a momento, y volver a unir sus fotos |
 
 Opciones de la cámara simulada, que se pueden combinar: `&inclinado` (teléfono torcido, **usarlo siempre**), `&pulso` (en la mano), `&lente=0.06` (lente curvo y luz que cambia), `&sinmicro` (sin microscopio delante), `&fondo` (funciona aunque la ventana esté tapada), `&muestra`, `&objetivo` y `&semilla`. El código aparece en la terminal.
@@ -29,7 +31,7 @@ Opciones de la cámara simulada, que se pueden combinar: `&inclinado` (teléfono
 
 Una prueba real vale más que cien simuladas. Hay dos formas de repetirla:
 
-- **Con la grabación de la app** («Guardar resultados»): se copia en `mediciones/` y se abre en `/pruebas/sesion.html`.
+- **Con la grabación de la app:** se copia en `mediciones/` y se abre en `/pruebas/sesion.html`. La que se comparte desde el teléfono es un `.zip` que ya trae esa carpeta.
 - **Con un video de la pantalla del teléfono:** `herramientas/cinta.py` saca de él lo que veía la cámara, y `node src/pruebas/cinta.mjs <carpeta>` lo pasa por el motor. `herramientas/ver-video.mjs` además escribe lo que se dice, sin internet; necesita Python y un modelo Whisper en el equipo.
 
 La carpeta `mediciones/` está fuera del repositorio a propósito: puede mostrar láminas de personas.
@@ -60,6 +62,18 @@ Se ha usado en un iPhone y en un Android. Con el video de un escaneo real a 40×
 | En la mano, riñón a 10× | 22 | 4,8 px |
 | En la mano, piel a 10× | 16, en 30 s | 6,7 px |
 
+| Sin computador, teléfono emulado e inclinado, en la mano | Fotos en 30 s | Peor foto ya unida |
+|---|---|---|
+| Riñón a 10×, grabando en el teléfono | 22 | 3,5 px |
+| Piel a 10×, con el servidor apagado y sin internet | 18 | 3,2 px |
+
+| Desde un video simulado, en la mano e inclinado, a 10× | Fotos | Peor foto, sin unir |
+|---|---|---|
+| Colon, 24 s con pausas | 13, un solo lienzo | 10 px |
+| Riñón, 16 s sin pausas | 9, un solo lienzo | 15 px |
+
+La diferencia del video incluye el error de saber en qué instante exacto se tomó cada cuadro.
+
 En un navegador sin ventana y sin tarjeta gráfica, «calor», «macro» y «escolar» pueden fallar con algunas semillas. Conviene repetirlas en uno normal antes de sacar conclusiones.
 
 ### Lo que esto no demuestra
@@ -67,4 +81,5 @@ En un navegador sin ventana y sin tarjeta gráfica, «calor», «macro» y «esc
 - Que funcione con cualquier microscopio, teléfono o tejido.
 - Que las medidas en micras sean exactas: hay que calibrar con una regla de microscopio.
 - Que el enfoque automático baste a 100× con aceite: no se ha probado de verdad.
+- Que la versión sin computador y el escaneo desde un video funcionen en un teléfono real: solo se han probado con el simulador, en Chrome de escritorio.
 - Que sirva para diagnosticar. No es su propósito.

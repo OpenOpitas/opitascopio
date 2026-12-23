@@ -2,16 +2,20 @@
 
 Opitascopio no tiene cuentas, anuncios, analítica ni servidores propios. No manda nada a internet.
 
+La versión sin computador se descarga de GitHub Pages, que como cualquier sitio web recibe la dirección de internet de quien la abre. Después la app no se comunica con nadie, salvo para buscar una versión nueva de sí misma.
+
 ## Qué se guarda y dónde
 
 | Qué | Dónde | Quién lo ve |
 |---|---|---|
 | Láminas, fotos, etiquetas y ajustes | En el teléfono, dentro del navegador | Solo quien use ese teléfono |
-| Grabación de una prueba, si la aceptas | En el computador donde se abrió la app, en `mediciones/` | Quien use ese computador |
+| Grabación, si la abriste con el código QR de un computador | En ese computador, en `mediciones/` | Quien use ese computador |
+| Grabación, sin computador | En el teléfono, hasta que la compartas o la borres en Ajustes | Solo quien use ese teléfono |
+| Video elegido para armar una lámina | No se copia ni se guarda: solo se leen sus imágenes | Nadie más |
 
 La grabación guarda lo que ve la cámara, lo que muestra la pantalla, los botones que se tocan, los errores y el tipo de teléfono. **No graba sonido.** Se puede usar la app sin grabar, y borrar la carpeta cuando quieras.
 
-Borrar los datos del navegador borra también las láminas: exporta antes lo que quieras conservar.
+Borrar los datos del navegador borra también las láminas, y el navegador puede hacerlo solo si falta espacio. **Ajustes → Guardar una copia** las pone todas en un fichero. Esa copia no va cifrada: trátala como tratarías las láminas.
 
 ## Láminas de personas
 

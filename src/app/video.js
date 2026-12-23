@@ -15,7 +15,8 @@ Opitascopio.video = (() => {
       hacer();
     };
     nodo.addEventListener(nombre, fin(ok), { once: true });
-    nodo.addEventListener('error', fin(() => mal(new Error('Este navegador no puede abrir ese video'))), { once: true });
+    const roto = new Error('Este navegador no puede abrir ese video');
+    nodo.addEventListener('error', fin(() => mal(roto)), { once: true });
   });
 
   /** El video con la misma forma que la cámara: el encuadre y la estabilización son los mismos. */
@@ -38,7 +39,8 @@ Opitascopio.video = (() => {
       v.src = this.direccion;
       v.load();
       await listo;
-      if (!Number.isFinite(v.duration)) await this.irA(1e7); // algunos no traen la duración: se averigua yendo al final
+      // algunos no traen la duración: se averigua yendo al final
+      if (!Number.isFinite(v.duration)) await this.irA(1e7);
       this.duracion = Number.isFinite(v.duration) ? v.duration : v.currentTime;
       if (!v.videoWidth || !(this.duracion > 1)) throw new Error('El video está vacío o dura muy poco');
     }
@@ -134,17 +136,22 @@ Opitascopio.video = (() => {
   P.video = {
     n: 'Desde un video',
     notas: [
-      ['Para cuando la cámara en vivo no alcanza', 'Graba con la cámara normal del teléfono y arma la lámina después.'],
-      ['El mismo motor', 'Sigue, coloca y une igual que en vivo, pero no puede pedirte que enfoques: revisa bien el video.'],
+      ['Para cuando la cámara en vivo no alcanza',
+        'Graba con la cámara normal del teléfono y arma la lámina después.'],
+      ['El mismo motor',
+        'Sigue, coloca y une igual que en vivo, pero no puede pedirte que enfoques: revisa bien el video.'],
       ['Todo en el teléfono', 'El video no se sube ni se copia: solo se leen sus imágenes.']],
     ver() {
       const objetivos = Se.perfil().objetivos;
       let M = objetivos.includes(10) ? 10 : objetivos[0];
-      const botones = () => objetivos.map(o => `<button data-a="ob" data-v="${o}" aria-pressed="${o === M}">${o}×</button>`).join('');
+      const boton = o => `<button data-a="ob" data-v="${o}" aria-pressed="${o === M}">${o}×</button>`;
+      const botones = () => objetivos.map(boton).join('');
       raiz.innerHTML = `${cab('Desde un video', 'laminas')}<div class="cu">
         <ul class="permiso" style="margin-bottom:20px">${CONSEJOS.map(q => `<li>${q}</li>`).join('')}</ul>
-        <div class="campo"><h3>Objetivo con que lo grabaste</h3><div class="chips" role="group" id="obs">${botones()}</div></div>
-        </div><div class="pie"><label class="b" for="fv" style="cursor:pointer;text-align:center">Elegir el video</label>
+        <div class="campo"><h3>Objetivo con que lo grabaste</h3>
+          <div class="chips" role="group" id="obs">${botones()}</div></div></div>
+        <div class="pie">
+        <label class="b" for="fv" style="cursor:pointer;text-align:center">Elegir el video</label>
         <input type="file" id="fv" accept="video/*" class="oculto"></div>`;
       E.acc.ob = b => {
         M = +b.dataset.v;
@@ -179,7 +186,8 @@ Opitascopio.video = (() => {
 
   async function armar(fichero, M, { sinBorde = false } = {}) {
     const viva = vigente();
-    raiz.innerHTML = `${cab('Armando la lámina', 'laminas')}<div class="cu"><canvas id="cv" class="deVideo"></canvas>
+    raiz.innerHTML = `${cab('Armando la lámina', 'laminas')}<div class="cu">
+      <canvas id="cv" class="deVideo"></canvas>
       <div class="barrap"><i id="pb" style="width:0"></i></div><p id="que" role="status">Abriendo el video</p>
       <p class="dim pq" style="margin-top:8px">Deja la app abierta hasta que termine.</p></div>`;
     let pantallaViva = null;
@@ -198,18 +206,23 @@ Opitascopio.video = (() => {
         E.acc.todo = () => armar(fichero, M, { sinBorde: true });
         return;
       }
-      l = Se.nueva({ nombre: nombreDe(fichero), tin: 'Otra', M, guiado: false, seriados: false, real: true, sinFuente: true });
+      l = Se.nueva({
+        nombre: nombreDe(fichero), tin: 'Otra', M,
+        guiado: false, seriados: false, real: true, sinFuente: true,
+      });
       const S = await Se.abrir(l, sim);
       S.motor.aj.auto = false;
       pintarAvance(0, S, null, 'Aprendiendo cómo ve tu teléfono');
       await aprenderLente(S, desde, viva);
       const texto = () => `${plural(S.motor.fotos.length, 'foto colocada', 'fotos colocadas')}`;
-      const seguido = await recorrer(S, { desde, sigue: viva, avance: (p, im) => pintarAvance(p, S, im, texto()) });
+      const avance = (parte, im) => pintarAvance(parte, S, im, texto());
+      const seguido = await recorrer(S, { desde, sigue: viva, avance });
       if (seguido == null) return;
       Opitascopio.grabadora.anotar('video', { seguido, fotos: S.motor.fotos.length, segundos: sim.duracion });
       if (S.motor.fotos.length < 2) {
         await Se.borrar(l);
-        return fallar('No pude colocar más de una foto. Prueba con un video más lento, enfocado y con más tejido a la vista.');
+        return fallar('No pude colocar más de una foto. '
+          + 'Prueba con un video más lento, enfocado y con más tejido a la vista.');
       }
       if (seguido < 0.6) avisar('Hubo partes del video que no pude seguir. Mira si falta algo');
       ir('revisar');

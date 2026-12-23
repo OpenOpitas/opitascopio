@@ -1,5 +1,5 @@
 // Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0
-// Sirve la app como lo haría GitHub Pages: ficheros sueltos dentro de una carpeta, sin nada del servidor propio.
+// Sirve la app como lo haría GitHub Pages: ficheros sueltos en una carpeta, sin nada del servidor propio.
 //   node src/pruebas/como-pagina.mjs            http://localhost:5290/opitascopio/?bolsillo
 // GitHub Pages deja usar copias de hasta 10 minutos; aquí no, para ver siempre el último cambio.
 // Para probarla sin internet: ábrela una vez, cierra este programa y vuelve a cargar la página.

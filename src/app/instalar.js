@@ -63,8 +63,8 @@ Opitascopio.instalar = (() => {
 
   /* ---------- pantalla de Ajustes ---------- */
 
-  const PASOS_APPLE = 'En Safari toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. Hazlo antes de '
-    + 'escanear: lo que guardes en Safari puede no aparecer en la app instalada.';
+  const PASOS_APPLE = 'En Safari toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. '
+    + 'Hazlo antes de escanear: lo que guardes en Safari puede no aparecer en la app instalada.';
   const PASOS_OTROS = 'En Chrome toca el menú de tres puntos y luego <b>Añadir a pantalla principal</b>.';
 
   function estadoSinRed() {
@@ -72,14 +72,17 @@ Opitascopio.instalar = (() => {
     return lista ? 'Lista para usarse sin internet.' : 'Todavía no está guardada para usarse sin internet.';
   }
 
+  const boton = (clase, accion, texto) => `<button class="${clase}" data-a="${accion}"
+    style="width:100%;margin-top:10px">${texto}</button>`;
+
   function comoInstalar() {
     if (instalada()) return '';
-    if (invitacion) return '<button class="b s" data-a="instalar" style="width:100%">Instalar en este teléfono</button>';
+    if (invitacion) return boton('b s', 'instalar', 'Instalar en este teléfono');
     return `<p>${esApple ? PASOS_APPLE : PASOS_OTROS}</p>`;
   }
 
   function html() {
-    const cambio = '<button class="b" data-a="actualizar" style="width:100%;margin-top:10px">Usar la versión nueva</button>';
+    const cambio = boton('b', 'actualizar', 'Usar la versión nueva');
     return `<b>${instalada() ? 'Instalada en este teléfono' : 'Ponerla en la pantalla de inicio'}</b>
       <p style="margin:4px 0 10px">${estadoSinRed()}</p>${comoInstalar()}${nueva ? cambio : ''}`;
   }

@@ -1,6 +1,6 @@
 /* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
-/* Las grabaciones de escaneos, guardadas en el propio teléfono. Sirven para repetir un fallo sin el microscopio.
-   Nada se envía solo: la persona las comparte o las borra desde Ajustes. */
+/* Las grabaciones de escaneos, guardadas en el propio teléfono. Sirven para repetir un fallo sin el
+   microscopio. Nada se envía solo: la persona las comparte o las borra desde Ajustes. */
 Opitascopio.grabaciones = (() => {
   const TOPE = 120e6; // más que esto cuesta mandarlo por un chat
   const DE_CAMARA = /^[ac]-\d+\.jpg$/; // lo único que se descarta: ocupa casi todo
@@ -32,7 +32,8 @@ Opitascopio.grabaciones = (() => {
 
   const deSesion = id => IDBKeyRange.bound([id], [id, []]);
 
-  /** Guarda una pieza. Si la sesión crece demasiado, suelta las imágenes más viejas: el fallo suele estar al final. */
+  /** Guarda una pieza. Si la sesión crece demasiado, suelta las imágenes más viejas: el fallo suele estar
+      al final. */
   async function guardar(id, nombre, cuerpo) {
     const datos = typeof cuerpo === 'string' ? cuerpo : await cuerpo.arrayBuffer();
     await operar('piezas', 'readwrite', s => s.put(datos, [id, nombre]));
@@ -46,7 +47,8 @@ Opitascopio.grabaciones = (() => {
       pesos.delete(n);
       total -= p;
     }
-    await operar('sesiones', 'readwrite', s => s.put({ id, cuando: Date.now(), bytes: total, piezas: pesos.size }));
+    const ficha = { id, cuando: Date.now(), bytes: total, piezas: pesos.size };
+    await operar('sesiones', 'readwrite', s => s.put(ficha));
   }
 
   async function lista() {

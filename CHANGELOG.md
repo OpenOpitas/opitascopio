@@ -2,6 +2,17 @@
 
 Las versiones siguen el [versionado semántico](https://semver.org/lang/es/).
 
+## 1.1.0
+
+Funciona solo con el teléfono, sin computador. Probada con el simulador; falta probarla en teléfonos reales.
+
+- Se instala en la pantalla de inicio y abre sin internet. Avisa cuando hay una versión nueva.
+- Escanear desde un video grabado con la cámara normal.
+- Copia de seguridad de todas las láminas, para recuperarlas en este teléfono o en otro.
+- Una lámina en un solo HTML, con zoom y etiquetas, que se abre sin internet.
+- Las grabaciones de fallos se guardan en el teléfono y se comparten en un `.zip`.
+- Código QR para que otra persona abra la app.
+
 ## 1.0.0
 
 Primera versión pública, por OpenOpitas.

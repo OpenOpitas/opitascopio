@@ -36,7 +36,9 @@ The app, the code and its comments are in Spanish. Translating the interface is 
 - **Corrects a tilted phone.** It learns how the camera sits on the eyepiece and straightens every image.
 - **Stitches properly:** position, rotation, lens, shading, brightness and colour, measured between neighbouring photos.
 - **Helps you study:** a viewer with magnifications, ruler, labels, quizzes, and export to PNG, TIFF and data.
-- **Stays private.** No accounts or ads, and nothing goes to the internet. Your slides stay on the phone; if you agree to record a test, that recording stays on your computer.
+- **Shares a slide as a single HTML file,** with zoom and labels, that opens offline.
+- **Also builds slides from a video** recorded with the regular camera.
+- **Stays private.** No accounts or ads, and nothing goes to the internet. Your slides stay on the phone; if you agree to record a test, that recording stays on your phone or your computer, depending on how you open the app.
 
 ## What you need
 
@@ -45,11 +47,13 @@ The app, the code and its comments are in Spanish. Translating the interface is 
 | Phone | iPhone with iOS 16.4 or later, or Android with Chrome. **We recommend iPhone:** it is the most tested |
 | Microscope | Any transmitted-light microscope, 4× to 100×. Oil immersion at 100× still needs real testing |
 | Adapter | One that holds the phone on the eyepiece. It works without one if you hold the phone very steady |
-| Computer | Windows or Mac, on the same Wi-Fi as the phone, to open the app on it |
+| Computer | **Not needed.** Only if you prefer to serve the app from yours: Windows or Mac, on the same Wi-Fi |
 
 ## Getting started
 
-**Windows, nothing to install.** Download `Opitascopio-…-Windows.zip` from [Releases](https://github.com/openopitas/opitascopio/releases), extract it, double-click **Iniciar prueba** and scan the code with your phone.
+**Phone only.** Open **<https://openopitas.github.io/opitascopio/>** in Safari (iPhone) or Chrome (Android) and add it to your home screen. After the first visit it works offline. The page only delivers the app: your photos and slides never leave the phone. Save a backup now and then from **Ajustes → Guardar una copia**, because browsers may clear their data.
+
+**Windows computer, nothing to install.** Download `Opitascopio-…-Windows.zip` from [Releases](https://github.com/openopitas/opitascopio/releases), extract it, double-click **Iniciar prueba** and scan the code with your phone.
 
 **From source.** You only need [Node.js](https://nodejs.org) 20 or later. There is nothing to build and there are no dependencies.
 
@@ -72,6 +76,9 @@ It has been used on real phones, one iPhone and one Android. The figures below c
 | 28 difficult situations, with 3 random seeds | 84 of 84 passed, no misplaced photo |
 | Typical mismatch between the stitched slide and the true one | under 1 pixel, for 640-pixel photos |
 | Hand-held phone, tilted and shaking | 16 to 22 photos in 30 to 40 seconds |
+| Slide built from a 24-second hand-held video | 13 photos in a single canvas |
+
+The phone-only version and scanning from a video are new and **have not been tried on a real phone yet**.
 
 Details, and what is **not** proven, are in [docs/pruebas.md](docs/pruebas.md) (in Spanish).
 

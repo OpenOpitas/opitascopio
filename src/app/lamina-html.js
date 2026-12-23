@@ -8,29 +8,35 @@ Opitascopio.laminaHtml = (() => {
   const ESTILO = `
     * { box-sizing: border-box; margin: 0; }
     html, body { height: 100%; }
-    body { font: 16px/1.4 system-ui, sans-serif; background: #2c2b30; color: #fff; display: flex; flex-direction: column; }
+    body { font: 16px/1.4 system-ui, sans-serif; background: #2c2b30; color: #fff; display: flex;
+      flex-direction: column; }
     header, footer { padding: 10px 16px; background: #2a1c5e; }
     h1 { font-size: 18px; }
     footer { font-size: 13px; }
     a { color: #ffb3cf; }
-    #v { flex: 1; position: relative; overflow: hidden; touch-action: none; cursor: grab; outline-offset: -3px; }
+    #v { flex: 1; position: relative; overflow: hidden; touch-action: none; cursor: grab;
+      outline-offset: -3px; }
     #v > img { width: 100%; height: 100%; object-fit: contain; }
     #l { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
     #l img { position: absolute; display: block; }
-    .e { position: absolute; padding: 3px 9px; border-radius: 12px; background: #fff; color: #1b1433; font-size: 13px;
-      font-weight: 600; white-space: nowrap; transform: translate(-50%, -140%); pointer-events: none; }
-    .p { position: absolute; width: 10px; height: 10px; border-radius: 5px; background: #d92f6c; border: 2px solid #fff;
+    .e { position: absolute; padding: 3px 9px; border-radius: 12px; background: #fff; color: #1b1433;
+      font-size: 13px; font-weight: 600; white-space: nowrap;
+      transform: translate(-50%, -140%); pointer-events: none; }
+    .p { position: absolute; width: 10px; height: 10px; border-radius: 5px; background: #d92f6c;
+      border: 2px solid #fff;
       transform: translate(-50%, -50%); pointer-events: none; }
-    #r { position: absolute; left: 14px; bottom: 14px; padding: 6px 10px; border-radius: 8px; background: rgba(20, 19, 23, .8);
+    #r { position: absolute; left: 14px; bottom: 14px; padding: 6px 10px; border-radius: 8px;
+      background: rgba(20, 19, 23, .8);
       font-size: 13px; }
     #r i { display: block; height: 3px; margin-top: 4px; background: #fff; }
     nav { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; }
-    button { min-width: 44px; height: 44px; border: 0; border-radius: 22px; background: #fff; color: #2a1c5e; font: 700 18px system-ui; }`;
+    button { min-width: 44px; height: 44px; border: 0; border-radius: 22px; background: #fff;
+      color: #2a1c5e; font: 700 18px system-ui; }`;
 
-  /** El visor que viaja dentro del fichero. Se escribe como función para poder leerlo y probarlo como código normal. */
+  /** El visor que viaja dentro del fichero. Es una función para poder leerlo como código normal. */
   function visor() {
     const d = JSON.parse(document.getElementById('d').textContent);
-    const v = document.getElementById('v'), l = document.getElementById('l'), regla = document.getElementById('r');
+    const [v, l, regla] = ['v', 'l', 'r'].map(n => document.getElementById(n));
     v.querySelector('img').remove(); // la imagen fija es para quien abre esto sin visor
     l.hidden = false;
     for (const q of d.cuadros) {
@@ -158,10 +164,13 @@ Opitascopio.laminaHtml = (() => {
       w, h, um: f.upp / e, cuadros,
       notas: notas.map(n => ({ n: n.n, x: (n.x - x0) * e, y: (n.y - y0) * e })),
     };
-    const pie = `${esc(l.tin)}, ${Number(l.M)}×. Escala aproximada. Para estudiar y enseñar, no para diagnóstico.`;
-    const politica = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
+    const pie = `${esc(l.tin)}, ${Number(l.M)}×. Escala aproximada. `
+      + 'Para estudiar y enseñar, no para diagnóstico.';
+    const politica = "default-src 'none'; img-src data:; "
+      + "style-src 'unsafe-inline'; script-src 'unsafe-inline'";
     return new Blob([`<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${politica}">
 <title>${esc(l.nombre)}, ${esc(Cr.nombre)}</title><style>${ESTILO}</style></head><body>
 <header><h1>${esc(l.nombre)}</h1></header>

@@ -5,15 +5,17 @@ Opitascopio.bolsillo = (() => {
   const Gb = Opitascopio.grabaciones, Co = Opitascopio.copias, { plural } = A;
 
   const mb = bytes => `${num(bytes / 1e6, bytes < 1e7 ? 1 : 0)} MB`;
-  const cuando = t => new Date(t).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const FECHA = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+  const cuando = t => new Date(t).toLocaleString('es', FECHA);
 
   /* ---------- grabaciones ---------- */
 
-  const fila = g => `
-    <div class="enl"><span><b>${esc(cuando(g.cuando))}</b><small>${mb(g.bytes)}</small></span>
-      <button class="ib" data-a="mandarG" data-id="${esc(g.id)}" aria-label="Compartir esta grabación">${ic('comp')}</button>
-      <button class="ib" data-a="borrarG" data-id="${esc(g.id)}" aria-label="Borrar esta grabación">${ic('basura')}</button>
-    </div>`;
+  function fila(g) {
+    const boton = (accion, nombre, icono) => `<button class="ib" data-a="${accion}" data-id="${esc(g.id)}"
+      aria-label="${nombre} esta grabación">${ic(icono)}</button>`;
+    return `<div class="enl"><span><b>${esc(cuando(g.cuando))}</b><small>${mb(g.bytes)}</small></span>
+      ${boton('mandarG', 'Compartir', 'comp')}${boton('borrarG', 'Borrar', 'basura')}</div>`;
+  }
 
   async function pintarGrabaciones() {
     const lista = await Gb.lista();
@@ -29,7 +31,8 @@ Opitascopio.bolsillo = (() => {
 
   function borrar(id) {
     A.hoja('¿Borrar esta grabación?', `
-      <p style="margin-bottom:14px">Se borra de este teléfono. No se puede deshacer. Tus láminas no se tocan.</p>
+      <p style="margin-bottom:14px">Se borra de este teléfono. No se puede deshacer.
+        Tus láminas no se tocan.</p>
       <div style="display:grid;gap:8px"><button class="b" data-a="cierraG">Conservar</button>
         <button class="b s" data-a="siG">Borrar</button></div>`, { donde: A.raiz });
     const cerrar = () => $('.velo', A.raiz)?.remove();
@@ -65,8 +68,9 @@ Opitascopio.bolsillo = (() => {
 
   function mostrarQR() {
     const url = direccion();
+    const codigo = Opitascopio.qr.qrEnSvg(url, 'Código QR para abrir Opitascopio');
     A.hoja('Comparte la app', `
-      <div style="width:min(260px,70vw);margin:0 auto 12px">${Opitascopio.qr.qrEnSvg(url, 'Código QR para abrir Opitascopio')}</div>
+      <div style="width:min(260px,70vw);margin:0 auto 12px">${codigo}</div>
       <p style="margin-bottom:14px;text-align:center">Que lo escaneen con la cámara de su teléfono.<br>
         <span class="dim pq" style="word-break:break-all">${esc(url)}</span></p>
       <button class="b" data-a="cierraQ" style="width:100%">Listo</button>`, { donde: A.raiz });
@@ -75,12 +79,15 @@ Opitascopio.bolsillo = (() => {
 
   /* ---------- en Ajustes ---------- */
 
+  const NOTA_GRABAR = 'Guarda aquí lo que ve la cámara, para poder repetir un fallo. '
+    + 'No graba sonido ni se envía solo';
+
   function html() {
     const boton = (a, icono, titulo, nota) => `<button class="enl" data-a="${a}">${ic(icono)}
       <span><b>${titulo}</b><small>${nota}</small></span>${ic('ir')}</button>`;
     return `<h2 class="t2" style="margin-top:28px">Copia de seguridad</h2>
-      <p class="dim pq" style="margin-bottom:6px">Tus láminas solo están en este teléfono, y el navegador puede borrarlas si
-        falta espacio. Guarda una copia de vez en cuando.</p>
+      <p class="dim pq" style="margin-bottom:6px">Tus láminas solo están en este teléfono, y el navegador
+        puede borrarlas si falta espacio. Guarda una copia de vez en cuando.</p>
       ${boton('copiar', 'comp', 'Guardar una copia', 'Todas tus láminas en un solo fichero')}
       <label class="enl" for="copiaF" style="cursor:pointer">${ic('rep')}<span><b>Recuperar una copia</b>
         <small>No borra ni cambia las láminas que ya tienes</small></span>${ic('ir')}</label>
@@ -88,8 +95,9 @@ Opitascopio.bolsillo = (() => {
       <h2 class="t2" style="margin-top:28px">Compartir la app</h2>
       ${boton('qr', 'gente', 'Mostrar el código QR', 'Para que otra persona la abra en su teléfono')}
       <h2 class="t2" style="margin-top:28px">Si algo falla</h2>
-      ${inter('grabar', 'Grabar mis escaneos', 'Guarda aquí lo que ve la cámara, para poder repetir un fallo. No graba sonido ni se envía solo')}
-      <p class="dim pq" style="margin:8px 0">Antes de compartir una grabación, revisa que no se vea ninguna etiqueta con datos de pacientes.</p>
+      ${inter('grabar', 'Grabar mis escaneos', NOTA_GRABAR)}
+      <p class="dim pq" style="margin:8px 0">Antes de compartir una grabación, revisa que no se vea ninguna
+        etiqueta con datos de pacientes.</p>
       <div id="grabaciones"></div>`;
   }
 

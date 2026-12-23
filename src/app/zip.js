@@ -43,7 +43,8 @@ Opitascopio.zip = (() => {
     v.setUint16(desde + 22, nombre.length, true);
   }
 
-  /** entradas: lista, o generador con esperas, de { nombre, cuerpo }. Se leen de una en una para no llenar la memoria. */
+  /** entradas: lista, o generador con esperas, de { nombre, cuerpo }. Se leen de una en una para no llenar
+      la memoria. */
   async function crear(entradas) {
     const partes = [], indice = [];
     const [hora, dia] = fechaDos(new Date());
@@ -54,7 +55,8 @@ Opitascopio.zip = (() => {
       const cabeza = new DataView(new ArrayBuffer(30));
       cabeza.setUint32(0, LOCAL, true);
       comunes(cabeza, 4, datos);
-      partes.push(cabeza.buffer, nombre, new Blob([bytes])); // el Blob deja que el teléfono lo saque de la memoria
+      // el Blob deja que el teléfono saque los datos de la memoria
+      partes.push(cabeza.buffer, nombre, new Blob([bytes]));
       const ficha = new DataView(new ArrayBuffer(46));
       ficha.setUint32(0, INDICE, true);
       ficha.setUint16(4, 20, true);
@@ -62,7 +64,9 @@ Opitascopio.zip = (() => {
       ficha.setUint32(42, posicion, true);
       indice.push(ficha.buffer, nombre);
       posicion += 30 + nombre.length + bytes.length;
-      if (posicion > MAX_BYTES || indice.length / 2 > MAX_ENTRADAS) throw new Error('Es demasiado grande para un solo .zip');
+      if (posicion > MAX_BYTES || indice.length / 2 > MAX_ENTRADAS) {
+        throw new Error('Es demasiado grande para un solo .zip');
+      }
     }
     const largo = indice.reduce((s, p) => s + (p.byteLength ?? p.length), 0);
     const cierre = new DataView(new ArrayBuffer(22));
@@ -105,13 +109,15 @@ Opitascopio.zip = (() => {
   /** Devuelve un Map de nombre a función que lee ese fichero y comprueba que llegó completo. */
   async function abrir(blob) {
     const { v, i } = await buscarCierre(blob);
-    const cuantas = v.getUint16(i + 10, true), largo = v.getUint32(i + 12, true), desde = v.getUint32(i + 16, true);
+    const cuantas = v.getUint16(i + 10, true);
+    const largo = v.getUint32(i + 12, true), desde = v.getUint32(i + 16, true);
     const d = await vista(blob, desde, desde + largo);
     const salida = new Map();
     let p = 0;
     for (let n = 0; n < cuantas; n++) {
       if (d.getUint32(p, true) !== INDICE) throw new Error('El .zip está dañado');
-      const ln = d.getUint16(p + 28, true), extra = d.getUint16(p + 30, true), nota = d.getUint16(p + 32, true);
+      const ln = d.getUint16(p + 28, true);
+      const extra = d.getUint16(p + 30, true), nota = d.getUint16(p + 32, true);
       const nombre = new TextDecoder().decode(new Uint8Array(d.buffer, p + 46, ln));
       const e = {
         nombre,

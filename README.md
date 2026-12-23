@@ -34,7 +34,9 @@ Un escáner de láminas cuesta miles de dólares. Opitascopio hace algo parecido
 - **Corrige el teléfono torcido.** Aprende cómo queda la cámara sobre el ocular y endereza cada imagen.
 - **Une de verdad:** posición, giro, lente, sombra, brillo y color, medidos entre fotos vecinas.
 - **Te deja estudiar:** visor con aumentos, regla, etiquetas, preguntas y exportación en PNG, TIFF y datos.
-- **Es privada.** Sin cuentas ni anuncios, y nada sale a internet. Tus láminas quedan en el teléfono; si aceptas grabar una prueba, esa grabación queda en tu computador.
+- **Comparte la lámina en un solo HTML,** con zoom y etiquetas, que se abre sin internet.
+- **También arma láminas desde un video** grabado con la cámara normal.
+- **Es privada.** Sin cuentas ni anuncios, y nada sale a internet. Tus láminas quedan en el teléfono; si aceptas grabar una prueba, esa grabación queda en tu teléfono o en tu computador, según cómo la abras.
 
 ## Qué necesitas
 
@@ -43,11 +45,19 @@ Un escáner de láminas cuesta miles de dólares. Opitascopio hace algo parecido
 | Teléfono | iPhone con iOS 16.4 o posterior, o Android con Chrome. **Recomendamos iPhone:** es donde más se ha probado |
 | Microscopio | Cualquiera de luz transmitida, de 4× a 100×. Con aceite, a 100×, falta probarlo de verdad |
 | Adaptador | Uno que sujete el teléfono al ocular. Sin él funciona, pero hay que apoyarlo muy firme |
-| Computador | Windows o Mac, en la misma Wi-Fi que el teléfono, para abrir la app en él |
+| Computador | **No hace falta.** Solo si prefieres servir la app desde el tuyo: Windows o Mac, en la misma Wi-Fi |
 
 ## Empezar
 
-### Sin instalar nada, en Windows
+### Solo con el teléfono
+
+1. Abre **<https://openopitas.github.io/opitascopio/>** en Safari (iPhone) o Chrome (Android).
+2. Ponla en la pantalla de inicio: en Safari, **Compartir → Añadir a pantalla de inicio**; en Chrome, menú de tres puntos → **Añadir a pantalla principal**.
+3. Ábrela desde ahí. Después de la primera vez funciona sin internet.
+
+La página solo entrega la app: tus fotos y láminas no salen del teléfono. Guarda una copia de vez en cuando, en **Ajustes → Guardar una copia**, porque el navegador puede borrar sus datos.
+
+### Desde un computador con Windows, sin instalar nada
 
 1. Descarga `Opitascopio-…-Windows.zip` desde [Versiones](https://github.com/openopitas/opitascopio/releases) y extráelo.
 2. Haz doble clic en **Iniciar prueba**.
@@ -76,8 +86,9 @@ Se ha usado con teléfonos reales, un iPhone y un Android. Las cifras de esta ta
 | 28 situaciones difíciles, con 3 semillas de azar | 84 de 84 superadas, ninguna foto mal puesta |
 | Desajuste habitual entre la lámina unida y la verdadera | menos de 1 píxel, en fotos de 640 |
 | Teléfono en la mano, torcido y con pulso | entre 16 y 22 fotos en 30 a 40 segundos |
+| Lámina armada desde un video de 24 segundos, en la mano | 13 fotos en un solo lienzo |
 
-Los detalles, y lo que **no** está demostrado, en [docs/pruebas.md](docs/pruebas.md).
+La versión sin computador y el escaneo desde un video son nuevos: **todavía no se han probado en un teléfono real**. Los detalles, y lo que **no** está demostrado, en [docs/pruebas.md](docs/pruebas.md).
 
 ## Límites
 

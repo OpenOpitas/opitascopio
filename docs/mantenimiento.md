@@ -48,16 +48,18 @@ Conviene que haya un solo lugar oficial para reportes y propuestas, y decirlo en
 
 La carpeta `src/` es una página web completa. Servida por `https`, la cámara funciona directamente en el teléfono, sin código QR ni aviso de seguridad. El flujo **Página web** (`.github/workflows/pagina.yml`) la publica en GitHub Pages, y solo corre cuando alguien lo pide a mano: antes hay que elegir **Settings → Pages → GitHub Actions**.
 
-En esa forma no se graban sesiones, porque no hay un computador que las reciba.
+En esa forma las grabaciones se quedan en el teléfono y la persona las comparte desde **Ajustes**. Para pedirle una prueba a alguien, se le manda la dirección terminada en `?probar`: pregunta si acepta grabar antes de empezar.
+
+GitHub Pages exige que el repositorio sea público, salvo con un plan de pago. Cada publicación lleva su propio sello en `src/sw.js`; así los teléfonos notan que hay una versión nueva y la ofrecen en **Ajustes**. Si se publica en otro sitio, hay que cambiar ese sello a mano.
 
 ## Sacar una versión
 
-1. Cambiar el número en `package.json`, `src/app/creditos.js` y `CITATION.cff`. Las pruebas avisan si no coinciden.
+1. Cambiar el número en `package.json`, `src/app/creditos.js` y `CITATION.cff`. De ahí lo toma también `src/sw.js`. Las pruebas avisan si no coinciden.
 2. Anotar los cambios en `CHANGELOG.md`.
 3. `npm test`, y las comprobaciones de [pruebas.md](pruebas.md) que correspondan.
 4. `npm run paquete` deja los `.zip` en `paquetes/`. El que incluye Node.js solo se puede armar en Windows.
 5. Probar el `.zip` extraído en otra carpeta, y de verdad con un teléfono.
-6. `git tag v1.0.0`, subir la etiqueta y crear la versión en GitHub con los `.zip` adjuntos.
+6. `git tag v1.1.0`, subir la etiqueta y crear la versión en GitHub con los `.zip` adjuntos.
 
 ## Agregar personas
 

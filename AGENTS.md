@@ -15,7 +15,7 @@ Para continuar este proyecto, sea quien sea y con las herramientas que sea, con 
 
 - **El motor (`src/nucleo/`) solo recibe imágenes.** Nunca posiciones ni alturas verdaderas del simulador. Tampoco toca la página.
 - Sin dependencias ni compilación: HTML, CSS y JavaScript clásicos, un solo espacio global `Opitascopio`. Debe abrir con doble clic y funcionar en Safari de iOS 16.4 o posterior y en Chrome de Android.
-- El orden de los `<script>` en `src/index.html` es el orden de carga.
+- El orden de los `<script>` en `src/index.html` es el orden de carga. Todo lo que pida va también en la lista de `src/sw.js`; una prueba lo vigila.
 - Código nuevo: una instrucción por línea, menos de 110 columnas, funciones cortas. Varios ficheros antiguos no lo cumplen; se van ordenando al tocarlos, no de golpe.
 - A 40× y 100× **nunca** pedir la perilla grande: puede romper la lámina.
 - Si una imagen no permite decidir (cortes seriados, tejido liso o borroso), **preguntar o marcarlo**, no adivinar.
@@ -35,7 +35,12 @@ Para continuar este proyecto, sea quien sea y con las herramientas que sea, con 
 | `src/app/camara.js`, `microscopio-real.js` | La cámara, con la misma forma que el simulador |
 | `src/app/escanear.js`, `pantallas.js`, `visor.js` | Pantallas |
 | `src/app/creditos.js` | Versión, comunidad y personas que muestra la app |
-| `src/app/grabadora.js` | Graba una sesión de prueba y la manda al computador |
+| `src/app/grabadora.js`, `grabaciones.js` | Graba una sesión de prueba: la manda al computador o la guarda en el teléfono |
+| `src/sw.js`, `src/app/instalar.js` | La app en el teléfono: sin internet, pantalla de inicio y versiones nuevas |
+| `src/app/video.js` | Arma una lámina con un video, por el mismo motor |
+| `src/app/copias.js`, `zip.js` | Copia de seguridad y ficheros `.zip` |
+| `src/app/lamina-html.js` | Una lámina en un solo HTML |
+| `src/app/bolsillo.js`, `qr.js` | Lo que Ajustes solo muestra sin computador, y el código QR |
 | `src/app/prueba-camara.js`, `medidas-camara.js` | Prueba de cámara y cómo se califica |
 | `src/simulador/` | Microscopio y mano simulados, y catálogo de situaciones |
 | `src/servidor/` | Certificado local, recepción de grabaciones, código QR, página de inicio y `.zip` |
@@ -48,6 +53,7 @@ Para continuar este proyecto, sea quien sea y con las herramientas que sea, con 
 ```
 npm start                 # http://localhost:5190
 npm run telefono          # https en la red local, para usar la cámara del teléfono
+npm run bolsillo          # la versión sin computador, como la entrega GitHub Pages
 npm test                  # pruebas automáticas
 npm run paquete           # opitascopio.html y los .zip, en paquetes/
 node herramientas/ver-video.mjs video.mov    # voz a texto e imágenes de cada momento
@@ -63,5 +69,5 @@ La tabla está en [docs/pruebas.md](docs/pruebas.md). Lo mínimo: `npm test`, y 
 
 1. Probar con más microscopios y teléfonos, y reunir los resultados.
 2. Calibrar la escala con una regla de microscopio. Hoy `escalaMedida` siempre responde que no, y toda medida se muestra como aproximada.
-3. Uso sin conexión como app instalable, y traducción de la interfaz.
+3. Probar en teléfonos reales la versión sin computador y el escaneo desde un video. Después, traducir la interfaz.
 4. App nativa, solo si el navegador no enfoca bien a 40× o 100×.

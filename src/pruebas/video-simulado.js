@@ -13,7 +13,8 @@ window.grabarVideo = async ({ columnas = 4, filas = 3, paso = 250, pausa = 0.6, 
   }
   const x0 = sim.x, y0 = sim.y, verdad = [];
   const flujo = await falso.getUserMedia({ video: {} });
-  const tipo = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const tipos = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm'];
+  const tipo = tipos.find(t => MediaRecorder.isTypeSupported(t));
   const grabador = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 16e6 });
   const trozos = [];
   grabador.ondataavailable = e => trozos.push(e.data);
@@ -35,7 +36,8 @@ window.grabarVideo = async ({ columnas = 4, filas = 3, paso = 250, pausa = 0.6, 
   await fin;
   mano.mover = null;
   flujo.getTracks().forEach(p => p.stop());
-  const fichero = new File(trozos, `simulado.${tipo.includes('mp4') ? 'mp4' : 'webm'}`, { type: tipo.split(';')[0] });
+  const nombre = `simulado.${tipo.includes('mp4') ? 'mp4' : 'webm'}`;
+  const fichero = new File(trozos, nombre, { type: tipo.split(';')[0] });
   return { fichero, verdad, total };
 };
 

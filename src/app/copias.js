@@ -4,7 +4,10 @@
 Opitascopio.copias = (() => {
   const Se = Opitascopio.sesion, Al = Opitascopio.almacen, Z = Opitascopio.zip;
   const FORMATO = 1, DATOS = 'opitascopio.json';
-  const LISTAS = { Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array };
+  const LISTAS = {
+    Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array,
+    Float32Array, Float64Array,
+  };
 
   /* ---------- de datos a texto y al revés ---------- */
 
@@ -14,10 +17,11 @@ Opitascopio.copias = (() => {
     return btoa(s);
   }
 
-  /** El texto JSON no sabe guardar listas de números compactas ni infinitos: se marcan para rehacerlos igual. */
+  /** El texto JSON no sabe guardar listas de números compactas ni infinitos: se marcan para rehacerlos. */
   function empacar(_, v) {
     if (ArrayBuffer.isView(v)) {
-      return { $lista: v.constructor.name, b64: aBase64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
+      const bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+      return { $lista: v.constructor.name, b64: aBase64(bytes) };
     }
     if (typeof v === 'number' && !Number.isFinite(v)) return { $numero: String(v) };
     return v;

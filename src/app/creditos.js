@@ -3,7 +3,7 @@
    Para sumar a alguien: una línea en «personas» y otra en AUTORES.md. */
 Opitascopio.creditos = {
   nombre: 'Opitascopio',
-  version: '1.0.0',
+  version: '1.1.0',
   comunidad: 'OpenOpitas',
   lema: 'Comunidad abierta de investigación y desarrollo de código abierto',
   enlace: 'https://github.com/openopitas/opitascopio',
