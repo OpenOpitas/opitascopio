@@ -43,5 +43,5 @@
   /* En un teléfono con cámara solo se ve la app: el laboratorio simulado es para el computador. */
   const enTelefono = matchMedia('(pointer: coarse) and (max-width: 759px)').matches;
   if (enTelefono && !Opitascopio.microscopioReal.impedimento()) document.body.classList.add('produccion');
-  banco(); A.cargando('Abriendo Opitascopio'); camaraDePrueba().then(Se.cargar).then(() => { const h = location.hash.slice(1); ir(Opitascopio.grabadora.codigo ? 'permiso' : Object.hasOwn(P, h) ? h : aj.modo ? 'laminas' : 'bienvenida'); });
+  banco(); A.cargando('Abriendo Opitascopio'); camaraDePrueba().then(Se.cargar).then(() => { const h = location.hash.slice(1); ir(Opitascopio.grabadora.pidePermiso ? 'permiso' : Object.hasOwn(P, h) ? h : aj.modo ? 'laminas' : 'bienvenida'); });
 })();

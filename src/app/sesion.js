@@ -18,6 +18,7 @@ Opitascopio.sesion = (() => {
   };
 
   async function abrirCamara(l) {
+    if (aj.grabar && Opitascopio.instalar.deBolsillo) Opitascopio.grabadora.empezar();
     const fuente = new Opitascopio.microscopioReal.MicroscopioReal({ M: l.M, fn: perfil().fn });
     fuente.recuperar(l.simD);
     if (l.motorD?.fotos?.length) fuente.escalaFija = l.motorD.upp; // al volver otro día, misma escala que las fotos anteriores

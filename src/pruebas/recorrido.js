@@ -127,6 +127,7 @@ window.recorrer = async ({ mano = false, objetivo = 10, tope = 60000 } = {}) => 
   const S = () => Opitascopio.sesion.S;
   const C = Opitascopio.camaraSimulada, sim = C.sim, campo = Opitascopio.optica.campo(objetivo);
   try {
+    Opitascopio.app.aj.fuente = 'camara'; // un computador ofrecería el simulador; un teléfono, la cámara
     $('[data-a=grabar]').click();
     await d(400);
     if ($('[data-a=salta]')) { // la primera vez sale la bienvenida

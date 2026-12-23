@@ -1,10 +1,13 @@
 /* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
-/* Graba la sesión de prueba y la manda al computador mientras ocurre: lo que vio la cámara, lo que mostró
-   la pantalla, lo que decidió el motor, los avisos, los toques y los errores.
-   Solo funciona cuando la app se abrió con el código QR, y solo si la persona acepta. Nada sale de su red. */
+/* Graba la sesión de prueba: lo que vio la cámara, lo que mostró la pantalla, lo que decidió el motor,
+   los avisos, los toques y los errores. Solo si la persona acepta.
+   Con el código QR va al computador mientras ocurre, sin salir de su red. En la versión de bolsillo se queda
+   en el teléfono hasta que la persona la comparta (grabaciones.js). */
 Opitascopio.grabadora = (() => {
   const A = Opitascopio.app, { $, raiz } = A;
   const codigo = /^#([0-9a-f]{10})$/.exec(location.hash)?.[1] ?? null;
+  const enTelefono = !codigo && Opitascopio.instalar.deBolsillo;
+  const pidePermiso = Boolean(codigo) || (enTelefono && new URLSearchParams(location.search).has('probar'));
   const CADA = 0.25; // segundos entre imágenes de la cámara
   const CADA_QUIETO = 1; // si nada se mueve, basta con una por segundo
   const CADA_PANTALLA = 1.5;
@@ -31,17 +34,31 @@ Opitascopio.grabadora = (() => {
     subir();
   }
 
+  async function alComputador(pieza) {
+    const r = await fetch(`/mediciones/${sesion}/${pieza.nombre}`, {
+      method: 'POST',
+      headers: { 'x-codigo': codigo },
+      body: pieza.cuerpo,
+    });
+    if (r.status === 403 || r.status >= 500) throw new Error(String(r.status));
+  }
+
+  /** Sin espacio se pierden imágenes de la grabación, nunca las fotos de la lámina, que van por otro camino. */
+  async function alTelefono(pieza) {
+    try {
+      await Opitascopio.grabaciones.guardar(sesion, pieza.nombre, pieza.cuerpo);
+    } catch (e) {
+      if (!pieza.nombre.endsWith('.jpg')) throw e;
+      perdidas++;
+    }
+  }
+
   async function subir() {
     if (subiendo >= (fallos ? 1 : 2) || !cola.length || performance.now() < noAntes) return;
     const pieza = cola.shift();
     subiendo++;
     try {
-      const r = await fetch(`/mediciones/${sesion}/${pieza.nombre}`, {
-        method: 'POST',
-        headers: { 'x-codigo': codigo },
-        body: pieza.cuerpo,
-      });
-      if (r.status === 403 || r.status >= 500) throw new Error(String(r.status));
+      await (codigo ? alComputador(pieza) : alTelefono(pieza));
       enEspera -= pieza.peso;
       enviados++;
       fallos = 0;
@@ -172,6 +189,7 @@ Opitascopio.grabadora = (() => {
   /* ---------- arranque y barra superior ---------- */
 
   function empezar() {
+    if (activa) return;
     const local = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4);
     sesion = `${local.toISOString().slice(0, 19).replace(/[:T]/g, '-')}-sesion-${Math.random().toString(36).slice(2, 5)}`;
     activa = true;
@@ -195,9 +213,8 @@ Opitascopio.grabadora = (() => {
     const b = $('#grabando');
     if (!b) return;
     b.hidden = !activa;
-    $('#grabandoTexto').textContent = fallos > 2
-      ? `Sin conexión con el computador. Guardo ${Math.round(enEspera / 1e6)} MB`
-      : 'Grabando la prueba';
+    const mal = codigo ? `Sin conexión con el computador. Guardo ${Math.round(enEspera / 1e6)} MB` : 'No pude guardar la grabación';
+    $('#grabandoTexto').textContent = fallos > 2 ? mal : codigo ? 'Grabando la prueba' : 'Grabando en este teléfono';
     b.classList.toggle('mal', fallos > 2);
   }
 
@@ -233,7 +250,7 @@ Opitascopio.grabadora = (() => {
       vaciarEventos();
       $('.velo', raiz)?.remove();
       ocupada = false;
-      A.avisar('Anotado, gracias');
+      A.avisar(codigo ? 'Anotado, gracias' : 'Anotado. Comparte la grabación desde Ajustes');
     };
   }
 
@@ -251,7 +268,9 @@ Opitascopio.grabadora = (() => {
             <li>lo que ve la cámara y lo que muestra la pantalla,</li>
             <li>los botones que tocas y los errores.</li>
           </ul>
-          <p class="caja bien" style="margin:16px 0">Se guarda en el computador donde escaneaste el código. <b>No sale a internet</b> y no graba sonido.</p>
+          <p class="caja bien" style="margin:16px 0">${codigo
+    ? 'Se guarda en el computador donde escaneaste el código. <b>No sale a internet</b> y no graba sonido.'
+    : 'Se guarda <b>en este teléfono</b> y no graba sonido. Nadie la recibe hasta que la compartas desde Ajustes.'}</p>
           <p class="caja ojo">Revisa que no se vea ninguna etiqueta con datos de pacientes.</p>
           <p class="dim" style="margin-top:16px">Si algo no funciona como esperabas, toca <b>«Esto salió mal»</b>, arriba.</p>
           <p class="dim pq" style="margin-top:16px">Un proyecto abierto de OpenOpitas.</p>
@@ -266,13 +285,11 @@ Opitascopio.grabadora = (() => {
     },
   };
 
-  if (codigo) {
-    document.body.classList.add('produccion');
-    $('#malo').addEventListener('click', reportar);
-  }
+  if (codigo) document.body.classList.add('produccion');
+  $('#malo').addEventListener('click', reportar);
 
   return {
-    codigo, anotar, camara, pantalla, foto, fotoGuardada, union, vaciarEventos,
+    codigo, pidePermiso, empezar, anotar, camara, pantalla, foto, fotoGuardada, union, vaciarEventos,
     get activa() { return activa; },
     get ocupada() { return ocupada; },
     get estado() { return { activa, sesion, enviados, enEspera, enCola: cola.length, fallos, perdidas }; },

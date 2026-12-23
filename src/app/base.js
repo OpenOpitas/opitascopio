@@ -22,7 +22,7 @@ Opitascopio.app = (() => {
   const ic = (n, st = '') => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="${st}"><path d="${IC[n] || IC.ojo}"/></svg>`;
 
   /* ---------- ajustes que se recuerdan ---------- */
-  const LL = 'opitascopio-ajustes', aj = { modo: null, sonido: true, voz: false, auto: true, planos: true, zurdo: false, grande: false, visto: false, fuente: null, perfil: 'clinico', sim: { muestra: 'colon', equipo: 'clinico', telefono: 'web' } };
+  const LL = 'opitascopio-ajustes', aj = { modo: null, sonido: true, voz: false, auto: true, planos: true, zurdo: false, grande: false, visto: false, grabar: false, fuente: null, perfil: 'clinico', sim: { muestra: 'colon', equipo: 'clinico', telefono: 'web' } };
   try { Object.assign(aj, JSON.parse(localStorage.getItem(LL)) || {}); } catch { /* sin memoria */ }
   const guardarAj = () => { try { localStorage.setItem(LL, JSON.stringify(aj)); } catch { /* sin memoria */ } };
   const experto = () => aj.modo === 'experto';

@@ -1,6 +1,7 @@
 // Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0
 // Sirve la app como lo haría GitHub Pages: ficheros sueltos dentro de una carpeta, sin nada del servidor propio.
 //   node src/pruebas/como-pagina.mjs            http://localhost:5290/opitascopio/?bolsillo
+// GitHub Pages deja usar copias de hasta 10 minutos; aquí no, para ver siempre el último cambio.
 // Para probarla sin internet: ábrela una vez, cierra este programa y vuelve a cargar la página.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -26,7 +27,7 @@ async function atender(pedido, respuesta) {
     const tipo = TIPOS[extname(fichero)];
     if (!fichero.startsWith(raiz + sep) || !tipo) throw new Error('No está');
     const datos = await readFile(fichero);
-    respuesta.writeHead(200, { 'content-type': tipo, 'cache-control': 'max-age=600' });
+    respuesta.writeHead(200, { 'content-type': tipo, 'cache-control': 'no-cache' });
     respuesta.end(datos);
   } catch {
     respuesta.writeHead(404);
