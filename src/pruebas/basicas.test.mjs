@@ -168,3 +168,11 @@ test('las personas que muestra la app son las mismas de AUTORES.md, con los mism
     for (const url of Object.values(enlaces)) assert.ok(fila.includes(url), url);
   }
 });
+
+test('los flujos de GitHub no llevan órdenes que rompan su formato', () => {
+  for (const ruta of TODOS.filter(r => /^\.github\/workflows\/.*\.yml$/.test(r))) {
+    for (const [, orden] of leer(ruta).matchAll(/^\s*- run: (?!\|)(.+)$/gm)) {
+      assert.doesNotMatch(orden, /: | #/, `${ruta}: con dos puntos o almohadilla, usar «run: |»`);
+    }
+  }
+});
