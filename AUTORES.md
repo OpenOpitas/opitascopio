@@ -9,7 +9,19 @@
 
 | Nombre | Aporte | Enlace |
 |---|---|---|
-| | | |
+| Alejandro Solano Rivas | Co-autor y Líder de Desarollo | |
+
+| Nombre | Aporte | Enlace |
+|---|---|---|
+| Juan Esteban Cabezas Parra | Autor y Tester | |
+
+| Nombre | Aporte | Enlace |
+|---|---|---|
+| Juan Camilo Álvarez Cárdenas | Marketing y Desarollo | |
+
+| Nombre | Aporte | Enlace |
+|---|---|---|
+| Luis Felipe Saldarriaga Chavarro | Marketing y Desarollo | |
 
 ## Colaboradores
 
