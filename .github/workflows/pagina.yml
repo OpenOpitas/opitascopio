@@ -23,6 +23,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: npm test
       - run: cp LICENSE NOTICE src/
+      # cada publicación lleva su propio sello: así los teléfonos notan que hay una versión nueva
+      - run: sed -i "s/const SELLO = ''/const SELLO = '${GITHUB_SHA::10}'/" src/sw.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

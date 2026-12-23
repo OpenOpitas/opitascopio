@@ -45,6 +45,14 @@ test('las páginas solo cargan ficheros que existen', () => {
   }
 });
 
+test('sin internet se guarda exactamente lo que pide la app', () => {
+  const [, lista] = leer('src/sw.js').match(/const FICHEROS = \[([\s\S]*?)\];/);
+  const guardados = [...lista.matchAll(/'([^']+)'/g)].map(m => m[1]).filter(f => f !== './');
+  const pedidos = [...leer('src/index.html').matchAll(/<(?:script src|link[^>]* href)="([^":#]+)"/g)].map(m => m[1]);
+  const iconos = JSON.parse(leer('src/app.webmanifest')).icons.map(i => i.src);
+  assert.deepEqual([...new Set(guardados)].sort(), [...new Set([...pedidos, ...iconos])].sort());
+});
+
 test('cada fichero de código lleva la licencia y el crédito a OpenOpitas', () => {
   for (const ruta of CODIGO) {
     const inicio = leer(ruta).slice(0, 400);
