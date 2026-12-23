@@ -2,7 +2,7 @@
 /* Lo que rodea a la app en esta simulación: recorrido, banco de situaciones y laboratorio simulado. */
 (() => {
   const A = Opitascopio.app, { $, $$, esc, plural, P, E, ir, avisar, movil, aj } = A, Se = Opitascopio.sesion, Si = Opitascopio.situaciones;
-  const VISIBLES = ['bienvenida', 'laminas', 'nuevo', 'equipo', 'preparar', 'escanear', 'revisar', 'unir', 'visor', 'compartir', 'importar', 'video', 'comunidad', 'ajustes', 'acerca'];
+  const VISIBLES = ['instalar', 'bienvenida', 'laminas', 'nuevo', 'equipo', 'preparar', 'escanear', 'revisar', 'unir', 'visor', 'compartir', 'importar', 'video', 'comunidad', 'ajustes', 'acerca'];
 
   /* ---------- laboratorio simulado ---------- */
   let lab = null, fm = null, ult = 0; const sim = $('#sim'), IMP = [['golpe', 'Golpe a la mesa'], ['telefono', 'Se corre el teléfono'], ['luz', 'Baja la luz'], ['parpadeo', 'LED que parpadea'], ['mota', 'Mota en un lente'], ['pliegue', 'Pliegue adelante'], ['macro', 'Giran el macrométrico'], ['objetivo', 'Cambian el objetivo'], ['otra', 'Cambian la lámina'], ['calor', 'Teléfono caliente'], ['llamada', 'Entra una llamada'], ['lleno', 'Sin espacio']];
@@ -43,5 +43,5 @@
   /* En un teléfono con cámara solo se ve la app: el laboratorio simulado es para el computador. */
   const enTelefono = matchMedia('(pointer: coarse) and (max-width: 759px)').matches;
   if (enTelefono && !Opitascopio.microscopioReal.impedimento()) document.body.classList.add('produccion');
-  banco(); A.cargando('Abriendo Opitascopio'); camaraDePrueba().then(Se.cargar).then(() => { const h = location.hash.slice(1); ir(Opitascopio.grabadora.pidePermiso ? 'permiso' : Object.hasOwn(P, h) ? h : aj.modo ? 'laminas' : 'bienvenida'); });
+  banco(); A.cargando('Abriendo Opitascopio'); camaraDePrueba().then(Se.cargar).then(() => { const h = location.hash.slice(1); ir(Opitascopio.grabadora.pidePermiso ? 'permiso' : Object.hasOwn(P, h) ? h : Opitascopio.guiaInstalar.toca() ? 'instalar' : aj.modo ? 'laminas' : 'bienvenida'); });
 })();

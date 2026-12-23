@@ -52,6 +52,12 @@ En esa forma las grabaciones se quedan en el teléfono y la persona las comparte
 
 GitHub Pages exige que el repositorio sea público, salvo con un plan de pago. Cada publicación lleva su propio sello en `src/sw.js`; así los teléfonos notan que hay una versión nueva y la ofrecen en **Ajustes**. Si se publica en otro sitio, hay que cambiar ese sello a mano.
 
+## Cómo se instala
+
+Quien va a usarla no tiene que saber qué es GitHub. Todo apunta a un solo enlace, el de `pagina` en `src/app/creditos.js`, y la pantalla guía según el teléfono. Los nombres de los botones están en `src/app/guia-instalar.js`; Apple y Google los cambian de vez en cuando, así que conviene revisarlos en sus guías con cada versión.
+
+`docs/imagenes/instalar.png` es una captura de `src/hoja.html`. Si cambia la dirección o la hoja, hay que volver a tomarla.
+
 ## Sacar una versión
 
 1. Cambiar el número en `package.json`, `src/app/creditos.js` y `CITATION.cff`. De ahí lo toma también `src/sw.js`. Las pruebas avisan si no coinciden.

@@ -6,10 +6,10 @@ Opitascopio.instalar = (() => {
   const opciones = new URLSearchParams(location.search);
   const conCodigo = /^#[0-9a-f]{10}$/.test(location.hash);
   const deBolsillo = !conCodigo && (location.protocol === 'https:' || opciones.has('bolsillo'));
-  const esApple = 'standalone' in navigator;
 
   let invitacion = null; // Android ofrece instalar con un botón propio
-  let registro = null, lista = false, nueva = null, cambiando = false;
+  let registro = null, lista = false, nueva = null, cambiando = false, recien = false;
+  const api = { alCambiar: null }; // la guía de instalación se dibuja otra vez cuando algo cambia
 
   const instalada = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
@@ -20,6 +20,7 @@ Opitascopio.instalar = (() => {
   });
   addEventListener('appinstalled', () => {
     invitacion = null;
+    recien = true;
     avisar('Ya está en tu pantalla de inicio');
     pintar();
   });
@@ -63,10 +64,6 @@ Opitascopio.instalar = (() => {
 
   /* ---------- pantalla de Ajustes ---------- */
 
-  const PASOS_APPLE = 'En Safari toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. '
-    + 'Hazlo antes de escanear: lo que guardes en Safari puede no aparecer en la app instalada.';
-  const PASOS_OTROS = 'En Chrome toca el menú de tres puntos y luego <b>Añadir a pantalla principal</b>.';
-
   function estadoSinRed() {
     if (!deBolsillo) return 'La está sirviendo un computador: hace falta que siga encendido.';
     return lista ? 'Lista para usarse sin internet.' : 'Todavía no está guardada para usarse sin internet.';
@@ -75,36 +72,36 @@ Opitascopio.instalar = (() => {
   const boton = (clase, accion, texto) => `<button class="${clase}" data-a="${accion}"
     style="width:100%;margin-top:10px">${texto}</button>`;
 
-  function comoInstalar() {
-    if (instalada()) return '';
-    if (invitacion) return boton('b s', 'instalar', 'Instalar en este teléfono');
-    return `<p>${esApple ? PASOS_APPLE : PASOS_OTROS}</p>`;
-  }
-
   function html() {
     const cambio = boton('b', 'actualizar', 'Usar la versión nueva');
+    const guia = boton('b s', 'guia', 'Cómo instalarla');
     return `<b>${instalada() ? 'Instalada en este teléfono' : 'Ponerla en la pantalla de inicio'}</b>
-      <p style="margin:4px 0 10px">${estadoSinRed()}</p>${comoInstalar()}${nueva ? cambio : ''}`;
+      <p style="margin-top:4px">${estadoSinRed()}</p>${instalada() ? '' : guia}${nueva ? cambio : ''}`;
   }
 
   /** Solo escribe si la pantalla de Ajustes está abierta. */
   function pintar() {
+    api.alCambiar?.();
     const caja = $('#instalacion');
     if (!caja) return;
     caja.innerHTML = html();
     A.E.acc.actualizar = actualizar;
-    A.E.acc.instalar = async () => {
-      const i = invitacion;
-      invitacion = null;
-      await i?.prompt();
-      pintar();
-    };
+    A.E.acc.guia = () => A.ir('instalar');
+  }
+
+  /** Android muestra su propia ventana para confirmar. Solo se puede pedir una vez por invitación. */
+  async function pedir() {
+    const i = invitacion;
+    invitacion = null;
+    await i?.prompt();
+    pintar();
   }
 
   preparar();
-  return {
-    deBolsillo, instalada, pintar,
-    get lista() { return lista; },
-    get hayNueva() { return Boolean(nueva); },
-  };
+  return Object.defineProperties(Object.assign(api, { deBolsillo, instalada, pintar, pedir }), {
+    lista: { get: () => lista },
+    hayNueva: { get: () => Boolean(nueva) },
+    conBoton: { get: () => Boolean(invitacion) },
+    recienInstalada: { get: () => recien },
+  });
 })();

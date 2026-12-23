@@ -6,7 +6,9 @@ Las versiones siguen el [versionado semántico](https://semver.org/lang/es/).
 
 Funciona solo con el teléfono, sin computador. Probada con el simulador; falta probarla en teléfonos reales.
 
-- Se instala en la pantalla de inicio y abre sin internet. Avisa cuando hay una versión nueva.
+- Se instala desde un enlace o un código QR: la pantalla reconoce el teléfono y muestra qué tocar.
+- Abre sin internet y avisa cuando hay una versión nueva.
+- Hoja con el código QR, para imprimir o mandar como imagen.
 - Escanear desde un video grabado con la cámara normal.
 - Copia de seguridad de todas las láminas, para recuperarlas en este teléfono o en otro.
 - Una lámina en un solo HTML, con zoom y etiquetas, que se abre sin internet.

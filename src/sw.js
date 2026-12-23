@@ -49,6 +49,7 @@ const FICHEROS = [
   'app/copias.js',
   'app/lamina-html.js',
   'app/bolsillo.js',
+  'app/guia-instalar.js',
   'app/video.js',
   'app/visor.js',
   'app/escanear.js',

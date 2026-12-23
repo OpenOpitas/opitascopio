@@ -273,3 +273,23 @@ input[type=file]{position:absolute;opacity:0;pointer-events:none}
 /* ---------- desde un video ---------- */
 .deVideo { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; margin-bottom: 14px; }
 .oculto { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* ---------- cómo instalarla ---------- */
+.comoInstalar { text-align: center; padding-top: 28px; }
+.comoInstalar img { border-radius: 20px; margin: 0 auto 14px; display: block; }
+.comoInstalar h1 { font: 700 28px/1.12 var(--f); margin-bottom: 8px; text-wrap: balance; }
+.comoInstalar > p { max-width: 34ch; margin: 0 auto; }
+.comoInstalar > p.pq { margin-top: 20px; }
+.guiaPasos { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 12px; text-align: left; }
+.guiaPasos li { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; background: var(--panel); }
+.guiaPasos b { display: block; font-size: 18px; line-height: 1.25; }
+.guiaPasos small { display: block; margin-top: 3px; font-size: 15px; color: var(--gris); }
+.guiaPasos .dibujo { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px;
+  background: #fff; color: var(--hema2); box-shadow: 0 0 0 1px var(--linea); }
+.guiaPasos .dibujo svg.i { width: 30px; height: 30px; }
+.guiaQR { width: min(250px, 72%); margin: 20px auto 0; }
+.guiaQR svg { display: block; width: 100%; }
+.comoInstalar + .pie:empty { display: none; }
+.invitado :is(.tira, .izq, .der) { display: none; }
+.invitado .mesa { grid-template-columns: 1fr; justify-items: center; }
+a.b { text-decoration: none; }

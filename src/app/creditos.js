@@ -7,6 +7,7 @@ Opitascopio.creditos = {
   comunidad: 'OpenOpitas',
   lema: 'Comunidad abierta de investigación y desarrollo de código abierto',
   enlace: 'https://github.com/openopitas/opitascopio',
+  pagina: 'https://openopitas.github.io/opitascopio/',
   licencia: 'Apache 2.0',
   firma: 'Hecho con Opitascopio, de OpenOpitas',
   personas: [

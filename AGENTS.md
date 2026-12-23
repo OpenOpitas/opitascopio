@@ -36,7 +36,8 @@ Para continuar este proyecto, sea quien sea y con las herramientas que sea, con 
 | `src/app/escanear.js`, `pantallas.js`, `visor.js` | Pantallas |
 | `src/app/creditos.js` | Versión, comunidad y personas que muestra la app |
 | `src/app/grabadora.js`, `grabaciones.js` | Graba una sesión de prueba: la manda al computador o la guarda en el teléfono |
-| `src/sw.js`, `src/app/instalar.js` | La app en el teléfono: sin internet, pantalla de inicio y versiones nuevas |
+| `src/sw.js`, `src/app/instalar.js` | La app en el teléfono: sin internet y versiones nuevas |
+| `src/app/guia-instalar.js`, `src/hoja.html` | Cómo instalarla, según el teléfono, y la hoja con el código QR |
 | `src/app/video.js` | Arma una lámina con un video, por el mismo motor |
 | `src/app/copias.js`, `zip.js` | Copia de seguridad y ficheros `.zip` |
 | `src/app/lamina-html.js` | Una lámina en un solo HTML |

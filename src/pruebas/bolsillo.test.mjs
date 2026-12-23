@@ -45,3 +45,45 @@ test('un .zip dañado o cortado se rechaza, no se abre a medias', async () => {
   const dentro = await zip.abrir(new Blob([bytes]));
   await assert.rejects(dentro.get('a.txt')(), /dañado/);
 });
+
+/* ---------- cómo se instala ---------- */
+
+const GUIA = readFileSync(new URL('../app/guia-instalar.js', import.meta.url), 'utf8');
+const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+const DROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko)';
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+
+function guia(userAgent, { toques = 5, instalada = false, sinInstalar = false } = {}) {
+  const mundo = vm.createContext({
+    Opitascopio: {
+      app: { P: {}, E: {}, aj: { sinInstalar } },
+      instalar: { deBolsillo: true, instalada: () => instalada },
+      creditos: {},
+    },
+    navigator: { userAgent, maxTouchPoints: toques }, location: { search: '' }, URLSearchParams,
+  });
+  vm.runInContext(GUIA, mundo);
+  return mundo.Opitascopio.guiaInstalar;
+}
+
+test('la guía de instalación reconoce cada teléfono', () => {
+  const casos = [
+    [`${IOS} Version/18.5 Mobile/15E148 Safari/604.1`, 'iphone'],
+    [`${IOS} CriOS/140.0.0.0 Mobile/15E148 Safari/604.1`, 'iphone-chrome'],
+    [`${IOS} Mobile/15E148 Instagram 300.0.0`, 'iphone-otra'],
+    [`${IOS} FxiOS/140.0 Mobile/15E148 Safari/605.1.15`, 'iphone-otra'],
+    [`${DROID} Chrome/140.0.0.0 Mobile Safari/537.36`, 'android'],
+    [`${DROID.replace('Pixel 8', 'Pixel 8; wv')} Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36`, 'android-otra'],
+    [`${DROID} SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36`, 'android-otra'],
+    [`${MAC} Version/18.5 Safari/605.1.15`, 'iphone'], // un iPad se presenta como Mac, pero con pantalla táctil
+  ];
+  for (const [ua, esperado] of casos) assert.equal(guia(ua).caso(), esperado, ua);
+  assert.equal(guia(`${MAC} Version/18.5 Safari/605.1.15`, { toques: 0 }).caso(), 'computador');
+});
+
+test('la guía no insiste a quien ya instaló o prefirió no hacerlo', () => {
+  const ua = `${IOS} Version/18.5 Mobile/15E148 Safari/604.1`;
+  assert.equal(guia(ua).toca(), true);
+  assert.equal(guia(ua, { instalada: true }).toca(), false);
+  assert.equal(guia(ua, { sinInstalar: true }).toca(), false);
+});

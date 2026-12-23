@@ -73,7 +73,8 @@ Opitascopio.bolsillo = (() => {
       <div style="width:min(260px,70vw);margin:0 auto 12px">${codigo}</div>
       <p style="margin-bottom:14px;text-align:center">Que lo escaneen con la cámara de su teléfono.<br>
         <span class="dim pq" style="word-break:break-all">${esc(url)}</span></p>
-      <button class="b" data-a="cierraQ" style="width:100%">Listo</button>`, { donde: A.raiz });
+      <button class="b" data-a="cierraQ" style="width:100%">Listo</button>
+      <a class="b t" href="hoja.html" target="_blank" rel="noopener">Hoja para imprimir</a>`, { donde: A.raiz });
     A.E.acc.cierraQ = () => $('.velo', A.raiz)?.remove();
   }
 

@@ -14,6 +14,22 @@ Un proyecto abierto de [OpenOpitas](https://github.com/openopitas) · [English](
 
 </div>
 
+## Instalarla en tu celular
+
+<a href="https://openopitas.github.io/opitascopio/"><img src="docs/imagenes/instalar.png" width="300" align="right" alt="Hoja con el código QR para instalar Opitascopio"></a>
+
+1. **Desde el celular, abre <https://openopitas.github.io/opitascopio/>.** Si estás en un computador, apunta la cámara del celular al código.
+2. **Sigue los tres pasos de la pantalla.** Reconoce tu teléfono y te muestra qué tocar.
+3. **Ábrela con su icono,** como cualquier otra app.
+
+Es gratis, no pide cuenta ni pasa por una tienda, y después funciona sin internet. No tienes que descargar nada de esta página de GitHub.
+
+¿La quieres en un salón o junto al microscopio? [Imprime la hoja con el código](https://openopitas.github.io/opitascopio/hoja.html).
+
+<br clear="right">
+
+## Qué es
+
 Un escáner de láminas cuesta miles de dólares. Opitascopio hace algo parecido con lo que ya hay en un laboratorio o un salón de clase: apoyas el teléfono en el ocular, mueves la lámina con la mano y la app toma las fotos, las une y te deja una sola imagen grande para explorar, medir y anotar.
 
 <div align="center">
@@ -51,11 +67,7 @@ Un escáner de láminas cuesta miles de dólares. Opitascopio hace algo parecido
 
 ### Solo con el teléfono
 
-1. Abre **<https://openopitas.github.io/opitascopio/>** en Safari (iPhone) o Chrome (Android).
-2. Ponla en la pantalla de inicio: en Safari, **Compartir → Añadir a pantalla de inicio**; en Chrome, menú de tres puntos → **Añadir a pantalla principal**.
-3. Ábrela desde ahí. Después de la primera vez funciona sin internet.
-
-La página solo entrega la app: tus fotos y láminas no salen del teléfono. Guarda una copia de vez en cuando, en **Ajustes → Guardar una copia**, porque el navegador puede borrar sus datos.
+Es la forma más sencilla: [instálala en tu celular](#instalarla-en-tu-celular). La página solo entrega la app: tus fotos y láminas no salen del teléfono. Guarda una copia de vez en cuando, en **Ajustes → Guardar una copia**, porque el navegador puede borrar sus datos.
 
 ### Desde un computador con Windows, sin instalar nada
 

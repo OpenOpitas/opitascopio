@@ -20,6 +20,7 @@ Con `npm start`, en <http://localhost:5190>:
 | Cámara o pantallas | `/?simulada`: el microscopio simulado hace de cámara |
 | La app de punta a punta | Con `/?simulada&fondo&inclinado#<código>` abierto, cargar `pruebas/recorrido.js` y llamar `recorrer({ mano, objetivo })` |
 | La versión sin computador | `npm run bolsillo` la sirve como GitHub Pages. Abrirla una vez, cerrar el programa y recargar: debe seguir funcionando |
+| Cómo se instala | `npm run bolsillo` y agregar `&como=iphone`, `iphone-chrome`, `iphone-otra`, `android`, `android-otra`, `computador` o `instalada` |
 | El escaneo desde un video | Con `/?simulada&inclinado&pulso` a la vista, cargar `pruebas/recorrido.js` y `pruebas/video-simulado.js`, y llamar `probarVideo()` |
 | Una sesión grabada | `/pruebas/sesion.html`: cámara, pantalla, avisos y decisiones, momento a momento, y volver a unir sus fotos |
 

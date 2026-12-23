@@ -14,6 +14,20 @@ An open project by [OpenOpitas](https://github.com/openopitas) · [Español](REA
 
 </div>
 
+## Install it on your phone
+
+<a href="https://openopitas.github.io/opitascopio/"><img src="docs/imagenes/instalar.png" width="300" align="right" alt="Sheet with the QR code to install Opitascopio"></a>
+
+1. **On your phone, open <https://openopitas.github.io/opitascopio/>.** On a computer, point your phone camera at the code.
+2. **Follow the three steps on the screen.** It recognises your phone and shows what to tap. The app is in Spanish.
+3. **Open it from its icon,** like any other app.
+
+It is free, needs no account or app store, and then works offline. You do not have to download anything from this GitHub page.
+
+<br clear="right">
+
+## What it is
+
 Slide scanners cost thousands of dollars. Opitascopio does something similar with what a lab or classroom already has: rest your phone on the eyepiece, move the slide by hand, and the app takes the photos, stitches them and gives you one large image to explore, measure and annotate.
 
 <div align="center">
@@ -51,7 +65,7 @@ The app, the code and its comments are in Spanish. Translating the interface is 
 
 ## Getting started
 
-**Phone only.** Open **<https://openopitas.github.io/opitascopio/>** in Safari (iPhone) or Chrome (Android) and add it to your home screen. After the first visit it works offline. The page only delivers the app: your photos and slides never leave the phone. Save a backup now and then from **Ajustes → Guardar una copia**, because browsers may clear their data.
+**Phone only.** This is the easiest way: [install it on your phone](#install-it-on-your-phone). The page only delivers the app: your photos and slides never leave the phone. Save a backup now and then from **Ajustes → Guardar una copia**, because browsers may clear their data.
 
 **Windows computer, nothing to install.** Download `Opitascopio-…-Windows.zip` from [Releases](https://github.com/openopitas/opitascopio/releases), extract it, double-click **Iniciar prueba** and scan the code with your phone.
 
