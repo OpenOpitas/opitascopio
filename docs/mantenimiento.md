@@ -28,7 +28,7 @@ Ese correo es el que GitHub da para no mostrar el verdadero. Las tres órdenes v
 
 3. En **Settings → General**, activar Issues y Discussions.
 4. En **Settings → Code security**, activar **Private vulnerability reporting**: es el canal que prometen [SECURITY.md](../SECURITY.md) y el [código de conducta](../CODE_OF_CONDUCT.md).
-5. En **Settings → Rules**, proteger `main`: cambios por pull request y con las pruebas en verde.
+5. En **Settings → Rules**, proteger `main`: que nadie pueda borrarla ni reescribir su historia. Cuando haya más manos, conviene exigir además pull request y pruebas en verde.
 6. En **Issues → Labels**, crear `microscopio`, `error` e `idea`: las usan los formularios.
 7. Crear la primera versión; hasta entonces, el enlace a «Versiones» del README estará vacío.
 8. Agregar temas al repositorio: `histology`, `microscopy`, `slide-scanner`, `education`, `open-science`.
@@ -65,7 +65,7 @@ Quien va a usarla no tiene que saber qué es GitHub. Todo apunta a un solo enlac
 3. `npm test`, y las comprobaciones de [pruebas.md](pruebas.md) que correspondan.
 4. `npm run paquete` deja los `.zip` en `paquetes/`. El que incluye Node.js solo se puede armar en Windows.
 5. Probar el `.zip` extraído en otra carpeta, y de verdad con un teléfono.
-6. Crear la versión en GitHub, con una etiqueta como `v1.1.0`. Al publicarla, el flujo **Paquetes** arma los `.zip` y los adjunta solo, junto con la hoja del código QR.
+6. Crear la versión en GitHub, con una etiqueta como `v1.1.0`. Al publicarla, el flujo **Paquetes** arma los `.zip` y los adjunta solo, junto con la hoja del código QR. Si no arranca, se corre a mano en **Actions → Paquetes**, con esa etiqueta.
 7. Correr a mano el flujo **Página web**: es lo que actualiza la app en los teléfonos.
 
 ## Agregar personas

@@ -1,10 +1,19 @@
 # Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0
 # Al publicar una versión, arma los .zip y los adjunta. El que incluye Node.js solo se puede armar en Windows.
+# También se puede correr a mano, indicando la etiqueta de una versión que ya exista.
 name: Paquetes
 
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Etiqueta de la versión, por ejemplo v1.1.0
+        required: true
+
+env:
+  VERSION: ${{ github.event.release.tag_name || inputs.version }}
 
 permissions:
   contents: write
@@ -14,6 +23,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.VERSION }} # los paquetes llevan el código exacto de esa versión
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -23,5 +34,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ github.event.release.tag_name }}
         run: gh release upload "$VERSION" paquetes/*.zip docs/imagenes/instalar.png --clobber
