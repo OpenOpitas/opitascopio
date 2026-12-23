@@ -27,5 +27,5 @@ Opitascopio.almacen = (() => {
   const borrarFoto = (id, n) => quitar('fotos', claveM([id, n]));
   const borrarLamina = async id => { await quitar('laminas', id); await borrarDe('fotos', id); await borrarDe('teselas', id); };
   const espacio = async () => { try { const e = await navigator.storage.estimate(); return { usado: e.usage || 0, libre: (e.quota || 0) - (e.usage || 0) }; } catch { return null; } };
-  return { abrir, guardarLamina, guardarFoto, leerFoto, borrarFoto, guardarTesela, leerTesela, borrarLamina, borrarTeselas: id => borrarDe('teselas', id), todas, espacio, get modo() { return modo; }, get motivo() { return motivo; }, simularLleno: false };
+  return { abrir, limpia, guardarLamina, guardarFoto, leerFoto, borrarFoto, guardarTesela, leerTesela, borrarLamina, borrarTeselas: id => borrarDe('teselas', id), todas, espacio, get modo() { return modo; }, get motivo() { return motivo; }, simularLleno: false };
 })();

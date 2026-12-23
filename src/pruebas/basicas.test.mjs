@@ -53,6 +53,12 @@ test('sin internet se guarda exactamente lo que pide la app', () => {
   assert.deepEqual([...new Set(guardados)].sort(), [...new Set([...pedidos, ...iconos])].sort());
 });
 
+test('nada cierra una etiqueta script antes de tiempo al juntar la app en un solo HTML', () => {
+  for (const [, ruta] of leer('src/index.html').matchAll(/<script src="([^"]+)"/g)) {
+    assert.doesNotMatch(leer('src/' + ruta), /<\/script/i, ruta);
+  }
+});
+
 test('cada fichero de código lleva la licencia y el crédito a OpenOpitas', () => {
   for (const ruta of CODIGO) {
     const inicio = leer(ruta).slice(0, 400);
