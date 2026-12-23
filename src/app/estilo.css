@@ -269,3 +269,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--eos);touch-action:pa
 input[type=file]{position:absolute;opacity:0;pointer-events:none}
 #app button,#app .esc>canvas,#rueda{user-select:none;-webkit-user-select:none}
 @media(prefers-reduced-motion:reduce){.banco .r.va{animation:none}}
+
+/* ---------- desde un video ---------- */
+.deVideo { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; margin-bottom: 14px; }
+.oculto { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

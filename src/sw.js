@@ -46,6 +46,7 @@ const FICHEROS = [
   'app/ayudas.js',
   'app/pantallas.js',
   'app/bolsillo.js',
+  'app/video.js',
   'app/visor.js',
   'app/escanear.js',
   'app/concha.js',

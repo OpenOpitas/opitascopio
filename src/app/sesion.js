@@ -37,8 +37,8 @@ Opitascopio.sesion = (() => {
   const opMotor = (l, sim) => ({ capacidades: sim.capacidades, ajustes: { auto: aj.auto, planos: aj.planos, dedo: l.dedo || l.aMano, calmado: !!l.real, seriados: l.seriados ?? null } });
 
   /** Prepara la sesión. Si la lámina ya tenía fotos, empieza buscando una zona conocida. */
-  async function abrir(l) {
-    document.body.classList.toggle('con-camara', !!l.real); if (S?.l === l) { if (l.real) await S.sim.reanudar(); return S; } await cerrar(); const sim = await crearFuente(l), motor = l.motorD ? Opitascopio.motor.Motor.abrir(l.motorD, opMotor(l, sim)) : new Opitascopio.motor.Motor({ M: l.M, upp: sim.upp, guiado: l.guiado, ...opMotor(l, sim) }), mos = new Mosaico();
+  async function abrir(l, fuente = null) {
+    document.body.classList.toggle('con-camara', !!l.real); if (S?.l === l) { if (l.real) await S.sim.reanudar(); return S; } await cerrar(); const sim = fuente ?? await crearFuente(l), motor = l.motorD ? Opitascopio.motor.Motor.abrir(l.motorD, opMotor(l, sim)) : new Opitascopio.motor.Motor({ M: l.M, upp: sim.upp, guiado: l.guiado, ...opMotor(l, sim) }), mos = new Mosaico();
     S = { l, sim, motor, mos, retoma: motor.fotos.length > 0, leer: n => Al.leerFoto(l.id, n) }; if (motor.fotos.length) await mos.repintar(motor.fotos, S.leer); else if (l.inicio) { sim.ir(...l.inicio); sim.z = sim.plano(sim.x, sim.y) + Opitascopio.optica.campo(sim.M) * .3; } else if (l.real) { /* la persona ya puso y enfocó la muestra */ } else if (l.padre) sim.z = sim.plano(sim.x, sim.y) + Opitascopio.optica.campo(sim.M) * .3; else colocarInicio(sim); return S;
   }
   /** Al empezar, la persona ya puso la muestra bajo el objetivo y la enfocó más o menos. */
