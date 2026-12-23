@@ -9,19 +9,10 @@
 
 | Nombre | Aporte | Enlace |
 |---|---|---|
-| Alejandro Solano Rivas | Co-autor y Líder de Desarollo | |
-
-| Nombre | Aporte | Enlace |
-|---|---|---|
-| Juan Esteban Cabezas Parra | Autor y Tester | |
-
-| Nombre | Aporte | Enlace |
-|---|---|---|
-| Juan Camilo Álvarez Cárdenas | Marketing y Desarollo | |
-
-| Nombre | Aporte | Enlace |
-|---|---|---|
-| Luis Felipe Saldarriaga Chavarro | Marketing y Desarollo | |
+| Alejandro Solano Rivas | Co-autor y Líder de Desarrollo | |
+| Juan Esteban Cabezas Parra | Autor y Tester | [LinkedIn](https://www.linkedin.com/in/juan-esteban-cabezas-parra-96114a342/) · [Instagram](https://www.instagram.com/juanes.cabezas/) |
+| Juan Camilo Álvarez Cárdenas | Marketing y Desarrollo | |
+| Luis Felipe Saldarriaga Chavarro | Marketing y Desarrollo | |
 
 ## Colaboradores
 

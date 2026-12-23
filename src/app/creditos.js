@@ -11,6 +11,17 @@ Opitascopio.creditos = {
   licencia: 'Apache 2.0',
   firma: 'Hecho con Opitascopio, de OpenOpitas',
   personas: [
-    // { nombre: 'Tu nombre', aporte: 'Qué hiciste', enlace: 'https://github.com/tu-usuario' },
+    // { nombre: 'Tu nombre', aporte: 'Qué hiciste', enlaces: { GitHub: 'https://github.com/tu-usuario' } },
+    { nombre: 'Alejandro Solano Rivas', aporte: 'Co-autor y Líder de Desarrollo' },
+    {
+      nombre: 'Juan Esteban Cabezas Parra',
+      aporte: 'Autor y Tester',
+      enlaces: {
+        LinkedIn: 'https://www.linkedin.com/in/juan-esteban-cabezas-parra-96114a342/',
+        Instagram: 'https://www.instagram.com/juanes.cabezas/',
+      },
+    },
+    { nombre: 'Juan Camilo Álvarez Cárdenas', aporte: 'Marketing y Desarrollo' },
+    { nombre: 'Luis Felipe Saldarriaga Chavarro', aporte: 'Marketing y Desarrollo' },
   ],
 };

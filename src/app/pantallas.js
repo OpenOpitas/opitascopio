@@ -192,8 +192,9 @@
     notas: [['Los nombres se agregan en un solo lugar', 'Están en app/creditos.js: una línea por persona.']],
     ver() {
       const enlace = (a, t) => `<a href="${esc(a)}" target="_blank" rel="noopener" style="color:var(--hema2);font-weight:650">${esc(t)}</a>`;
-      const persona = q => `<div class="enl"><span><b>${q.enlace ? enlace(q.enlace, q.nombre) : esc(q.nombre)}</b>
-        <small>${esc(q.aporte || '')}</small></span></div>`;
+      const redes = q => Object.entries(q.enlaces ?? {}).map(([nombre, url]) => enlace(url, nombre)).join(' · ');
+      const persona = q => `<div class="enl"><span><b>${esc(q.nombre)}</b><small>${esc(q.aporte || '')}</small>
+        ${q.enlaces ? `<span style="display:block;padding-top:8px">${redes(q)}</span>` : ''}</span></div>`;
       const nadie = '<p class="dim">Aquí van los nombres de quienes lo hacen posible. El tuyo puede ser el siguiente.</p>';
       raiz.innerHTML = `${cab('Acerca de', 'ajustes')}<div class="cu">
         <h2 class="t2">${Cr.nombre} ${Cr.version}</h2>

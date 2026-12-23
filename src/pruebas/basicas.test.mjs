@@ -157,3 +157,14 @@ test('solo recibe grabaciones de quien tiene el código, y no reemplaza nada', a
     rmSync(carpeta, { recursive: true, force: true });
   }
 });
+
+test('las personas que muestra la app son las mismas de AUTORES.md, con los mismos enlaces', () => {
+  const mundo = vm.createContext({ Opitascopio: {} });
+  vm.runInContext(leer('src/app/creditos.js'), mundo);
+  const filas = leer('AUTORES.md').split('\n');
+  for (const { nombre, aporte, enlaces = {} } of mundo.Opitascopio.creditos.personas) {
+    const fila = filas.find(q => q.startsWith(`| ${nombre} |`));
+    assert.ok(fila?.includes(aporte), nombre);
+    for (const url of Object.values(enlaces)) assert.ok(fila.includes(url), url);
+  }
+});
