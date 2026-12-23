@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pruebas de Opitascopio</title>
+<style>body{font:16px/1.45 system-ui,sans-serif;margin:24px auto;max-width:1000px;padding:0 16px;color:#1b1433}button,input{font:inherit;min-height:44px;padding:0 14px}table{border-collapse:collapse;width:100%;margin-top:16px;font-size:14px}td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}.no{color:#b0124f;font-weight:700}.si{color:#0b7350;font-weight:700}</style></head><body>
+<h1>Pruebas de Opitascopio</h1>
+<p>Cada situación escanea una lámina simulada. El motor solo recibe imágenes; la verdad del simulador se usa aquí para comprobar dónde quedó cada foto. «Mal puestas» son las que quedaron a más de 60 píxeles de su sitio (la foto mide 640).</p>
+<p><label>Semillas del azar <input id="se" value="7"></label> <button id="ir">Correr las situaciones</button> <button id="ni">Medir la nitidez</button></p>
+<p id="es" role="status"></p><table id="ta"></table>
+<script src="../nucleo/optica.js"></script><script src="../nucleo/nitidez.js"></script><script src="../nucleo/registro.js"></script><script src="../nucleo/lente.js"></script><script src="../nucleo/plan.js"></script><script src="../nucleo/detectores.js"></script><script src="../nucleo/foco.js"></script><script src="../nucleo/motor.js"></script>
+<script src="../simulador/tejido.js"></script><script src="../simulador/muestras.js"></script><script src="../simulador/microscopio.js"></script><script src="../simulador/mano.js"></script><script src="../simulador/situaciones.js"></script><script src="../app/lector.js"></script><script src="banco.js"></script>
+<script>
+const $ = s => document.querySelector(s), fila = (c, t = 'td') => { const r = document.createElement('tr'); c.forEach(x => { const d = document.createElement(t); d.textContent = x; if (x === 'BIEN') d.className = 'si'; if (x === 'FALLA') d.className = 'no'; r.append(d); }); $('#ta').append(r); };
+$('#ir').onclick = async () => {
+  $('#ir').disabled = $('#ni').disabled = true; $('#ta').textContent = ''; fila(['Situación', 'Semilla', '', 'La notó en', 'Fotos', 'Error medio / máximo (px)', 'Mal puestas', 'Borrosas', 'ms por cuadro'], 'th'); const S = $('#se').value.split(/[ ,]+/).map(Number).filter(Boolean), L = Opitascopio.situaciones.LISTA; let n = 0, ok = 0, mal = 0;
+  for (const s of S) for (const q of L) { try { const r = await Opitascopio.banco.situacion({ ...q, sim: { ...q.sim, semilla: s } }); n++; ok += r.ok; mal += r.r.falsas; fila([q.n, s, r.ok ? 'BIEN' : 'FALLA', r.noto == null ? '' : r.noto + ' s', r.r.n, r.r.errMed + ' / ' + r.r.errMax, r.r.falsas, r.r.malas, r.r.ms]); console.info(r.texto); } catch (e) { n++; fila([q.n, s, 'FALLA', e.message]); } $('#es').textContent = `${ok} de ${n} superadas (${S.length * L.length} en total). Fotos mal puestas: ${mal}.`; }
+  $('#ir').disabled = $('#ni').disabled = false;
+};
+/* Nitidez: con distintos niveles de ruido de cámara, debe bajar siempre al alejarse del foco. */
+$('#ni').onclick = async () => {
+  $('#ir').disabled = $('#ni').disabled = true; $('#ta').textContent = ''; const Z = [0, 1, 2, 4, 8]; fila(['Muestra', 'Objetivo', 'Ruido (de 255)', ...Z.map(z => z ? `${z} veces la profundidad de campo` : 'En foco')], 'th'); let n = 0, ok = 0;
+  for (const [m, M] of [['colon', 4], ['colon', 10], ['rinon', 40], ['frotis', 100], ['palida', 10], ['sintenir', 10], ['plata', 10], ['ihq', 20], ['colon', 100]]) for (const ruido of [0, 2, 5]) {
+    const s = new Opitascopio.microscopio.Microscopio({ muestra: m, objetivo: M, telefono: 'fijo', semilla: 7 }); s.ruidoN = ruido; s.pliegues = []; s.plano = () => 0; s.ir(1500, 1150); const v = [];
+    for (const k of Z) { const D = new Opitascopio.nitidez.Medidor(); let r; for (let i = 0; i < 4; i++) { s.paso(.05); s.z = k * Opitascopio.optica.campo(M); s.vib = 0; const l = Opitascopio.lector.leer(s.cuadro(), { parches: true }); r = D.medir(l.parches, { quieto: i > 0 }); } v.push(r.n ?? 0); }
+    const bien = v[0] > .5 && v[2] < v[0] && v[3] < .45 && v[4] < .4; n++; ok += bien; fila([m, M + '×', ruido, ...v.map(x => x.toFixed(2)), bien ? 'BIEN' : 'FALLA']); s.liberar(); $('#es').textContent = `${ok} de ${n}`; await new Promise(r => setTimeout(r));
+  }
+  $('#ir').disabled = $('#ni').disabled = false;
+};
+</script></body></html>

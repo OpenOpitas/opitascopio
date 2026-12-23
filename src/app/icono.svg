@@ -1,0 +1,23 @@
+<!-- Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Opitascopio">
+  <rect width="512" height="512" fill="#2a1c5e"/>
+  <path d="M340 340 L426 426" stroke="#ff9dbf" stroke-width="54" stroke-linecap="round"/>
+  <clipPath id="lente"><circle cx="224" cy="224" r="138"/></clipPath>
+  <g clip-path="url(#lente)">
+    <rect x="80" y="80" width="150" height="150" fill="#f6c5d6"/>
+    <rect x="230" y="80" width="150" height="150" fill="#ee9dbd"/>
+    <rect x="80" y="230" width="150" height="150" fill="#e07fa8"/>
+    <rect x="230" y="230" width="150" height="150" fill="#f3b3ca"/>
+    <g fill="#40308c">
+      <circle cx="164" cy="160" r="19"/>
+      <circle cx="292" cy="146" r="15"/>
+      <circle cx="318" cy="222" r="19"/>
+      <circle cx="140" cy="262" r="15"/>
+      <circle cx="286" cy="304" r="19"/>
+      <circle cx="196" cy="318" r="16"/>
+    </g>
+    <circle cx="226" cy="230" r="42" fill="#fff"/>
+    <circle cx="226" cy="230" r="21" fill="#d92f6c"/>
+  </g>
+  <circle cx="224" cy="224" r="150" fill="none" stroke="#fff" stroke-width="26"/>
+</svg>

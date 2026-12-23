@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<!-- Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revisar una sesión de Opitascopio</title>
+<style>
+  * { box-sizing: border-box; }
+  body { max-width: 1240px; margin: 20px auto; padding: 0 16px; font: 16px/1.45 system-ui, sans-serif; color: #1b1433; }
+  select, button { min-height: 42px; padding: 0 14px; font: inherit; }
+  .tres { display: grid; grid-template-columns: minmax(0, 1fr) 250px minmax(0, 1.1fr); gap: 18px; margin-top: 14px; }
+  img { display: block; width: 100%; background: #17161a; border-radius: 12px; }
+  #linea { width: 100%; margin: 14px 0 4px; }
+  #aviso { min-height: 52px; padding: 10px 14px; border-radius: 12px; background: #ebe7f6; font-weight: 650; }
+  #lista { height: 520px; overflow: auto; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+  #lista button { display: block; width: 100%; min-height: 0; padding: 5px 8px; border: 0; background: none; text-align: left; overflow-wrap: anywhere; }
+  #lista .ya { background: #f3f1f8; }
+  #lista .foto { color: #0b7350; }
+  #lista .problema, #lista .error { color: #b0124f; font-weight: 700; }
+  pre { padding: 10px 12px; border-radius: 12px; background: #f3f1f8; font-size: 13px; white-space: pre-wrap; }
+  @media (max-width: 900px) { .tres { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>Revisar una sesión</h1>
+<p>Lo que vio la cámara, lo que mostró la pantalla y lo que decidió la app, momento a momento.</p>
+<p>
+  <label>Sesión <select id="cual"></select></label>
+  <button id="ver">Reproducir</button>
+  <button id="repetir">Repetir con el motor actual</button>
+  <button id="unir" disabled>Repetir la unión</button>
+</p>
+<div id="aviso" role="status">Elige una sesión.</div>
+<input type="range" id="linea" min="0" max="1" step="0.01" value="0" aria-label="Momento de la sesión">
+<div class="tres">
+  <div><p id="momento"></p><img id="camara" alt="Lo que vio la cámara"><pre id="motor"></pre></div>
+  <div><p>Pantalla del teléfono</p><img id="pantalla" alt="Lo que mostró la pantalla"></div>
+  <div><p id="resumen"></p><ul id="lista"></ul></div>
+</div>
+<div class="tres" id="uniones" style="grid-template-columns:1fr 1fr"></div>
+<div id="app" hidden></div>
+<script src="../nucleo/optica.js"></script>
+<script src="../nucleo/nitidez.js"></script>
+<script src="../nucleo/registro.js"></script>
+<script src="../nucleo/lente.js"></script>
+<script src="../nucleo/plan.js"></script>
+<script src="../nucleo/ocular.js"></script>
+<script src="../nucleo/detectores.js"></script>
+<script src="../nucleo/foco.js"></script>
+<script src="../nucleo/motor.js"></script>
+<script src="../nucleo/union.js"></script>
+<script src="../app/lector.js"></script>
+<script src="../app/medidas-camara.js"></script>
+<script src="../app/base.js"></script>
+<script src="../app/mosaico.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let sesiones = [], s = null, reproduciendo = 0;
+
+const instante = nombre => +nombre.match(/-(\d+)\.jpg$/)[1] / 1000;
+const url = nombre => `/mediciones/${s.sesion}/${nombre}`;
+/** El último elemento que ocurrió antes de t. */
+const vigente = (lista, t, de = x => x[0]) => {
+  let r = null;
+  for (const x of lista) {
+    if (de(x) > t) break;
+    r = x;
+  }
+  return r;
+};
+
+async function abrir() {
+  s = sesiones[$('#cual').value];
+  $('#aviso').textContent = 'Cargando…';
+  const trozos = [];
+  for (const n of s.datos.filter(d => d.startsWith('e-'))) trozos.push(...await (await fetch(url(n))).json());
+  s.eventos = trozos.sort((a, b) => a[0] - b[0]);
+  s.camara = s.imagenes.filter(n => /^[ca]-/.test(n)).sort((a, b) => instante(a) - instante(b));
+  s.pantalla = s.imagenes.filter(n => n.startsWith('p-'));
+  s.motor = s.eventos.filter(e => e[1] === 'motor');
+  s.avisos = s.eventos.filter(e => e[1] === 'aviso');
+  s.uniones = s.eventos.filter(e => e[1] === 'por unir').map(e => e[2]);
+  $('#unir').disabled = !s.uniones.length;
+  $('#uniones').textContent = '';
+  for (const n of s.imagenes.filter(q => q.startsWith('u-'))) {
+    mostrarUnion(/antes/.test(n) ? 'Sin unir, en el teléfono' : 'Unido, en el teléfono', Object.assign(new Image(), { src: url(n) }));
+  }
+  const fin = Math.max(1, s.eventos.at(-1)?.[0] ?? 0, ...s.camara.slice(-1).map(instante));
+  $('#linea').max = fin;
+  const cuenta = tipo => s.eventos.filter(e => e[1] === tipo).length;
+  $('#resumen').textContent =
+    `${Math.round(fin)} s, ${cuenta('foto')} fotos, ${cuenta('problema')} avisos de la persona, ${cuenta('error')} errores`;
+  $('#lista').innerHTML = '';
+  for (const [t, tipo, datos] of s.eventos) {
+    if (tipo === 'motor') continue;
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.className = tipo;
+    b.dataset.t = t;
+    const texto = typeof datos === 'string' ? datos : JSON.stringify(datos).slice(0, 160);
+    b.textContent = `${t.toFixed(1)}  ${tipo}: ${texto}`;
+    b.onclick = () => irA(t);
+    li.append(b);
+    $('#lista').append(li);
+  }
+  irA(0);
+}
+
+function mostrarUnion(titulo, imagen) {
+  const caja = document.createElement('div'), p = document.createElement('p');
+  p.textContent = titulo;
+  imagen.style.width = '100%';
+  imagen.style.background = '#fff';
+  caja.append(p, imagen);
+  $('#uniones').append(caja);
+}
+
+/** Une otra vez las mismas fotos con el código de hoy. */
+$('#unir').onclick = async () => {
+  for (const u of s.uniones) {
+    const nombre = id => `f-${u.lamina}-${String(id).padStart(4, '0')}.jpg`;
+    const fotos = u.fotos.map(f => ({ ...f, tej: Uint8Array.from(f.tej, Number), forma: f.forma ?? [0, 0, u.curva || 0] }));
+    const mos = new Opitascopio.mosaico.Mosaico(), t0 = performance.now();
+    const leer = async id => (s.imagenes.includes(nombre(id)) ? (await fetch(url(nombre(id)))).blob() : null);
+    const S = await mos.unir(fotos, leer, { avance: (parte, p) => {
+      $('#aviso').textContent = `${['Midiendo', 'Igualando la luz', 'Armando'][parte]}, ${Math.round(p * 100)} %`;
+    } });
+    if (!S) {
+      $('#aviso').textContent = 'Esta sesión no tiene las fotos guardadas';
+      continue;
+    }
+    const m = mos.union.marco, c = document.createElement('canvas');
+    c.width = m[2] - m[0];
+    c.height = m[3] - m[1];
+    S.dibujar(c.getContext('2d'), x => x - m[0], y => y - m[1], 1, c.width, c.height);
+    mostrarUnion(`Unido con el código actual, ${mos.union.fotos.length} fotos`, c);
+    const { brillos, fotos: lugares, ...resumen } = mos.union;
+    $('#motor').textContent = JSON.stringify(resumen, null, 1);
+    $('#aviso').textContent = `Listo en ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+    window.RES = resumen;
+  }
+};
+
+function irA(t) {
+  $('#linea').value = t;
+  $('#momento').textContent = `Segundo ${(+t).toFixed(1)}`;
+  const c = vigente(s.camara, t, instante), p = vigente(s.pantalla, t, instante);
+  if (c) $('#camara').src = url(c);
+  if (p) $('#pantalla').src = url(p);
+  $('#aviso').textContent = vigente(s.avisos, t)?.[2] ?? 'Sin aviso en pantalla';
+  $('#motor').textContent = JSON.stringify(vigente(s.motor, t)?.[2] ?? {}, null, 1);
+  let ultimo = null;
+  for (const b of $('#lista').querySelectorAll('button')) {
+    b.classList.toggle('ya', +b.dataset.t <= t);
+    if (+b.dataset.t <= t) ultimo = b;
+  }
+  ultimo?.scrollIntoView({ block: 'nearest' });
+}
+
+$('#linea').oninput = e => irA(+e.target.value);
+$('#cual').onchange = abrir;
+$('#ver').onclick = () => {
+  clearInterval(reproduciendo);
+  if ($('#ver').textContent === 'Detener') { $('#ver').textContent = 'Reproducir'; return; }
+  $('#ver').textContent = 'Detener';
+  reproduciendo = setInterval(() => irA(Math.min(+$('#linea').max, +$('#linea').value + 0.25)), 250);
+};
+
+/** Pasa las mismas imágenes por el motor de hoy: sirve para comprobar si un arreglo cambia lo que pasó. */
+$('#repetir').onclick = async () => {
+  const propias = s.camara.filter(n => n.startsWith('c-') && instante(n) >= (s.motor[0]?.[0] ?? 0));
+  const camara = { M: 10, upp: 2, capacidades: { enfoque: 'sistema' }, enfocar() {}, reiniciarEnfoque() {} };
+  const m = new Opitascopio.medidasCamara.Movimiento(camara);
+  m.motor.aj.calmado = true;
+  for (const [i, n] of propias.entries()) {
+    const mapa = await createImageBitmap(await (await fetch(url(n))).blob());
+    const c = Object.assign(document.createElement('canvas'), { width: 640, height: 640 });
+    c.getContext('2d').drawImage(mapa, 0, 0);
+    m.cuadro({ lec: Opitascopio.lector.leer(c, { parches: true, desv: m.motor.desv }), t: instante(n) });
+    if (i % 10 === 0) $('#aviso').textContent = `Repitiendo ${i + 1} de ${propias.length}…`;
+  }
+  const r = m.resultado();
+  const antes = s.eventos.filter(e => e[1] === 'foto').length;
+  $('#aviso').textContent =
+    `Con el motor actual: ${r.fotos.length} fotos (antes ${antes}), seguimiento ${Math.round(r.seguimiento * 100)} %`;
+  $('#motor').textContent = JSON.stringify({ estados: r.estados, avisos: r.avisos, parecido: r.parecido }, null, 1);
+};
+
+(async () => {
+  sesiones = (await (await fetch('/mediciones/')).json()).filter(m => m.tipo === 'sesion');
+  $('#cual').innerHTML = sesiones.map((m, i) => `<option value="${i}">${m.sesion}, ${m.imagenes.length} imágenes</option>`).join('');
+  if (sesiones.length) abrir();
+  else $('#aviso').textContent = 'Todavía no hay sesiones grabadas.';
+})();
+</script>
+</body>
+</html>

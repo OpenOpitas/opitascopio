@@ -1,0 +1,68 @@
+# Mantenimiento
+
+Para quienes administran el repositorio.
+
+## Quién aparece al publicar
+
+La plataforma muestra la cuenta que sube el código y la que crea cada versión, aunque los commits no lleven nombres. El repositorio oficial se publica con la cuenta [OpenOpitas](https://github.com/OpenOpitas).
+
+Cada copia del repositorio firma con la identidad de git de ese equipo. Para firmar como la comunidad:
+
+```
+git config user.name "OpenOpitas"
+git config user.email "372616580+OpenOpitas@users.noreply.github.com"
+git config credential.https://github.com.username "OpenOpitas"
+```
+
+Ese correo es el que GitHub da para no mostrar el verdadero. Las tres órdenes valen solo para esta carpeta: no cambian la cuenta de otros proyectos.
+
+## Publicar por primera vez
+
+1. Con la cuenta OpenOpitas, crear un repositorio vacío llamado `opitascopio`, sin README ni licencia: ya están aquí.
+2. Conectar y subir:
+
+   ```
+   git remote add origin https://github.com/OpenOpitas/opitascopio.git
+   git push -u origin main --follow-tags
+   ```
+
+3. En **Settings → General**, activar Issues y Discussions.
+4. En **Settings → Code security**, activar **Private vulnerability reporting**: es el canal que prometen [SECURITY.md](../SECURITY.md) y el [código de conducta](../CODE_OF_CONDUCT.md).
+5. En **Settings → Rules**, proteger `main`: cambios por pull request y con las pruebas en verde.
+6. En **Issues → Labels**, crear `microscopio`, `error` e `idea`: las usan los formularios.
+7. Crear la primera versión con los `.zip`; hasta entonces, el enlace a «Versiones» del README estará vacío.
+8. Agregar temas al repositorio: `histology`, `microscopy`, `slide-scanner`, `education`, `open-science`.
+
+### Copias en otras plataformas
+
+GitLab y Codeberg aceptan el mismo repositorio. Se agrega cada una como otro destino:
+
+```
+git remote add codeberg https://codeberg.org/openopitas/opitascopio.git
+git push codeberg main --tags
+```
+
+Conviene que haya un solo lugar oficial para reportes y propuestas, y decirlo en la descripción de las copias.
+
+## Usarlo sin computador
+
+La carpeta `src/` es una página web completa. Servida por `https`, la cámara funciona directamente en el teléfono, sin código QR ni aviso de seguridad. El flujo **Página web** (`.github/workflows/pagina.yml`) la publica en GitHub Pages, y solo corre cuando alguien lo pide a mano: antes hay que elegir **Settings → Pages → GitHub Actions**.
+
+En esa forma no se graban sesiones, porque no hay un computador que las reciba.
+
+## Sacar una versión
+
+1. Cambiar el número en `package.json`, `src/app/creditos.js` y `CITATION.cff`. Las pruebas avisan si no coinciden.
+2. Anotar los cambios en `CHANGELOG.md`.
+3. `npm test`, y las comprobaciones de [pruebas.md](pruebas.md) que correspondan.
+4. `npm run paquete` deja los `.zip` en `paquetes/`. El que incluye Node.js solo se puede armar en Windows.
+5. Probar el `.zip` extraído en otra carpeta, y de verdad con un teléfono.
+6. `git tag v1.0.0`, subir la etiqueta y crear la versión en GitHub con los `.zip` adjuntos.
+
+## Agregar personas
+
+Una fila en `AUTORES.md` y una línea en `personas`, en `src/app/creditos.js`: esa es la que aparece en la app, en **Acerca de**.
+
+## Software de otros
+
+El código no usa ninguna dependencia. El paquete para Windows incluye `node.exe`, de [Node.js](https://nodejs.org), con su propia licencia en `node/LICENSE.txt`.

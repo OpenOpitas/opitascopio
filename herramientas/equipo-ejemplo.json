@@ -1,0 +1,6 @@
+{
+  "_ayuda": "Copia este fichero como equipo.json, que git no guarda, y pon las rutas de tu equipo.",
+  "python": "C:\\ruta\\venv\\Scripts\\python.exe",
+  "modelo": "C:\\ruta\\whisper-large-v3-turbo",
+  "cola": ""
+}

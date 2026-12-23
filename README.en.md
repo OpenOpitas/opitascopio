@@ -1,0 +1,95 @@
+<div align="center">
+
+<img src="src/app/icono-192.png" width="112" alt="Opitascopio logo: a magnifying glass over cells">
+
+# Opitascopio
+
+**Your phone and a microscope, turned into a histology slide scanner.**
+
+An open project by [OpenOpitas](https://github.com/openopitas) · [Español](README.md)
+
+[![Apache 2.0 license](https://img.shields.io/badge/license-Apache%202.0-40308c)](LICENSE)
+[![Tests](https://github.com/openopitas/opitascopio/actions/workflows/pruebas.yml/badge.svg)](https://github.com/openopitas/opitascopio/actions/workflows/pruebas.yml)
+![No dependencies](https://img.shields.io/badge/dependencies-none-0b7350)
+
+</div>
+
+Slide scanners cost thousands of dollars. Opitascopio does something similar with what a lab or classroom already has: rest your phone on the eyepiece, move the slide by hand, and the app takes the photos, stitches them and gives you one large image to explore, measure and annotate.
+
+<div align="center">
+<img src="docs/imagenes/escanear.jpg" width="230" alt="Scanning screen: the frame points to the next spot">
+<img src="docs/imagenes/visor.jpg" width="230" alt="Viewer: the stitched slide, with scale and magnifications">
+<img src="docs/imagenes/laminas.jpg" width="230" alt="List of saved slides">
+
+<sub>Pictures made with the simulated microscope that ships with the project.</sub>
+</div>
+
+> [!IMPORTANT]
+> This is for **studying and teaching**. It is not validated for diagnosis and it is not a medical device.
+
+The app, the code and its comments are in Spanish. Translating the interface is one of the [contributions we would love](CONTRIBUTING.en.md).
+
+## What it does
+
+- **Tracks the slide from the image alone.** No motors or sensors, so almost any microscope works.
+- **Takes each photo by itself** once the picture is still and sharp, and suggests where to go next.
+- **Corrects a tilted phone.** It learns how the camera sits on the eyepiece and straightens every image.
+- **Stitches properly:** position, rotation, lens, shading, brightness and colour, measured between neighbouring photos.
+- **Helps you study:** a viewer with magnifications, ruler, labels, quizzes, and export to PNG, TIFF and data.
+- **Stays private.** No accounts or ads, and nothing goes to the internet. Your slides stay on the phone; if you agree to record a test, that recording stays on your computer.
+
+## What you need
+
+| | |
+|---|---|
+| Phone | iPhone with iOS 16.4 or later, or Android with Chrome. **We recommend iPhone:** it is the most tested |
+| Microscope | Any transmitted-light microscope, 4× to 100×. Oil immersion at 100× still needs real testing |
+| Adapter | One that holds the phone on the eyepiece. It works without one if you hold the phone very steady |
+| Computer | Windows or Mac, on the same Wi-Fi as the phone, to open the app on it |
+
+## Getting started
+
+**Windows, nothing to install.** Download `Opitascopio-…-Windows.zip` from [Releases](https://github.com/openopitas/opitascopio/releases), extract it, double-click **Iniciar prueba** and scan the code with your phone.
+
+**From source.** You only need [Node.js](https://nodejs.org) 20 or later. There is nothing to build and there are no dependencies.
+
+```
+git clone https://github.com/openopitas/opitascopio.git
+cd opitascopio
+npm run telefono     # open the app for use on your phone
+npm start            # this computer only, with a simulated microscope
+npm test             # automated tests
+```
+
+Your browser will warn that the connection is not private. That is expected: your own computer creates the certificate, because phones only lend the camera to `https` pages.
+
+## How well it works
+
+It has been used on real phones, one iPhone and one Android. The figures below come from **simulated tests**, where the right answer is known:
+
+| Test | Result |
+|---|---|
+| 28 difficult situations, with 3 random seeds | 84 of 84 passed, no misplaced photo |
+| Typical mismatch between the stitched slide and the true one | under 1 pixel, for 640-pixel photos |
+| Hand-held phone, tilted and shaking | 16 to 22 photos in 30 to 40 seconds |
+
+Details, and what is **not** proven, are in [docs/pruebas.md](docs/pruebas.md) (in Spanish).
+
+## Limits
+
+- **Measurements in microns are approximate.** Calibrating with a stage micrometer is not possible yet.
+- Many browsers, such as Safari, do not allow focus control, so the app sometimes asks you to turn the fine focus knob.
+- It has been tested with few microscopes. Yours may behave differently: [tell us](CONTRIBUTING.en.md).
+- Fluorescence, phase contrast, polarisation and stereo microscopes are out of scope.
+
+## Taking part
+
+What we need most is **different microscopes**: tell us how it went with yours, even if it failed. Printable adapters, translations, slide labels and code are welcome too. Start with [CONTRIBUTING.en.md](CONTRIBUTING.en.md).
+
+## Credits and license
+
+Opitascopio is a project by **[OpenOpitas](https://github.com/openopitas)**, an open community for open source research and development. The people behind it are listed in [AUTORES.md](AUTORES.md).
+
+It is released under the [Apache 2.0 license](LICENSE): you may use, study, change and share it, including in your own products. In return, any copy or modified version you distribute must include the license, keep the OpenOpitas credits found in [NOTICE](NOTICE) and state what you changed.
+
+To cite it in a class or publication, see [CITATION.cff](CITATION.cff).

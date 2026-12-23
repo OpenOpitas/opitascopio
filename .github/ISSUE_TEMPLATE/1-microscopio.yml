@@ -1,0 +1,48 @@
+name: Mi microscopio
+description: Cuenta cómo te fue, haya funcionado o no. Es lo que más ayuda.
+title: "[Microscopio] "
+labels: [microscopio]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No adjuntes imágenes con etiquetas, nombres ni datos de pacientes.** Puedes escribir en español o en inglés.
+  - type: input
+    id: microscopio
+    attributes:
+      label: Microscopio
+      description: Marca, modelo y objetivos que usaste.
+    validations:
+      required: true
+  - type: input
+    id: telefono
+    attributes:
+      label: Teléfono y navegador
+      description: Por ejemplo iPhone 13 con Safari, o Galaxy S22 con Chrome.
+    validations:
+      required: true
+  - type: input
+    id: adaptador
+    attributes:
+      label: Cómo sujetaste el teléfono
+      description: Adaptador comprado, impreso, casero o con la mano.
+    validations:
+      required: false
+  - type: dropdown
+    id: resultado
+    attributes:
+      label: Cómo te fue
+      options:
+        - Escaneó y unió bien
+        - Escaneó, pero la lámina quedó mal unida
+        - Se perdía a menudo
+        - No pude empezar
+    validations:
+      required: true
+  - type: textarea
+    id: detalle
+    attributes:
+      label: Qué pasó
+      description: Cuántas fotos tomó, qué tejido era y en qué momento falló, si falló.
+    validations:
+      required: false

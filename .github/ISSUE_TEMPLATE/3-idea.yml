@@ -1,0 +1,19 @@
+name: Una idea
+description: Algo que falta o que podría ser mejor.
+title: "[Idea] "
+labels: [idea]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qué problema resuelve
+      description: Para quién y en qué momento.
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Tu propuesta
+      description: Como te la imaginas. Un dibujo también sirve.
+    validations:
+      required: false

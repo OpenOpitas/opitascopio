@@ -1,0 +1,21 @@
+{
+  "name": "opitascopio",
+  "version": "1.0.0",
+  "description": "Escáner histológico de código abierto: une las fotos de tu microscopio en una sola lámina.",
+  "author": "OpenOpitas (https://github.com/openopitas)",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/openopitas/opitascopio#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/openopitas/opitascopio.git" },
+  "bugs": "https://github.com/openopitas/opitascopio/issues",
+  "keywords": ["histologia", "histology", "microscopia", "microscopy", "slide-scanner", "stitching", "docencia"],
+  "private": true,
+  "type": "commonjs",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/servir.mjs",
+    "telefono": "node src/servir.mjs --telefono --abrir",
+    "test": "node --test src/pruebas/basicas.test.mjs src/pruebas/seguimiento.test.mjs",
+    "empaquetar": "node src/empaquetar.mjs",
+    "paquete": "node src/empaquetar.mjs && node src/paquete.mjs"
+  }
+}

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Un problema de seguridad
+    url: https://github.com/openopitas/opitascopio/security/advisories/new
+    about: Se avisa en privado, no en un reporte público.

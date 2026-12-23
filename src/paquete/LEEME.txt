@@ -1,0 +1,121 @@
+OPITASCOPIO
+===========
+Un proyecto abierto de OpenOpitas
+https://github.com/openopitas/opitascopio
+
+Une muchas fotos del microscopio en una sola imagen grande, mientras tú mueves
+la lámina. Es para estudiar y enseñar, no para diagnosticar.
+
+
+QUÉ NECESITAS
+
+  - Un teléfono: iPhone con iOS 16.4 o más nuevo, o Android con Chrome.
+    Recomendamos iPhone, porque es donde más se ha probado.
+  - Un microscopio con una lámina puesta y enfocada. Para empezar, a 10x.
+  - Un adaptador que sujete el teléfono al ocular. Sin adaptador también
+    funciona, pero apóyalo bien y no lo gires.
+  - Este computador y el teléfono en la misma red Wi-Fi.
+
+
+CÓMO SE USA
+
+  1. Descomprime el archivo .zip: clic derecho y "Extraer todo".
+     No lo abras desde dentro del .zip.
+
+  2. En la carpeta extraída, haz doble clic en "Iniciar prueba".
+     - Si Windows dice que protegió tu PC: "Más información" y
+       "Ejecutar de todas formas".
+     - Si pregunta por el acceso a la red: marca "Redes privadas" y permite.
+
+  3. Se abre una página con un código QR. Escanéalo con la cámara del
+     teléfono. El navegador dirá que la conexión no es privada. Es normal,
+     porque la página está en tu computador:
+     - En iPhone: "Mostrar detalles" y "visitar este sitio web".
+     - En Android: "Configuración avanzada" y "Acceder".
+
+  4. En el teléfono: "Empezar", "Escanear" y "Preparar el microscopio".
+     Pon la cámara en el ocular y sigue lo que diga la pantalla.
+
+     En "Preparar", mueve las dos perillas cuando te lo pida: con eso la app
+     aprende cómo ve la cámara. No omitas ese paso.
+
+  5. Mueve la lámina y detente un segundo donde quieras una foto. El hueco
+     punteado es una sugerencia: también puedes ir hacia otro lado, mientras
+     se siga viendo una parte de lo ya capturado.
+
+  6. Si algo no sale como esperabas, toca "Esto salió mal", arriba, y cuenta
+     qué pasó. Es lo más útil que puedes hacer.
+
+  7. Con unas 6 fotos ya puedes seguir: "Terminar aquí", "Unir" y "Abrir la
+     lámina". Acércate a los bordes entre fotos, mide algo y prueba
+     "Compartir". Si algo se ve doble, corrido o manchado, toca "Esto salió
+     mal" en ese momento.
+
+  8. Si algo falló y quieres ayudar a corregirlo, en la página del computador
+     toca "Guardar resultados". Ese archivo muestra qué pasó. Contiene imágenes
+     de tu lámina: no lo compartas si se ve algún dato de un paciente.
+
+
+QUÉ PROBAR, SI TIENES TIEMPO
+
+  a. Un escaneo a 10x de 6 fotos o más, unirlo y abrirlo.
+  b. Quitar el teléfono del ocular a la mitad y volver a ponerlo.
+  c. Desenfocar a propósito y ver si te ayuda a volver.
+  d. Lo mismo a 40x, usando solo la perilla pequeña: la grande puede romper
+     la lámina.
+
+
+SI ALGO NO FUNCIONA
+
+  El enlace no abre en el teléfono
+     Revisa que estén en la misma Wi-Fi y que no sea una red de invitados,
+     de universidad o de hospital: suelen impedir que los equipos se vean.
+     También puedes compartir internet desde el teléfono, conectar el
+     computador a esa red y volver a abrir la prueba.
+
+  Dice "No veo el ocular"
+     La cámara no está bien alineada. Acércala o aléjala hasta ver el círculo
+     de luz completo. Si el teléfono tiene varias cámaras, usa la
+     principal.
+
+  No aparece el permiso de la cámara
+     En iPhone usa Safari y en Android usa Chrome.
+
+  Se cerró la ventana negra
+     Vuelve a abrir "Iniciar prueba". El teléfono sigue enviando solo.
+
+  La página del computador no se abrió
+     Escribe en el navegador: http://localhost:5190/inicio
+
+
+EN MAC
+
+  Instala Node.js desde https://nodejs.org y abre "Iniciar en Mac".
+  Si Mac no lo permite, abre la app Terminal, escribe "bash " con un espacio
+  al final, arrastra ahí el archivo "Iniciar en Mac" y pulsa Enter.
+
+
+TU PRIVACIDAD
+
+  Si aceptas la grabación, se guarda lo que ve la cámara, lo que muestra la pantalla,
+  los botones que tocas, los errores y el tipo de teléfono. No se graba sonido.
+  Todo queda en este computador, en la carpeta "mediciones", y no sale a
+  internet. Tú decides si lo mandas. También puedes usarla sin grabar.
+  Antes de empezar, revisa que no se vea ninguna etiqueta con datos de
+  pacientes.
+
+
+PARA CURIOSEAR
+
+  "Simulador.html" es la app con un microscopio simulado. Se abre con doble
+  clic y no necesita teléfono.
+
+
+CRÉDITOS Y LICENCIA
+
+  Hecho por OpenOpitas, comunidad abierta de investigación y desarrollo de
+  código abierto. Licencia Apache 2.0: puedes usarlo, cambiarlo y compartirlo
+  conservando los créditos de NOTICE.txt.
+
+  Incluye Node.js, con su propia licencia, en la carpeta "node" (solo en el
+  paquete para Windows).

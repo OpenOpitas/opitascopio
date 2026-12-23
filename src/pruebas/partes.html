@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<!-- Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Banco por partes</title>
+</head>
+<body>
+<h1>Banco por partes</h1>
+<p>Corre una parte del banco, para repartirlo entre varios navegadores. Opciones en la dirección:
+  <code>?partes=4&amp;parte=0&amp;semillas=7,101,411</code>, <code>&amp;solo=7:macro,411:calor</code> y
+  <code>&amp;calmado</code>, que es como trabaja el motor con una cámara real.</p>
+<pre id="salida" role="status"></pre>
+<script src="../nucleo/optica.js"></script>
+<script src="../nucleo/nitidez.js"></script>
+<script src="../nucleo/registro.js"></script>
+<script src="../nucleo/lente.js"></script>
+<script src="../nucleo/plan.js"></script>
+<script src="../nucleo/detectores.js"></script>
+<script src="../nucleo/foco.js"></script>
+<script src="../nucleo/motor.js"></script>
+<script src="../simulador/tejido.js"></script>
+<script src="../simulador/muestras.js"></script>
+<script src="../simulador/microscopio.js"></script>
+<script src="../simulador/mano.js"></script>
+<script src="../simulador/situaciones.js"></script>
+<script src="../app/lector.js"></script>
+<script src="banco.js"></script>
+<script>
+const p = new URLSearchParams(location.search);
+const partes = +p.get('partes') || 1, parte = +p.get('parte') || 0;
+const solo = p.get('solo')?.split(',');
+
+/** Cada resultado sale en la página y en la consola, que se puede leer desde un navegador sin ventana. */
+function decir(texto) {
+  document.getElementById('salida').textContent += texto + '\n';
+  console.info('RES ' + texto);
+}
+
+(async () => {
+  const todo = [];
+  for (const semilla of (p.get('semillas') || '7').split(',').map(Number)) {
+    for (const q of Opitascopio.situaciones.LISTA) todo.push([semilla, q]);
+  }
+  for (const [n, [semilla, q]] of todo.entries()) {
+    if (n % partes !== parte) continue;
+    if (solo && !solo.includes(`${semilla}:${q.id}`)) continue;
+    const ajustes = { ...q.motor?.ajustes, calmado: true };
+    const motor = p.has('calmado') ? { ...q.motor, ajustes } : q.motor;
+    try {
+      const r = await Opitascopio.banco.situacion({ ...q, motor, sim: { ...q.sim, semilla } });
+      decir(`${semilla} forma ${r.r.motor.forma.map(v => v.toFixed(3)).join()} ${r.texto}`);
+    } catch (e) {
+      decir(`${semilla} FALLA ${q.id} ${e.message}`);
+    }
+  }
+  decir(`TERMINADO ${parte}`);
+})();
+</script>
+</body>
+</html>

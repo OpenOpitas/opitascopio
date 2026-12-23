@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<!-- Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prueba de la unión</title>
+<style>
+  body { max-width: 1260px; margin: 20px auto; padding: 0 16px; font: 16px/1.45 system-ui, sans-serif; color: #1b1433; }
+  .fila { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  canvas { width: 100%; background: #d9d8dc; }
+  pre { padding: 12px; background: #f3f1f8; white-space: pre-wrap; }
+  #app, #aviso { display: none; }
+</style>
+</head>
+<body>
+<h1>Prueba de la unión</h1>
+<p>Fotos con los defectos de un teléfono: inclinado respecto del ocular, lente curvo, sombra, brillo y color que cambian solos, giro y ruido.
+  Compara el resultado con la verdad. Opciones en la dirección: <code>?caso=adaptador</code>, <code>mano</code>,
+  <code>ideal</code> o <code>dura</code>, y <code>&amp;muestra=</code>, <code>&amp;semilla=</code>.</p>
+<pre id="salida" role="status">Trabajando…</pre>
+<div class="fila"><div>Verdad<canvas id="v"></canvas></div><div>Unión<canvas id="n"></canvas></div><div>Unión anterior<canvas id="a"></canvas></div></div>
+<div class="fila"><canvas id="vd"></canvas><canvas id="nd"></canvas><canvas id="ad"></canvas></div>
+<div id="app"></div><div id="aviso"></div>
+<script src="../nucleo/optica.js"></script>
+<script src="../nucleo/nitidez.js"></script>
+<script src="../nucleo/registro.js"></script>
+<script src="../nucleo/lente.js"></script>
+<script src="../nucleo/plan.js"></script>
+<script src="../nucleo/detectores.js"></script>
+<script src="../nucleo/union.js"></script>
+<script src="../simulador/tejido.js"></script>
+<script src="../simulador/muestras.js"></script>
+<script src="../app/lector.js"></script>
+<script src="../app/base.js"></script>
+<script src="../app/mosaico.js"></script>
+<script>
+const P = new URLSearchParams(location.search);
+const CASOS = {
+  ideal: { ix: 0, iy: 0, curva: 0, brillo: 0, color: 0, giro: 0, tamano: 0, lugar: 0, sombra: 0.12, ruido: 1.5 },
+  adaptador: { ix: -0.022, iy: 0.052, curva: -0.004, brillo: 0.1, color: 0.04, giro: 0.006, tamano: 0.004, lugar: 3, sombra: 0.3, ruido: 2.5 },
+  mano: { ix: 0.03, iy: -0.02, curva: 0.03, brillo: 0.18, color: 0.07, giro: 0.035, tamano: 0.012, lugar: 6, sombra: 0.35, ruido: 3 },
+  dura: { ix: 0.06, iy: 0.05, curva: -0.03, brillo: 0.25, color: 0.1, giro: 0.045, tamano: 0.02, lugar: 9, sombra: 0.45, ruido: 4 },
+};
+const D = CASOS[P.get('caso')] ?? CASOS.adaptador, muestra = P.get('muestra') || 'colon', F = 640, H = 320;
+const r = Tejido.azar(+P.get('semilla') || 5);
+const azar = a => (r() - 0.5) * 2 * a;
+const mundo = Opitascopio.muestras.mundo(muestra, 10);
+const [MW, MH] = [mundo.cv.width, mundo.cv.height];
+const M = mundo.cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, MW, MH).data;
+
+/** Una foto como la tomaría el teléfono. El lente simulado no es idéntico al que supone la unión. */
+function fotografiar(cx, cy, giro, tamano, brillo, color) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = F;
+  const k = cv.getContext('2d'), im = k.createImageData(F, F), o = im.data;
+  const co = Math.cos(giro) * (1 + tamano), se = Math.sin(giro) * (1 + tamano);
+  for (let y = 0; y < F; y++) {
+    for (let x = 0; x < F; x++) {
+      const px = x + 0.5 - H, py = y + 0.5 - H, r2 = (px * px + py * py) / (H * H);
+      const f = 1 + D.ix * px / H + D.iy * py / H + D.curva * r2 * (0.85 + 0.12 * r2), qx = px * f, qy = py * f;
+      const X = cx + co * qx - se * qy - 0.5, Y = cy + se * qx + co * qy - 0.5;
+      const i = Math.max(0, Math.min(MW - 2, X | 0)), j = Math.max(0, Math.min(MH - 2, Y | 0));
+      const p = Math.max(0, Math.min(1, X - i)), q = Math.max(0, Math.min(1, Y - j)), a = (j * MW + i) * 4, b = a + MW * 4;
+      const luz = brillo * (1 - D.sombra * ((px / H - 0.15) ** 2 + (py / H + 0.1) ** 2) * 0.5);
+      for (let c = 0; c < 3; c++) {
+        const v = (M[a + c] * (1 - p) + M[a + 4 + c] * p) * (1 - q) + (M[b + c] * (1 - p) + M[b + 4 + c] * p) * q;
+        o[(y * F + x) * 4 + c] = v * luz * color[c] + azar(D.ruido) + azar(D.ruido);
+      }
+      o[(y * F + x) * 4 + 3] = 255;
+    }
+  }
+  k.putImageData(im, 0, 0);
+  return cv;
+}
+
+const COLS = 5, FILAS = 4, PASO = 440, X0 = 900, Y0 = 560;
+
+async function tomarFotos(mosaicos) {
+  const fotos = [], det = new Opitascopio.detectores.Detectores();
+  for (let j = 0; j < FILAS; j++) {
+    for (let i = 0; i < COLS; i++) {
+      const cx = X0 + i * PASO + azar(25), cy = Y0 + j * PASO + azar(25), giro = azar(D.giro), tam = azar(D.tamano);
+      const cv = fotografiar(cx, cy, giro, tam, 0.93 * (1 + azar(D.brillo)), [1 + azar(D.color), 1, 1 + azar(D.color)]);
+      const lec = Opitascopio.lector.leer(cv);
+      // el motor ya corrigió casi todo el giro; le queda un error pequeño, como en la realidad
+      const f = {
+        id: fotos.length + 1, isla: 1, gx: cx + azar(D.lugar), gy: cy + azar(D.lugar),
+        ang: giro * 0.6, esc: tam * 0.5, nz: Array(9).fill(0.9), tej: Uint8Array.from(det.tejido(lec.rgb, 2)), gan: 1,
+      };
+      fotos.push(f);
+      for (const m of mosaicos) await m.agregar(f, cv);
+    }
+  }
+  return { fotos, det };
+}
+
+/* ---------- comparar con la verdad ---------- */
+
+const REC = [X0 - 60, Y0 - 60, (COLS - 1) * PASO + 120, (FILAS - 1) * PASO + 120];
+
+function recorte(dibujar) {
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [REC[2], REC[3]];
+  dibujar(c.getContext('2d', { willReadFrequently: true }));
+  return c;
+}
+
+const datos = c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+
+function gris(d, w, h) {
+  const g = new Float32Array(w * h);
+  for (let i = 0; i < g.length; i++) g[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+  return g;
+}
+
+/** Cuánto está corrido cada pedazo respecto de la verdad, quitando el corrimiento y el giro generales. */
+function geometria(a, b, w, h) {
+  const R = 16, S = 22, L = [];
+  for (let y = 60; y < h - 60; y += 90) {
+    for (let x = 60; x < w - 60; x += 90) {
+      let ma = 0, va = 0, n = 0;
+      for (let j = -R; j <= R; j += 2) for (let i = -R; i <= R; i += 2) { ma += a[(y + j) * w + x + i]; n++; }
+      ma /= n;
+      for (let j = -R; j <= R; j += 2) for (let i = -R; i <= R; i += 2) va += (a[(y + j) * w + x + i] - ma) ** 2;
+      if (va / n < 60) continue;
+      let m = [-1, 0, 0];
+      for (let v = -S; v <= S; v++) {
+        for (let u = -S; u <= S; u++) {
+          let sb = 0, sbb = 0, sab = 0;
+          for (let j = -R; j <= R; j += 2) {
+            for (let i = -R; i <= R; i += 2) {
+              const q = b[(y + v + j) * w + x + u + i];
+              sb += q; sbb += q * q; sab += (a[(y + j) * w + x + i] - ma) * q;
+            }
+          }
+          const c = sab / Math.sqrt(va * Math.max(1e-6, sbb - (sb * sb) / n));
+          if (c > m[0]) m = [c, u, v];
+        }
+      }
+      if (m[0] > 0.6) L.push([x, y, m[1], m[2], m[0]]);
+    }
+  }
+  if (L.length < 8) return null;
+  const filas = [];
+  for (const [x, y, u, v] of L) {
+    const p = (x - w / 2) / 1000, q = (y - h / 2) / 1000;
+    filas.push({ i: [0, 2, 3], v: [1, p, -q], b: u }, { i: [1, 2, 3], v: [1, q, p], b: v });
+  }
+  const { x: s } = Opitascopio.union.resolver(4, filas, new Float64Array(4).fill(1e-6), 3);
+  const e = L.map(([x, y, u, v]) => {
+    const p = (x - w / 2) / 1000, q = (y - h / 2) / 1000;
+    return Math.hypot(u - s[0] - s[2] * p + s[3] * q, v - s[1] - s[2] * q - s[3] * p);
+  }).sort((p, q) => p - q);
+  const c = L.map(q => q[4]).sort((p, q) => p - q);
+  return { mitad: +e[e.length >> 1].toFixed(1), casiTodos: +e[Math.floor(e.length * 0.9)].toFixed(1), parecido: +c[c.length >> 1].toFixed(3) };
+}
+
+/** Diferencia de color por cuadros de 24 píxeles, tras igualar el tono general. */
+function color(a, b, w, h) {
+  const B = 24, A = [], Q = [];
+  for (let y = 0; y + B <= h; y += B) {
+    for (let x = 0; x + B <= w; x += B) {
+      const s = [0, 0, 0], t = [0, 0, 0];
+      let vacio = 0;
+      for (let j = 0; j < B; j += 2) for (let i = 0; i < B; i += 2) {
+        const k = ((y + j) * w + x + i) * 4;
+        if (b[k + 3] < 200) vacio++;
+        for (let c = 0; c < 3; c++) { s[c] += a[k + c]; t[c] += b[k + c]; }
+      }
+      if (!vacio) { A.push(s.map(v => v / 144)); Q.push(t.map(v => v / 144)); }
+    }
+  }
+  const e = [];
+  for (let c = 0; c < 3; c++) {
+    const k = A.map((v, i) => v[c] / Math.max(1, Q[i][c])).sort((p, q) => p - q)[A.length >> 1];
+    A.forEach((v, i) => e.push(Math.abs(v[c] - Q[i][c] * k)));
+  }
+  e.sort((p, q) => p - q);
+  return { mitad: +e[e.length >> 1].toFixed(1), casiTodos: +e[Math.floor(e.length * 0.95)].toFixed(1) };
+}
+
+/** Detalle fino que conserva, comparado con la verdad. Menos de 1: borroso o doble. */
+function detalle(a, b, w, h) {
+  const energia = g => {
+    let s = 0;
+    for (let y = 2; y < h - 2; y += 2) for (let x = 2; x < w - 2; x += 2) s += Math.abs(2 * g[y * w + x] - g[y * w + x - 2] - g[y * w + x + 2]);
+    return s;
+  };
+  return +(energia(b) / energia(a)).toFixed(2);
+}
+
+function comparar(verdad, cv) {
+  const [w, h] = [REC[2], REC[3]], a = datos(verdad), b = datos(cv), ga = gris(a, w, h), gb = gris(b, w, h);
+  return { lugar: geometria(ga, gb, w, h), color: color(a, b, w, h), detalle: detalle(ga, gb, w, h) };
+}
+
+function mostrar(id, cv) {
+  const d = document.getElementById(id), z = document.getElementById(id + 'd');
+  [d.width, d.height] = [cv.width / 3, cv.height / 3];
+  d.getContext('2d').drawImage(cv, 0, 0, d.width, d.height);
+  [z.width, z.height] = [420, 320];
+  z.getContext('2d').drawImage(cv, 640, 560, 420, 320, 0, 0, 420, 320);
+}
+
+(async () => {
+  const antes = globalThis.Opitascopio.mosaicoAntes;
+  const nuevo = new Opitascopio.mosaico.Mosaico(), viejo = antes && new antes.Mosaico();
+  if (!viejo) { // esa columna solo sirve cuando se carga otra versión de la unión para comparar
+    document.getElementById('a').parentElement.remove();
+    document.getElementById('ad').remove();
+    document.querySelectorAll('.fila').forEach(f => (f.style.gridTemplateColumns = '1fr 1fr'));
+  }
+  const { fotos, det } = await tomarFotos(viejo ? [nuevo, viejo] : [nuevo]);
+  const verdad = recorte(k => k.drawImage(mundo.cv, -REC[0], -REC[1]));
+  const vista = S => recorte(k => S.dibujar(k, x => x - REC[0], y => y - REC[1], 1, REC[2], REC[3]));
+  const t0 = performance.now();
+  const S = await nuevo.unir(fotos);
+  const ms = Math.round(performance.now() - t0);
+  const R = { caso: P.get('caso') || 'adaptador', muestra, ms, union: { forma: nuevo.union.forma.map(v => +v.toFixed(4)), antes: nuevo.union.antes, despues: nuevo.union.despues } };
+  const cv = vista(S);
+  mostrar('v', verdad);
+  mostrar('n', cv);
+  R.nueva = comparar(verdad, cv);
+  if (viejo) {
+    const w = vista(await viejo.unir(fotos, det.liso && { liso: det.liso, medido: det.medido }));
+    mostrar('a', w);
+    R.anterior = comparar(verdad, w);
+  }
+  window.RES = R;
+  document.getElementById('salida').textContent = JSON.stringify(R, null, 1);
+})().catch(e => {
+  window.RES = { fallo: e.stack };
+  document.getElementById('salida').textContent = e.stack;
+});
+</script>
+</body>
+</html>

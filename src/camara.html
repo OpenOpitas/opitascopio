@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Opitascopio, prueba de cámara</title>
+<meta name="author" content="OpenOpitas">
+<link rel="icon" href="app/icono.svg" type="image/svg+xml">
+<meta name="theme-color" content="#17161a">
+<link rel="stylesheet" href="app/prueba-camara.css">
+</head>
+<body>
+<main>
+  <div class="vista" id="vista" hidden>
+    <canvas id="lienzo" width="640" height="640" aria-label="Vista de la cámara"></canvas>
+    <p id="vivo" aria-hidden="true"></p>
+  </div>
+  <section class="paso">
+    <p class="avance" id="avance"></p>
+    <h1 id="titulo" tabindex="-1"></h1>
+    <div id="cuerpo"></div>
+    <div class="barra" id="barra" hidden><i id="relleno"></i></div>
+    <p class="error" id="error" role="alert" hidden></p>
+    <div class="botones" id="botones"></div>
+  </section>
+</main>
+<script src="nucleo/optica.js"></script>
+<script src="nucleo/nitidez.js"></script>
+<script src="nucleo/registro.js"></script>
+<script src="nucleo/lente.js"></script>
+<script src="nucleo/plan.js"></script>
+<script src="nucleo/ocular.js"></script>
+<script src="nucleo/detectores.js"></script>
+<script src="nucleo/foco.js"></script>
+<script src="nucleo/motor.js"></script>
+<script src="app/lector.js"></script>
+<script src="app/camara.js"></script>
+<script src="app/medidas-camara.js"></script>
+<script src="app/prueba-camara.js"></script>
+</body>
+</html>

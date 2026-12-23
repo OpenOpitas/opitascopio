@@ -1,0 +1,31 @@
+# Publica la app en GitHub Pages. Solo corre cuando alguien lo pide a mano.
+name: Página web
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pagina
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm test
+      - run: cp LICENSE NOTICE src/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: src
+      - id: pagina
+        uses: actions/deploy-pages@v4

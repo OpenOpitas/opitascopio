@@ -1,0 +1,20 @@
+# Grabaciones y videos: pueden mostrar láminas de personas
+mediciones/
+
+# Certificado, clave y código de cada computador
+src/.local/
+
+# Rutas de los programas en cada computador
+herramientas/equipo.json
+
+# Se regeneran con npm run paquete
+paquetes/
+opitascopio.html
+
+# Pruebas temporales
+src/pruebas/_*
+
+node_modules/
+__pycache__/
+.DS_Store
+Thumbs.db

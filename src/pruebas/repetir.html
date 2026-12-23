@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Repetir mediciones de Opitascopio</title>
+<style>
+  body { max-width: 980px; margin: 24px auto; padding: 0 16px; font: 16px/1.45 system-ui, sans-serif; color: #1b1433; }
+  select, button { min-height: 44px; padding: 0 14px; font: inherit; }
+  canvas { display: block; max-width: 100%; margin-top: 14px; background: #d9d8dc; }
+  pre { padding: 12px; background: #f3f1f8; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Repetir mediciones</h1>
+<p>Vuelve a pasar por el motor las imágenes que mandó el teléfono. Sirve para mejorar el motor con datos reales, sin el microscopio delante.</p>
+<p>
+  <label>Medición <select id="cual"></select></label>
+  <button id="foco">Repetir el enfoque</button>
+  <button id="mover">Repetir el movimiento</button>
+</p>
+<pre id="salida" role="status">Elige una medición.</pre>
+<canvas id="lienzo" hidden></canvas>
+<script src="../nucleo/optica.js"></script>
+<script src="../nucleo/nitidez.js"></script>
+<script src="../nucleo/registro.js"></script>
+<script src="../nucleo/lente.js"></script>
+<script src="../nucleo/plan.js"></script>
+<script src="../nucleo/detectores.js"></script>
+<script src="../nucleo/foco.js"></script>
+<script src="../nucleo/motor.js"></script>
+<script src="../app/lector.js"></script>
+<script src="../app/medidas-camara.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const M = Opitascopio.medidasCamara;
+const di = t => { $('#salida').textContent = t; };
+let lista = [];
+
+async function cargarImagen(sesion, nombre) {
+  const r = await fetch(`/mediciones/${sesion}/${nombre}`);
+  const mapa = await createImageBitmap(await r.blob());
+  const c = document.createElement('canvas');
+  c.width = c.height = 640;
+  c.getContext('2d').drawImage(mapa, 0, 0);
+  mapa.close();
+  return c;
+}
+
+/** Pasa las imágenes de un paso, en orden, por una medida. El nombre trae el instante en milisegundos. */
+async function repetir(paso, medida, alMedir = () => {}) {
+  const { sesion, imagenes } = lista[$('#cual').value];
+  const propias = imagenes.filter(n => n.startsWith(paso + '-'));
+  if (!propias.length) throw new Error('Esta medición no tiene ese paso.');
+  for (const [i, nombre] of propias.entries()) {
+    const t = +nombre.match(/(\d+)\.jpg$/)[1] / 1000;
+    const im = await cargarImagen(sesion, nombre);
+    const lec = Opitascopio.lector.leer(im, { parches: true, desv: medida.motor?.desv });
+    alMedir(medida.cuadro({ lec, t }), im);
+    if (i % 10 === 0) di(`Imagen ${i + 1} de ${propias.length}…`);
+  }
+  return { ...medida.resultado(), imagenes: propias.length };
+}
+
+const original = async () => (await fetch(`/mediciones/${lista[$('#cual').value].sesion}/resultado.json`)).json();
+
+function unir(fotos) {
+  const cv = $('#lienzo');
+  cv.hidden = !fotos.length;
+  if (!fotos.length) return;
+  const x0 = Math.min(...fotos.map(q => q.f.gx)) - 320, y0 = Math.min(...fotos.map(q => q.f.gy)) - 320;
+  const x1 = Math.max(...fotos.map(q => q.f.gx)) + 320, y1 = Math.max(...fotos.map(q => q.f.gy)) + 320;
+  const e = Math.min(1, 1600 / Math.max(x1 - x0, y1 - y0));
+  cv.width = (x1 - x0) * e;
+  cv.height = (y1 - y0) * e;
+  const k = cv.getContext('2d');
+  for (const { f, im } of fotos) k.drawImage(im, (f.gx - 320 - x0) * e, (f.gy - 320 - y0) * e, 640 * e, 640 * e);
+}
+
+async function correr(fn) {
+  document.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  try { di(JSON.stringify(await fn(), null, 1)); } catch (e) { di(e.message); }
+  document.querySelectorAll('button').forEach(b => { b.disabled = false; });
+}
+
+$('#foco').onclick = () => correr(async () => {
+  const antes = (await original()).foco;
+  const { serie, ...ahora } = await repetir('foco', new M.Foco(new Opitascopio.nitidez.Medidor()));
+  return { ahora, en_el_telefono: antes && { mejor: antes.mejor, peor: antes.peor, contraste: antes.contraste, pasos: antes.pasos } };
+});
+
+$('#mover').onclick = () => correr(async () => {
+  const d = await original();
+  const camara = {
+    M: d.objetivo, upp: d.camara.um_por_pixel, capacidades: d.camara.declaradas,
+    enfocar() {}, reiniciarEnfoque() {}, // la imagen ya está tomada: no hay nada que mover
+  };
+  const fotos = [];
+  const { serie, fotos: f, ...ahora } = await repetir('mover', new M.Movimiento(camara), (s, im) => s.tomar && fotos.push({ f: s.tomar, im }));
+  unir(fotos);
+  const m = d.movimiento;
+  return { ahora: { ...ahora, fotos: f.length }, en_el_telefono: m && { seguimiento: m.seguimiento, fotos: m.fotos.length, parecido: m.parecido, avisos: m.avisos } };
+});
+
+(async () => {
+  const r = await fetch('/mediciones/');
+  lista = r.ok ? (await r.json()).filter(m => m.tipo === 'medicion') : [];
+  $('#cual').innerHTML = lista.map((m, i) => `<option value="${i}">${m.sesion}, ${m.imagenes.length} imágenes</option>`).join('');
+  if (!lista.length) di('Todavía no hay mediciones. Haz primero la prueba de cámara.');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+name: Algo falló
+description: Un error en la app o en el programa del computador.
+title: "[Error] "
+labels: [error]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No adjuntes imágenes con etiquetas, nombres ni datos de pacientes.** Puedes escribir en español o en inglés.
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué pasó
+      description: Y qué esperabas que pasara.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo se repite
+      description: Los pasos, uno por línea.
+    validations:
+      required: true
+  - type: input
+    id: equipo
+    attributes:
+      label: Equipo
+      description: Teléfono, navegador, computador y versión de Opitascopio. Está en Ajustes, Acerca de.
+    validations:
+      required: true

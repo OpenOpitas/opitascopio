@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Opitascopio, de OpenOpitas</title>
+<meta name="description" content="Escáner histológico de código abierto: une las fotos de tu microscopio en una sola lámina.">
+<meta name="author" content="OpenOpitas">
+<link rel="icon" href="app/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="app/icono-192.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="theme-color" content="#2a1c5e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="app/estilo.css">
+</head>
+<body>
+<div class="tira">
+  <button data-hoja="izq">Recorrido</button>
+  <b id="tiraNombre"></b>
+  <button data-hoja="der">Ideas</button>
+</div>
+<div id="grabando" role="status" hidden>
+  <span><i></i><b id="grabandoTexto"></b></span>
+  <button id="malo">Esto salió mal</button>
+</div>
+<div class="mesa">
+  <aside class="izq" id="izq">
+    <button class="cerrar" data-hoja="">Cerrar</button>
+    <h1>Opitascopio</h1>
+    <p class="autoria">Un proyecto de <a href="https://github.com/openopitas" target="_blank" rel="noopener">OpenOpitas</a></p>
+    <p>Simulación completa. El microscopio, la muestra y la cámara son simulados; el motor que sigue, enfoca y une es real y solo ve la imagen.</p>
+    <div class="pest" role="group" aria-label="Qué ver"><button data-pe="pantallas" aria-pressed="true">Pantallas</button><button data-pe="banco" aria-pressed="false">Situaciones</button></div>
+    <div id="flujoC">
+      <nav id="flujo" aria-label="Pantallas"></nav>
+    </div>
+    <div id="banco" hidden></div>
+  </aside>
+  <main>
+    <div class="telefono"><div id="app"></div></div>
+  </main>
+  <aside class="der" id="der">
+    <button class="cerrar" data-hoja="">Cerrar</button>
+    <div id="sitioSim"></div>
+    <h2 id="notaTitulo"></h2>
+    <ul id="notaLista"></ul>
+    <p class="participa">¿Algo no te sirve o se te ocurre algo mejor?
+      <a href="https://github.com/openopitas/opitascopio/issues/new/choose" target="_blank" rel="noopener">Cuéntalo aquí</a>.</p>
+  </aside>
+</div>
+<div id="sim" class="sim" hidden></div>
+<div id="aviso" role="status"></div>
+<script src="nucleo/optica.js"></script>
+<script src="app/creditos.js"></script>
+<script src="nucleo/nitidez.js"></script>
+<script src="nucleo/registro.js"></script>
+<script src="nucleo/lente.js"></script>
+<script src="nucleo/plan.js"></script>
+<script src="nucleo/ocular.js"></script>
+<script src="nucleo/detectores.js"></script>
+<script src="nucleo/foco.js"></script>
+<script src="nucleo/motor.js"></script>
+<script src="nucleo/union.js"></script>
+<script src="simulador/tejido.js"></script>
+<script src="simulador/muestras.js"></script>
+<script src="simulador/microscopio.js"></script>
+<script src="simulador/mano.js"></script>
+<script src="simulador/situaciones.js"></script>
+<script src="pruebas/banco.js"></script>
+<script src="app/lector.js"></script>
+<script src="app/camara.js"></script>
+<script src="app/microscopio-real.js"></script>
+<script src="app/base.js"></script>
+<script src="app/grabadora.js"></script>
+<script src="app/almacen.js"></script>
+<script src="app/mosaico.js"></script>
+<script src="app/sesion.js"></script>
+<script src="app/ayudas.js"></script>
+<script src="app/pantallas.js"></script>
+<script src="app/visor.js"></script>
+<script src="app/escanear.js"></script>
+<script src="app/concha.js"></script>
+</body>
+</html>
