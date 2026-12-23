@@ -2,6 +2,12 @@
 
 Las versiones siguen el [versionado semántico](https://semver.org/lang/es/).
 
+## 1.1.1
+
+- Corregido: en iPhone no se podía exportar. El teléfono solo deja compartir en el instante de un toque, y la app tardaba más preparando el fichero. Ahora lo prepara primero y después ofrece «Compartir o guardar».
+- Si compartir falla, la app lo dice y ofrece descargar.
+- Las imágenes grandes ya no pasan del tamaño que admite un iPhone.
+
 ## 1.1.0
 
 Funciona solo con el teléfono, sin computador. Probada con el simulador; falta probarla en teléfonos reales.

@@ -45,6 +45,7 @@ const FICHEROS = [
   'app/mosaico.js',
   'app/sesion.js',
   'app/ayudas.js',
+  'app/entregar.js',
   'app/pantallas.js',
   'app/copias.js',
   'app/lamina-html.js',

@@ -40,6 +40,7 @@ Para continuar este proyecto, sea quien sea y con las herramientas que sea, con 
 | `src/app/guia-instalar.js`, `src/hoja.html` | Cómo instalarla, según el teléfono, y la hoja con el código QR |
 | `src/app/video.js` | Arma una lámina con un video, por el mismo motor |
 | `src/app/copias.js`, `zip.js` | Copia de seguridad y ficheros `.zip` |
+| `src/app/entregar.js` | Compartir y descargar. Primero se prepara y después se comparte, dentro del toque |
 | `src/app/lamina-html.js` | Una lámina en un solo HTML |
 | `src/app/bolsillo.js`, `qr.js` | Lo que Ajustes solo muestra sin computador, y el código QR |
 | `src/app/prueba-camara.js`, `medidas-camara.js` | Prueba de cámara y cómo se califica |

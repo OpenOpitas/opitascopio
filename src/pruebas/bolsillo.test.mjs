@@ -87,3 +87,18 @@ test('la guía no insiste a quien ya instaló o prefirió no hacerlo', () => {
   assert.equal(guia(ua, { instalada: true }).toca(), false);
   assert.equal(guia(ua, { sinInstalar: true }).toca(), false);
 });
+
+/* ---------- entregar lo creado ---------- */
+
+test('ninguna imagen pasa del tamaño que admite un iPhone, ni siquiera con la franja de créditos', () => {
+  const mundo = vm.createContext({ Opitascopio: { app: {} }, Math });
+  vm.runInContext(readFileSync(new URL('../app/entregar.js', import.meta.url), 'utf8'), mundo);
+  const { escala } = mundo.Opitascopio.entregar;
+  for (const [ancho, alto] of [[9000, 9000], [4096, 4096], [20000, 3000], [3000, 20000], [900, 600]]) {
+    const e = escala(ancho, alto, 4096), w = Math.round(ancho * e), h = Math.round(alto * e);
+    const franja = Math.max(26, Math.round(w * 0.022));
+    assert.ok(w * (h + franja) <= 16777216, `${ancho} x ${alto}`);
+    assert.ok(Math.max(w, h) <= 4096 && e <= 1);
+  }
+  assert.equal(escala(900, 600, 4096), 1); // las pequeñas no se tocan
+});

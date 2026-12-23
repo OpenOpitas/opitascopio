@@ -1,0 +1,85 @@
+/* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
+/* Entrega a la persona lo que creó la app: imágenes, láminas, copias y grabaciones.
+   Un teléfono solo deja compartir en el mismo instante de un toque. Preparar el fichero tarda más que eso,
+   así que primero se prepara y después se ofrece un botón: ese toque comparte algo que ya está listo. */
+Opitascopio.entregar = (() => {
+  const A = Opitascopio.app, { $, raiz, esc, num, ic, avisar, hoja, E } = A;
+  const MAX_PIXELES = 16e6; // un iPhone deja en blanco los lienzos de más de 16,7 millones de píxeles
+
+  const enTelefono = () => matchMedia('(pointer: coarse)').matches;
+  const peso = b => (b.size < 1e6 ? `${num(Math.max(1, b.size / 1e3))} KB` : `${num(b.size / 1e6, 1)} MB`);
+
+  /** Cuánto hay que reducir para que la imagen quepa en el lado pedido y en lo que admite el teléfono. */
+  function escala(ancho, alto, lado) {
+    const pie = 1.05; // la franja con los créditos va aparte de la imagen
+    return Math.min(1, lado / Math.max(ancho, alto), Math.sqrt(MAX_PIXELES / (ancho * alto * pie)));
+  }
+
+  function bajar(url, nombre) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombre;
+    a.click();
+  }
+
+  function sePuedeCompartir(fichero) {
+    try {
+      return Boolean(navigator.canShare?.({ files: [fichero] }));
+    } catch {
+      return false;
+    }
+  }
+
+  const SIN_COMPARTIR = {
+    NotAllowedError: 'El teléfono no dejó compartir. Toca otra vez, o usa «Descargar».',
+    AbortError: '',
+  };
+
+  /** Se llama directamente desde el toque, sin ninguna espera antes de compartir. */
+  function compartir(fichero) {
+    const decir = texto => {
+      const lugar = $('#entregado'); // la persona pudo cerrar esto mientras tanto
+      if (lugar) lugar.textContent = texto;
+    };
+    navigator.share({ files: [fichero] }).then(
+      () => decir('Listo.'),
+      e => {
+        const texto = SIN_COMPARTIR[e.name] ?? `No se pudo compartir (${e.name}). Usa «Descargar».`;
+        Opitascopio.grabadora?.anotar('compartir', `${e.name} ${fichero.type}`);
+        decir(texto);
+      },
+    );
+  }
+
+  function ofrecer(blob, nombre) {
+    const fichero = new File([blob], nombre, { type: blob.type });
+    const url = URL.createObjectURL(blob), imagen = blob.type === 'image/png';
+    const puede = sePuedeCompartir(fichero);
+    const vista = `<img src="${url}" alt="" class="listaImagen">
+      <p class="dim pq">También puedes dejar el dedo sobre la imagen y elegir «Guardar en Fotos».</p>`;
+    const boton = `<button class="b" data-a="compartirYa">${ic('comp')}Compartir o guardar</button>`;
+    hoja('Ya está listo', `${imagen ? vista : ''}
+      <p style="margin:10px 0 14px;word-break:break-word"><b>${esc(nombre)}</b>, ${peso(blob)}</p>
+      <div style="display:grid;gap:8px">${puede ? boton : ''}
+        <a class="b s" href="${url}" download="${esc(nombre)}">Descargar</a>
+        <button class="b t" data-a="cierraE">Cerrar</button></div>
+      <p id="entregado" role="status" style="margin-top:10px"></p>`, { donde: raiz });
+    const soltar = () => setTimeout(() => URL.revokeObjectURL(url), 60000); // la descarga puede seguir en curso
+    E.acc.compartirYa = () => compartir(fichero);
+    E.acc.cierraE = () => {
+      $('.velo', raiz)?.remove();
+      soltar();
+    };
+  }
+
+  function entregar(blob, nombre, aviso) {
+    if (enTelefono()) return ofrecer(blob, nombre);
+    const url = URL.createObjectURL(blob);
+    bajar(url, nombre);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    avisar(aviso);
+  }
+
+  A.entrega = async (...datos) => entregar(...datos);
+  return { entregar, escala };
+})();
