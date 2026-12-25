@@ -131,22 +131,24 @@ Opitascopio.curva = (() => {
     };
     const hacer = (a, t) => `<button class="b s" data-a="${a}" style="width:100%;margin-top:12px">${t}</button>`;
 
-    const derecha = (conNuevas = false) => {
-      const anotado = l.notas?.length || l.medidas?.length || l.detalles?.length;
-      const duda = ' Tiene fotos nuevas: si volviste a poner el teléfono para tomarlas, es mejor volver a como estaba.';
-      decir(`<b>Lámina derecha.</b>${anotado ? ' Lo que anotaste se movió con ella.' : ''}${conNuevas ? duda : ''}`,
-        hacer('curvaVolver', 'Volver a como estaba'));
+    const loAnotado = () => {
+      const algo = l.notas?.length || l.medidas?.length || l.detalles?.length;
+      return algo ? ' Lo que anotaste se movió con ella.' : '';
     };
-    const comoEstaba = (antes = '') => {
+    const derecha = (conNuevas = false) => {
+      const duda = ' Tiene fotos nuevas: si volviste a poner el teléfono para tomarlas, es mejor volver a como estaba.';
+      decir(`<b>Lámina derecha.</b>${loAnotado()}${conNuevas ? duda : ''}`, hacer('curvaVolver', 'Volver a como estaba'));
+    };
+    const comoEstaba = () => {
       const enorme = mos.medido?.fotos.length > U.MUCHAS; // pudo perder fotos desde que se enderezó
-      if (!enorme) return decir(`${antes}<b>Quedó como estaba.</b>`);
-      return decir(`${antes}<b>Es una lámina muy grande.</b> Las fotos encajan bien entre sí, pero de punta a punta pudo
-        quedar un poco curvada.`, hacer('curvaVer', 'Ver si se puede enderezar'));
+      if (!enorme) return decir('<b>Quedó como estaba.</b>');
+      return decir(`<b>Es una lámina muy grande.</b> Las fotos encajan bien entre sí, pero de punta a punta pudo quedar
+        un poco curvada.`, hacer('curvaVer', 'Ver si se puede enderezar'));
     };
 
     const cambiar = async si => {
       const haciendo = si ? 'Enderezando' : 'Volviendo a como estaba';
-      decir(`<b>${haciendo}…</b> Las fotos no se tocan.`); // sin botón: dos a la vez escribirían en el mismo sitio
+      decir(`<b>${haciendo}…</b> Las fotos no se tocan.`); // sin botón: una cosa a la vez
       const r = await correr({ derecha: si, medido: mos.medido }, `${haciendo}…`);
       if (!r || !viva()) return;
       if (r.mal) {
@@ -181,7 +183,8 @@ Opitascopio.curva = (() => {
     };
 
     if (l.derecha) derecha(nuevas);
-    else comoEstaba(noPudo ? '<b>Esta vez no la pude enderezar:</b> con las fotos nuevas no encaja así.<br>' : '');
+    else if (noPudo) decir(`<b>Esta vez no la pude enderezar.</b> Con las fotos de ahora no encaja así.${loAnotado()}`);
+    else comoEstaba();
   }
 
   return { ofrecer, comparar, POCO };

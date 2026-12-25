@@ -299,6 +299,16 @@ window.probarCurva = async () => {
     const pisa = await Al.cambiar(atras, { notas: [] }).then(() => true, e => !(e instanceof Al.OtraVentana));
     cierto(!pisa && (await enDisco(l.id)).notas.length === 1, 'otra ventana borró la etiqueta con posiciones de antes');
     paso('sin espacio para ningún cuadro');
+
+    // estaba derecha y con las fotos de ahora ya no encaja: lo dice, y no ofrece otra vez lo que acaba de fallar
+    await Se.cerrar();
+    await Al.cambiarLienzo(l, { derecha: true, lugares: guardada.lugares }, () => ({ notas: guardada.notas }));
+    await unirOtraVez(l);
+    await hasta(() => /Esta vez no la pude enderezar/.test(tx('#curva')) && !$('#ab').disabled, 'que diga que no encaja');
+    cierto(!$('#curva button') && !l.derecha && l.teselas.length, 'quedó a medias, o la ofrece otra vez');
+    cerca(l.notas[0], antes.nota, 1, 'la etiqueta, cuando ya no encaja');
+    cierto(await cuadros(l) === primera, 'cuando ya no encaja, tenía que quedar como la de siempre');
+    paso('si ya no encaja, lo dice');
     R.bien = true;
   } catch (e) {
     R.fallo = e.message;

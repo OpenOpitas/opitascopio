@@ -7,7 +7,7 @@ Cuánto aguanta Opitascopio, qué cambió en la 1.2.0 y cómo comprobarlo o comp
 - Las cifras son de **un computador** (de escritorio, de gama alta, con 20 hilos), en un navegador sin ventana y con láminas inventadas. Sirven para comparar versiones entre sí, no para saber cuánto tarda un teléfono.
 - Ese computador hacía **otros trabajos a la vez**, a menudo al 100 %. Lo más perjudicado es «Unir y guardar», que reparte el trabajo entre núcleos que aquí no estaban libres.
 - **En teléfonos reales falta medirlo.** Un teléfono es varias veces más lento, así que ahí los tiempos serán mayores. Lo que se escribe y lo que ocupa cada foto no depende de la velocidad.
-- Lo que tarda varía de una corrida a otra: de cada tamaño se corrieron las dos versiones 4 veces, una detrás de la otra, y se muestra el mejor tiempo de cada una. Los datos escritos y las huellas no varían.
+- Lo que tarda varía de una corrida a otra: de cada tamaño se corrieron las dos versiones 3 veces o más, una detrás de la otra, y se muestra el mejor tiempo de cada una. Los datos escritos y las huellas no varían.
 
 ## El resultado es el mismo
 
@@ -63,13 +63,13 @@ Con más de 200 fotos, la app ofrece enderezar la lámina si el teléfono estuvo
 
 | El teléfono estuvo… | Láminas | La app no puede | No hace falta | Enderezadas | Veces mejor | Quedaron peor |
 |---|---|---|---|---|---|---|
-| fijo | 40 | 1 | 9 | 30 | 57 (de 8,6 a 189) | 0 |
-| con un temblor | 40 | 0 | 11 | 29 | 19 (de 3,8 a 66) | 0 |
-| con un golpe | 40 | 15 | 4 | 21 | 22 (de 0,9 a 124) | 1 |
-| resbalando de a poco | 40 | 6 | 8 | 26 | 17 (de 0,7 a 54) | 1 |
-| vuelto a montar | 40 | 37 | 0 | 3 | 3,9 (de 0,5 a 7) | 1 |
+| fijo | 40 | 0 | 9 | 31 | 57 (de 12 a 183) | 0 |
+| con un temblor | 40 | 0 | 11 | 29 | 22 (de 3,9 a 76) | 0 |
+| con un golpe | 40 | 14 | 4 | 22 | 24 (de 1,2 a 133) | 0 |
+| resbalando de a poco | 40 | 6 | 8 | 26 | 16 (de 0,7 a 40) | 1 |
+| vuelto a montar | 40 | 38 | 0 | 2 | 9 (de 4,1 a 9) | 0 |
 
-Con el teléfono fijo o con un temblor pequeño, ninguna empeoró. Si se movió, 3 quedaron peor sin que las imágenes lo delaten: la que más, de 26 a 55 píxeles. Por eso se pregunta, y por eso se puede volver atrás. Se repite con `node src/pruebas/dobladas.mjs`.
+Con el teléfono fijo o con un temblor pequeño, ninguna empeoró. Si se movió, una quedó peor sin que las imágenes lo delaten: de 27 a 38 píxeles. Por eso se pregunta, y por eso se puede volver atrás. Se repite con `node src/pruebas/dobladas.mjs`.
 
 **Falta probarlo con una lámina real grande.**
 
@@ -82,13 +82,13 @@ Con 200 fotos:
 | Escribir la última foto | 7 390 KB | 115 KB | 64 veces |
 | Todo lo escrito al escanear | 764 MB | 23 MB | 33 veces |
 | Volver a abrir la lámina para seguir | 3,5 s | 73 ms | 48 veces |
-| Volver a verla entera | 3,5 s | 191 ms | 19 veces |
+| Volver a verla entera | 3,5 s | 191 ms | 18 veces |
 | Leer la lista de láminas | 11 ms | 1 ms | 11 veces |
 | Unir y guardar | 17 s | 4,4 s | 3,9 veces |
 | Guardar una foto | 90 ms | 33 ms | 2,7 veces |
-| Colocar una foto | 70 ms | 38 ms | 1,9 veces |
+| Colocar una foto | 70 ms | 35 ms | 2,0 veces |
 | Cada imagen de la cámara | 3,7 ms | 1,9 ms | 2,0 veces |
-| La imagen que más tardó | 53 ms | 14 ms | 3,7 veces |
+| La imagen que más tardó | 52 ms | 14 ms | 3,7 veces |
 | Memoria al terminar de escanear | 117 MB | 71 MB | 1,6 veces |
 
 Con 100:
@@ -142,9 +142,9 @@ Solo la 1.2.0. La 1.1.2 no se midió más allá de 200: con cada foto vuelve a e
 | Fotos | Cada imagen de la cámara | Escribir la última foto | Memoria | Unir y guardar | Volver a abrirla |
 |---|---|---|---|---|---|
 | 200 | 1,9 ms | 115 KB | 71 MB | 4,4 s | 73 ms |
-| 500 | 1,8 ms | 122 KB | 86 MB | 11,9 s | 270 ms |
+| 500 | 1,8 ms | 122 KB | 85 MB | 11,5 s | 270 ms |
 | 1 000 | 1,8 ms | 134 KB | 101 MB | 23,8 s | 430 ms |
-| 2 500 | 2 ms | 169 KB | 178 MB | 68 s | 1,1 s |
+| 2 500 | 2 ms | 169 KB | 178 MB | 63,3 s | 1,1 s |
 
 No se llegó a un punto en que se rompa: la prueba más grande se paró en 2 500 fotos porque es mucho más de lo que alguien toma en una sesión. Lo primero que se acabaría es el espacio del teléfono: en estas láminas inventadas cada foto ocupa unos 0,55 MB con su parte del lienzo unido, así que mil son algo más de medio giga. En Ajustes se ve cuántas caben.
 
