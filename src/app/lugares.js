@@ -53,9 +53,8 @@ Opitascopio.lugares = (() => {
       Mosaico.unir. Devuelve null si nunca se ha enderezado: en esas láminas no se toca nada. */
   function alUnir(l, union) {
     if (!union.derecha && !esDerecha(l)) return null;
-    const ahora = union.fotos.map(f => [f.id, f.x, f.y]);
-    const antes = esDerecha(l) ? enDerecha(l) : union.fotos.map((f, n) => [f.id, union.siempre[n].x, union.siempre[n].y]);
-    return U.mudanza(antes, ahora);
+    const { fotos, siempre } = union, ahora = fotos.map(f => [f.id, f.x, f.y]);
+    return U.mudanza(esDerecha(l) ? enDerecha(l) : fotos.map((f, n) => [f.id, siempre[n].x, siempre[n].y]), ahora);
   }
 
   /** Dos fichas de la misma lámina, con las mismas fotos: cómo llevar lo anotado en «de» a la forma de «a». Devuelve
@@ -70,7 +69,8 @@ Opitascopio.lugares = (() => {
   function sanear(l) {
     const { ids, pos, antes } = l.lugares ?? {}, n = ids instanceof Int32Array ? ids.length : 0;
     const bien = v => v instanceof Float32Array && v.length === n * 2 && v.every(Number.isFinite);
-    return l.derecha === true && n > 0 && bien(pos) && bien(antes) ? { derecha: true, lugares: { ids, pos, antes } } : {};
+    if (l.derecha !== true || !n || !bien(pos) || !bien(antes)) return {};
+    return { derecha: true, lugares: { ids, pos, antes } };
   }
 
   return { crear, esDerecha, enSuLugar, mudarAnotado, alUnir, entre, sanear };

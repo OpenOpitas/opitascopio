@@ -69,12 +69,12 @@ Opitascopio.curva = (() => {
   function preguntar(d, si) {
     const cerrar = () => $('.velo', raiz)?.remove();
     const pixeles = num(Math.round(d.mayor)), total = num(Math.round(d.mide / 100) * 100);
-    const exagerada = d.veces > 1 ? `La curva está exagerada ${d.veces} veces para que se vea. De verdad, ` : 'De verdad, ';
+    const exagerada = `La curva está exagerada ${d.veces} veces para que se vea. De verdad, lo`;
     hoja('Enderezar la lámina', `<div class="curva"><canvas id="cvC" role="img"
         aria-label="La lámina en pequeño, pasando de curvada a derecha"></canvas></div>
       <div class="extremos"><span>Como está</span><span>Derecha</span></div>
       <input type="range" id="crC" min="0" max="100" value="0" aria-label="De como está a derecha">
-      <p class="dim pq">${exagerada}lo que más se corre son ${pixeles} píxeles, en una lámina de ${total}.</p>
+      <p class="dim pq">${d.veces > 1 ? exagerada : 'Lo'} que más se corre son ${pixeles} píxeles, en una lámina de ${total}.</p>
       <p style="margin:14px 0"><b>¿El teléfono estuvo fijo en el ocular todo el tiempo?</b> Si lo sostuviste con la
         mano, se movió o seguiste otro día, es mejor dejarla así.</p>
       <div style="display:grid;gap:8px"><button class="b" data-a="curvaSi">Sí, enderezarla</button>
