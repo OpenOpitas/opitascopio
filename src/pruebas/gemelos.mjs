@@ -92,7 +92,8 @@ function recortes(foto, desv) {
   });
 }
 
-/** La versión nueva recibe siempre los mismos arreglos, como en la app: si el motor guardara uno por error, se nota. */
+/** La versión nueva recibe siempre los mismos arreglos, como en la app: si el motor guardara uno por error,
+    se nota. */
 const fijos = {};
 function enLosMismos(lec) {
   if (resolve(op('version')) !== resolve(AQUI, '..')) return lec;
@@ -224,7 +225,8 @@ async function unir(O, { semilla, n }) {
 /** Lo que vio una cámara real (ver herramientas/cinta.py). */
 function cinta(O, { carpeta, empieza }) {
   const { t: tiempos } = JSON.parse(readFileSync(join(carpeta, 'cinta.json'), 'utf8'));
-  const datos = readFileSync(join(carpeta, 'cinta.bin')), N = 128, PESO = N * N * 3, H = new Huella(), marcas = [];
+  const datos = readFileSync(join(carpeta, 'cinta.bin')), N = 128, PESO = N * N * 3, H = new Huella();
+  const marcas = [];
   const motor = new O.motor.Motor({
     M: 40, upp: 0.5, capacidades: { enfoque: 'sistema' }, ajustes: { calmado: true, seriados: null },
   });
@@ -233,7 +235,8 @@ function cinta(O, { carpeta, empieza }) {
   motor.f = enfocado;
   let ms = 0;
   for (const [i, t] of tiempos.entries()) {
-    const d = datos.subarray(i * PESO, (i + 1) * PESO), g128 = new Float32Array(N * N), g64 = new Float32Array(4096);
+    const d = datos.subarray(i * PESO, (i + 1) * PESO), g128 = new Float32Array(N * N);
+    const g64 = new Float32Array(4096);
     for (let k = 0; k < N * N; k++) g128[k] = 0.3 * d[k * 3] + 0.59 * d[k * 3 + 1] + 0.11 * d[k * 3 + 2];
     for (let k = 0; k < 4096; k++) {
       const q = (k >> 6) * 256 + (k & 63) * 2;
@@ -290,11 +293,13 @@ if (op('una')) { // un solo caso con una sola versión, en su propio proceso
     for (let c = cola.shift(); c; c = cola.shift()) {
       try {
         const [a, b] = await Promise.all([correr(c, vieja), correr(c, nueva)]);
-        const k = a.marcas.findIndex((v, i) => v !== b.marcas[i]), igual = k < 0 && a.marcas.length === b.marcas.length;
+        const k = a.marcas.findIndex((v, i) => v !== b.marcas[i]);
+        const igual = k < 0 && a.marcas.length === b.marcas.length;
         if (!igual) mal++;
         antes += a.ms;
         ahora += b.ms;
-        const veces = (a.ms / b.ms).toFixed(1), donde = igual ? 'IDÉNTICO' : `CAMBIA en ${k} de ${a.marcas.length}`;
+        const veces = (a.ms / b.ms).toFixed(1);
+        const donde = igual ? 'IDÉNTICO' : `CAMBIA en ${k} de ${a.marcas.length}`;
         console.log(`${donde.padEnd(24)} ${c.padEnd(28)} ${Math.round(a.ms)} → ${Math.round(b.ms)} ms (${veces}×), ${b.nota}`);
       } catch (e) {
         mal++;

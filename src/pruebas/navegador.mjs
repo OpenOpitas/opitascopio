@@ -7,7 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -38,18 +38,22 @@ export function buscarNavegador() {
   return n;
 }
 
-/** Sirve una carpeta «src». propias: ficheros que siempre salen de esta versión aunque la carpeta sea de otra. */
-function servir(carpeta, propias = []) {
+/** Sirve una carpeta «src». propias: ficheros que siempre salen de esta versión aunque la carpeta sea de
+    otra. donde.carpeta se puede cambiar en marcha: así se prueba pasar de una versión a otra. null: sin
+    internet. */
+function servir(donde, propias = []) {
   const s = createServer((pedido, r) => {
     try {
       const ruta = decodeURIComponent(new URL(pedido.url, 'http://x').pathname).slice(1) || 'index.html';
-      const datos = readFileSync(join(propias.includes(ruta) ? RAIZ : carpeta, ruta));
+      if (!donde.carpeta) return pedido.socket.destroy();
+      const datos = readFileSync(join(propias.includes(ruta) ? RAIZ : donde.carpeta, ruta));
       const aislada = { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' };
-      r.writeHead(200, { 'content-type': TIPOS[extname(ruta)] ?? 'text/plain', ...aislada });
-      r.end(datos);
+      const tipo = TIPOS[extname(ruta)] ?? 'text/plain';
+      r.writeHead(200, { 'content-type': tipo, 'cache-control': 'no-store', ...aislada });
+      return r.end(datos);
     } catch {
       r.writeHead(404);
-      r.end();
+      return r.end();
     }
   });
   return new Promise(ok => { s.listen(0, '127.0.0.1', () => ok(s)); });
@@ -65,39 +69,51 @@ function crearPerfil() {
   return perfil;
 }
 
-/** Abre una página. Devuelve { evaluar, foto, errores, cerrar }.
+/** Por dónde se le habla al navegador. Tarda más en estar listo si el equipo está ocupado. */
+async function direccionDe(perfil) {
+  const fichero = join(perfil, 'DevToolsActivePort');
+  for (let i = 0; i < 400; i++, await espera(100)) {
+    if (!existsSync(fichero)) continue;
+    const [puerto] = readFileSync(fichero, 'utf8').split('\n');
+    const lista = await fetch(`http://127.0.0.1:${puerto}/json`).then(r => r.json(), () => []);
+    const pagina = lista.find(p => p.type === 'page' && p.webSocketDebuggerUrl);
+    if (pagina) return pagina.webSocketDebuggerUrl;
+  }
+  throw new Error('El navegador no arrancó');
+}
+
+/** Abre una página. Devuelve { evaluar, hasta, foto, pedir, errores, cerrar, servirDesde }.
     telefono: con el tamaño y el toque de un celular. freno: cuántas veces más lento, para parecerse a uno. */
 export async function abrir(ruta, { carpeta = RAIZ, propias = [], telefono = false, freno = 1 } = {}) {
-  const servidor = await servir(carpeta, propias), perfil = crearPerfil();
+  const donde = { carpeta }, servidor = await servir(donde, propias), perfil = crearPerfil();
   const opciones = [
     '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--mute-audio',
     '--enable-precise-memory-info', '--remote-debugging-port=0', `--user-data-dir=${perfil}`,
     ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank',
   ];
   const n = spawn(buscarNavegador(), opciones, { stdio: 'ignore', detached: process.platform !== 'win32' });
+  // El navegador se vuelve a lanzar a sí mismo con otro número de proceso, así que cerrar el que se abrió aquí no
+  // basta: se busca por su perfil, que no comparte con nadie. Solo se cierran los de esta corrida.
   const cerrar = () => {
-    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(n.pid), '/t', '/f'], { stdio: 'ignore' });
-    else {
+    process.off('exit', cerrar);
+    if (process.platform === 'win32') {
+      const suyos = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${basename(perfil)}*' `
+        + "-and $_.Name -notlike 'powershell*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }";
+      spawnSync('powershell', ['-NoProfile', '-Command', suyos], { stdio: 'ignore' });
+    } else {
       try {
         process.kill(-n.pid, 'SIGKILL');
       } catch { /* ya se había cerrado */ }
     }
     servidor.close();
-    process.off('exit', cerrar);
     try {
       rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     } catch { /* Windows tarda en soltarlo: queda en la carpeta temporal */ }
   };
-  process.on('exit', cerrar); // ni un error ni una interrupción dejan un navegador abierto
+  process.on('exit', cerrar); // un error tampoco puede dejar un navegador abierto
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(s, () => process.exit(1));
 
-  const puerto = join(perfil, 'DevToolsActivePort');
-  for (let i = 0; !existsSync(puerto); i++) {
-    if (i > 150) throw new Error('El navegador no arrancó');
-    await espera(100);
-  }
-  await espera(200);
-  const lista = await (await fetch(`http://127.0.0.1:${readFileSync(puerto, 'utf8').split('\n')[0]}/json`)).json();
-  const ws = new WebSocket(lista.find(p => p.type === 'page').webSocketDebuggerUrl);
+  const ws = new WebSocket(await direccionDe(perfil));
   await new Promise(ok => { ws.onopen = ok; });
 
   const pendientes = new Map(), errores = new Set();
@@ -142,15 +158,17 @@ export async function abrir(ruta, { carpeta = RAIZ, propias = [], telefono = fal
     await pedir('Emulation.setTouchEmulationEnabled', { enabled: true });
   }
   if (freno > 1) await pedir('Emulation.setCPUThrottlingRate', { rate: freno });
-  await pedir('Page.navigate', { url: `http://127.0.0.1:${servidor.address().port}/${ruta}` });
-  return { evaluar, hasta, foto, pedir, errores, cerrar };
+  await pedir('Page.navigate', { url: ruta.startsWith('file:') ? ruta : `http://127.0.0.1:${servidor.address().port}/${ruta}` });
+  const servirDesde = c => { donde.carpeta = c; };
+  return { evaluar, hasta, foto, pedir, errores, cerrar, servirDesde };
 }
 
 /** Las páginas de prueba dejan lo que encontraron en RESULTADO. */
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const ruta = process.argv[2];
   if (!ruta) throw new Error('Di qué página abrir, por ejemplo pruebas/almacen.html');
-  const p = await abrir(ruta), bien = await p.hasta('Boolean(globalThis.RESULTADO)', +(process.argv[3] ?? 60));
+  const p = await abrir(ruta);
+  const bien = await p.hasta('Boolean(globalThis.RESULTADO)', +(process.argv[3] ?? 60));
   const r = bien ? await p.evaluar('RESULTADO') : { error: 'No terminó a tiempo' };
   console.log(r.texto ?? JSON.stringify(r, null, 1));
   for (const d of r.detalles ?? []) console.log(`${d.nombre}\n  ${d.error}`);

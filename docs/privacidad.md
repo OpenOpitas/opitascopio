@@ -15,7 +15,11 @@ La versión sin computador se descarga de GitHub Pages, que como cualquier sitio
 
 La grabación guarda lo que ve la cámara, lo que muestra la pantalla, los botones que se tocan, los errores y el tipo de teléfono. **No graba sonido.** Se puede usar la app sin grabar, y borrar la carpeta cuando quieras.
 
-Borrar los datos del navegador borra también las láminas, y el navegador puede hacerlo solo si falta espacio. **Ajustes → Guardar una copia** las pone todas en un fichero. Esa copia no va cifrada: trátala como tratarías las láminas.
+Borrar los datos del navegador borra también las láminas, y el navegador puede hacerlo solo si falta espacio. **En un iPhone, si no instalas la app, Safari borra todo cuando pasas una semana sin abrirla.** En Ajustes se ve si el teléfono prometió conservarlas.
+
+**Ajustes → Copiar todo** pone las láminas en un fichero. Esa copia no va cifrada: trátala como tratarías las láminas.
+
+Lo que borras pasa 30 días en la papelera, dentro del teléfono. **Borrar del todo**, en la papelera, lo quita en el momento.
 
 ## Láminas de personas
 

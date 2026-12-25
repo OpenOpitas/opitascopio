@@ -2,7 +2,7 @@
 /* El lienzo en cuadros de 512 píxeles. Uno de mil fotos no cabe en la memoria de un teléfono, así que solo se
    tienen a la mano los cuadros que se están mirando:
    - Vivas: el lienzo mientras se escanea. Un cuadro que falta se rehace con las fotos que lo tocan.
-   - Piramide: el lienzo ya unido. Se lee del almacenamiento, en varios tamaños: de lejos basta con los pequeños. */
+   - Piramide: el lienzo ya unido. Se lee del almacenamiento, en varios tamaños: de lejos bastan los pequeños. */
 Opitascopio.teselas = (() => {
   const { lz } = Opitascopio.app, F = 640, T = 512;
 
@@ -29,8 +29,8 @@ Opitascopio.teselas = (() => {
 
   /* ================= mientras se escanea ================= */
 
-  /** De cerca y de lejos. esc: píxeles del cuadro por píxel del lienzo. holgura: cuánto puede moverse una foto
-      antes de que se note y haya que repintar. */
+  /** De cerca y de lejos. esc: píxeles del cuadro por píxel del lienzo. holgura: cuánto puede moverse una
+      foto antes de que se note y haya que repintar. */
   const CAPAS = [{ esc: 0.5, holgura: 2 }, { esc: 0.2, holgura: 5 }];
   const DE_LEJOS = 0.24; // por debajo de esta escala se usa la segunda
   const TOPE_VIVAS = 48;
@@ -118,6 +118,13 @@ Opitascopio.teselas = (() => {
       this.cambio();
     }
 
+    /** Una foto de la que solo está la copia comprimida: se pinta con las demás cuando se mire. */
+    anotar(f) {
+      const lugar = lugarDe(f);
+      this.puestas.set(f.id, { f, lugares: this.capas.map(() => lugar) });
+      for (const capa of this.capas) this.ensuciar(capa, lugar);
+    }
+
     /** Pone el lienzo al día: solo se repinta lo que rodea a las fotos que se movieron o se quitaron. */
     sincronizar(fotos) {
       const vivas = new Set();
@@ -125,9 +132,7 @@ Opitascopio.teselas = (() => {
         vivas.add(f.id);
         const p = this.puestas.get(f.id);
         if (!p) {
-          const lugar = lugarDe(f);
-          this.puestas.set(f.id, { f, lugares: this.capas.map(() => lugar) });
-          for (const capa of this.capas) this.ensuciar(capa, lugar);
+          this.anotar(f);
           continue;
         }
         p.f = f;
@@ -148,8 +153,8 @@ Opitascopio.teselas = (() => {
 
     /* ---------- rehacer lo que haga falta ---------- */
 
-    /** Qué rehacer ahora: primero lo que se mira. De la vista de lejos, solo lo que nunca se ha pintado, para que
-        esté lista cuando se pida. Lo demás espera a que alguien lo mire. */
+    /** Qué rehacer ahora: primero lo que se mira. De la vista de lejos, solo lo que nunca se ha pintado,
+        para que esté lista cuando se pida. Lo demás espera a que alguien lo mire. */
     siguientes() {
       let mejor = null, nota = 0, donde = null;
       this.capas.forEach((capa, n) => {
@@ -215,7 +220,8 @@ Opitascopio.teselas = (() => {
       this.cambio();
     }
 
-    /** Suelta los cuadros de cerca que llevan más tiempo sin mirarse. Si vuelven a hacer falta, se rehacen. */
+    /** Suelta los cuadros de cerca que llevan más tiempo sin mirarse. Si vuelven a hacer falta, se
+        rehacen. */
     recortar() {
       const con = [...this.capas[0].t.values()].filter(t => t.cv);
       if (con.length <= TOPE_VIVAS) return;
@@ -232,7 +238,8 @@ Opitascopio.teselas = (() => {
 
     /** Dibuja lo que haya a la mano. Lo que falte se pide y aparece en los cuadros siguientes. */
     dibujar(c, X, Y, z, w, h) {
-      const [cerca, lejos] = this.capas, usaLejos = z * escalaDe(c) <= DE_LEJOS, zona = visible(X, Y, z, w, h);
+      const [cerca, lejos] = this.capas, usaLejos = z * escalaDe(c) <= DE_LEJOS;
+      const zona = visible(X, Y, z, w, h);
       let falta = false;
       this.reloj++;
       const poner = (capa, avisar) => recorrer(zona, capa.lado, (i, j) => {
@@ -396,8 +403,8 @@ Opitascopio.teselas = (() => {
       }
     }
 
-    /** Dibuja todo de verdad, a tamaño real y cuadro por cuadro: para exportar. No depende de lo que haya a la mano
-        ni llena la memoria. ligero: de lejos usa los cuadros pequeños; para miniaturas. */
+    /** Dibuja todo de verdad, a tamaño real y cuadro por cuadro: para exportar. No depende de lo que haya a
+        la mano ni llena la memoria. ligero: de lejos usa los cuadros pequeños; para miniaturas. */
     async pintar(c, X, Y, z, w, h, { ligero = false } = {}) {
       const s = z * escalaDe(c), [x0, y0, x1, y1] = visible(X, Y, z, w, h);
       const nivel = ligero ? Math.max(0, Math.min(this.hay.length - 1, Math.floor(Math.log2(1 / s)))) : 0;

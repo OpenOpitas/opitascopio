@@ -11,7 +11,8 @@ import { cpus } from 'node:os';
 import { abrir, RAIZ } from './navegador.mjs';
 
 const op = (n, d) => (process.argv.includes('--' + n) ? process.argv[process.argv.indexOf('--' + n) + 1] : d);
-const fotos = +op('fotos', 50), freno = +op('freno', 1), semilla = +op('semilla', 7), minutos = +op('minutos', 10);
+const fotos = +op('fotos', 50), freno = +op('freno', 1), semilla = +op('semilla', 7);
+const minutos = +op('minutos', 10);
 const otra = process.argv[2] && !process.argv[2].startsWith('--') ? resolve(process.argv[2]) : null;
 if (otra && !existsSync(join(otra, 'nucleo', 'motor.js'))) throw new Error('Falta la carpeta «src» de la otra versión');
 
@@ -46,7 +47,8 @@ const MEDIDAS = {
 };
 
 const antes = otra && await medir(otra), ahora = await medir(RAIZ);
-const nombre = `${cpus()[0]?.model.trim()}, ${cpus().length} hilos${freno > 1 ? `, frenado ${freno} veces` : ''}`;
+const nombre = `${cpus()[0]?.model.trim()}, ${cpus().length} hilos${freno > 1 ? `;
+const frenado ${freno} veces` : ''}`;
 console.log(`\n${fotos} fotos en ${nombre}\n`);
 for (const [n, r] of [['la otra versión', antes], ['esta', ahora]]) if (r?.error) console.log(`${n}: ${r.error}`);
 if (antes) {

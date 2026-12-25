@@ -1,6 +1,6 @@
 /* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
-/* Una lámina inventada tan grande como haga falta, para medir qué pasa con cientos de fotos.
-   Siempre sale igual para la misma semilla: así dos versiones de la app reciben exactamente las mismas imágenes. */
+/* Una lámina inventada tan grande como haga falta, para medir qué pasa con cientos de fotos. Siempre sale
+   igual para la misma semilla: así dos versiones de la app reciben exactamente las mismas imágenes. */
 globalThis.crearLaminaGrande = (opciones = {}) => {
   // vidrio: deja islas de tejido separadas por vidrio vacío, como en una biopsia con varios cortes
   const { semilla = 7, ancho = 9000, alto = 5000, forma = [-0.022, 0.052, -0.004], vidrio = false } = opciones;
@@ -36,7 +36,8 @@ globalThis.crearLaminaGrande = (opciones = {}) => {
     const m = { x: new Float32Array(n * n), y: new Float32Array(n * n), sombra: new Float32Array(n * n) };
     for (let y = 0; y < n; y++) {
       for (let x = 0; x < n; x++) {
-        const u = (x + 0.5) / (n / 2) - 1, v = (y + 0.5) / (n / 2) - 1, f = Opitascopio.lente.factor(forma, u, v);
+        const u = (x + 0.5) / (n / 2) - 1, v = (y + 0.5) / (n / 2) - 1;
+        const f = Opitascopio.lente.factor(forma, u, v);
         const k = y * n + x;
         m.x[k] = u * f * F / 2 / GRANO;
         m.y[k] = v * f * F / 2 / GRANO;

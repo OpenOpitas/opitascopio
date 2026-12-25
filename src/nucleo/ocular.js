@@ -6,7 +6,8 @@ Opitascopio.ocular = (() => {
   const N = 128; // lado de la imagen gris que recibe
   const RAYOS = 120;
 
-  /** El valor que quedaría en el lugar k si se ordenara la lista. Mucho más rápido que ordenarla. o se desordena. */
+  /** El valor que quedaría en el lugar k si se ordenara la lista. Mucho más rápido que ordenarla. o se
+      desordena. */
   function enLugar(o, k, desde, hasta) {
     let a = desde, b = hasta;
     while (b > a) {
@@ -57,7 +58,8 @@ Opitascopio.ocular = (() => {
     return arriba * (1 - q) + abajo * q;
   }
 
-  /** Entra desde el marco hacia el centro y anota dónde empieza la luz. Si el marco ya está claro, ahí no hay borde. */
+  /** Entra desde el marco hacia el centro y anota dónde empieza la luz. Si el marco ya está claro, ahí no
+      hay borde. */
   function buscarBordes(gris, c, u) {
     const puntos = [];
     for (let i = 0; i < RAYOS; i++) {
@@ -137,7 +139,8 @@ Opitascopio.ocular = (() => {
     return (fuera < 20 || negro / fuera > 0.85) && dentro > 0 && luz / dentro > 0.45;
   }
 
-  /** gris: 128 x 128. Devuelve {x, y, r, entero} como fracción del lado, o null si no hay un ocular a la vista. */
+  /** gris: 128 x 128. Devuelve {x, y, r, entero} como fracción del lado, o null si no hay un ocular a la
+      vista. */
   function buscar(gris) {
     const u = umbral(gris);
     if (u == null) return null;

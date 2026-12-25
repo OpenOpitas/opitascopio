@@ -13,7 +13,8 @@ Opitascopio.mosaico = (() => {
   const zigzag = (fotos, y0) => fotos.map((f, i) => ({ i, fila: Math.floor((f.gy - y0) / FILA), x: f.gx }))
     .sort((a, b) => a.fila - b.fila || (a.fila % 2 ? b.x - a.x : a.x - b.x)).map(q => q.i);
 
-  const trozos = (L, n) => Array.from({ length: Math.ceil(L.length / n) }, (_, k) => L.slice(k * n, k * n + n));
+  const trozos = (L, n) => (
+    Array.from({ length: Math.ceil(L.length / n) }, (_, k) => L.slice(k * n, k * n + n)));
 
   class Mosaico {
     /** leer(número): promesa de la foto comprimida que está en el almacenamiento. */
@@ -45,6 +46,7 @@ Opitascopio.mosaico = (() => {
         const im = await derecha.catch(() => null);
         this.enCamino.delete(f.id);
         if (im) this.vivo.agregar(f, im);
+        else this.vivo.anotar(f);
         im?.close();
       })();
       const b = await new Promise((ok, mal) => {
@@ -65,14 +67,15 @@ Opitascopio.mosaico = (() => {
     }
 
     async enderezar(f, cv) {
-      const im = await createImageBitmap(cv), datos = { lam: this.nombre, id: f.id, im, forma: formaDe(f), conMini: true };
+      const im = await createImageBitmap(cv);
+      const datos = { lam: this.nombre, id: f.id, im, forma: formaDe(f), conMini: true };
       const q = await Ob.hacer('enderezar', datos, { pasar: [im], pronto: true });
       ponerMini(f, q.mini);
       return q.im;
     }
 
-    /** La foto en muy pequeño, para la vista de lejos. Se guarda con ella: así una lámina de mil fotos se ve entera
-        apenas se abre. Las de versiones anteriores no la traen y se hace la primera vez. */
+    /** La foto en muy pequeño, para la vista de lejos. Se guarda con ella: así una lámina de mil fotos se ve
+        entera apenas se abre. Las de versiones anteriores no la traen y se hace la primera vez. */
     async miniatura(f) {
       if (!f.mini || f.miniDe !== String(formaDe(f))) {
         const datos = { lam: this.nombre, id: f.id, forma: formaDe(f), soloMini: true };
@@ -125,10 +128,11 @@ Opitascopio.mosaico = (() => {
 
     /* ---------- unión definitiva ---------- */
 
-    /** avance(parte, fracción): 0 medir, 1 luz, 2 armar y guardar. guardar(nivel, clave, png): qué hacer con cada
-        cuadro terminado; sin él se quedan en la memoria. hay: números de las fotos que de verdad están.
+    /** avance(parte, fracción): 0 medir, 1 luz, 2 armar y guardar. guardar(nivel, clave, png): qué hacer con
+        cada cuadro terminado; sin él se quedan en la memoria. hay: números de las fotos que de verdad están.
         Devuelve la pirámide del lienzo, o null si se canceló. */
-    async unir(todas, { avance = () => {}, sigue = () => true, guardar = null, leerCuadro = null, hay = null } = {}) {
+    async unir(todas, opciones = {}) {
+      const { avance = () => {}, sigue = () => true, guardar = null, leerCuadro = null, hay = null } = opciones;
       const fotos = hay ? todas.filter(f => hay.has(f.id) || this.im.has(f.id)) : [...todas];
       if (!fotos.length) return null;
       const orden = zigzag(fotos, fotos.reduce((m, f) => Math.min(m, f.gy), Infinity));
@@ -139,13 +143,17 @@ Opitascopio.mosaico = (() => {
       let hechos = 0;
 
       const medir = async (pares, ms, alcance) => {
-        const lugar = new Map(orden.map((i, k) => [i, Math.floor(k / cuantas)])), por = encargos.map(() => []);
+        const lugar = new Map(orden.map((i, k) => [i, Math.floor(k / cuantas)]));
+        const por = encargos.map(() => []);
         const primera = alcance === 14, partes = [];
         pares.forEach(([i, j], n) => por[lugar.get(i)].push([n, i, j]));
         await this.porTurnos(encargos.length, primera ? null : duenos, async (n, quien) => {
-          const datos = { lam: this.nombre, ids, ms, pares: por[n], alcance, suyas: primera ? encargos[n] : [] };
+          const suyas = primera ? encargos[n] : [];
+          const datos = { lam: this.nombre, ids, ms, pares: por[n], alcance, suyas };
           const q = await this.pedir('medir', datos, { quien }, sigue);
-          if (q.ilegibles.length) throw Object.assign(new Error('Hay fotos dañadas'), { danadas: q.ilegibles });
+          if (q.ilegibles.length) {
+            throw Object.assign(new Error('Hay fotos dañadas'), { danadas: q.ilegibles });
+          }
           if (primera) {
             encargos[n].forEach((i, k) => { chicas[i] = q.chicas[k]; });
             duenos[n] = quien;
@@ -199,8 +207,9 @@ Opitascopio.mosaico = (() => {
       return q;
     }
 
-    /** Reparte n encargos: cada obrero toma el siguiente cuando termina. duenos: si se da, cada uno empieza por los
-        que ya hizo antes, porque todavía tiene abiertas esas fotos, y después ayuda con los de otros. */
+    /** Reparte n encargos: cada obrero toma el siguiente cuando termina. duenos: si se da, cada uno empieza
+        por los que ya hizo antes, porque todavía tiene abiertas esas fotos, y después ayuda con los de
+        otros. */
     async porTurnos(n, duenos, hacer) {
       const quedan = new Set(Array.from({ length: n }, (_, i) => i));
       const tomar = quien => {
@@ -213,8 +222,8 @@ Opitascopio.mosaico = (() => {
       await Promise.all(Array.from({ length: Ob.cuantos() }, (_, quien) => turno(quien)));
     }
 
-    /** Los puntos llegan por grupos y en cualquier orden, pero se usan en el orden de las parejas: sumar lo mismo
-        en otro orden daría un resultado apenas distinto. */
+    /** Los puntos llegan por grupos y en cualquier orden, pero se usan en el orden de las parejas: sumar lo
+        mismo en otro orden daría un resultado apenas distinto. */
     enOrden(partes, pares) {
       const por = pares.map(() => []);
       for (const p of partes) for (const q of trozosDe(p)) por[q[0]].push(q);
@@ -261,7 +270,8 @@ Opitascopio.mosaico = (() => {
       return new Piramide({ claves, niveles: niveles.cuantos, leer }).preparar();
     }
 
-    /** Si un obrero se cayó a la mitad, el que lo reemplaza no conoce esta lámina: se la explica y se repite. */
+    /** Si un obrero se cayó a la mitad, el que lo reemplaza no conoce esta lámina: se la explica y se
+        repite. */
     async cuadro(q, obra, quien, sigue) {
       try {
         return await this.pedir('cuadro', q, { quien }, sigue);
@@ -319,7 +329,9 @@ Opitascopio.mosaico = (() => {
       if (!q) return;
       q.pixeles ??= new Uint8ClampedArray(T * T * 4);
       const M = T / 2, ox = (i - a * 2) * M, oy = (j - b * 2) * M;
-      for (let y = 0; y < M; y++) q.pixeles.set(mitad.subarray(y * M * 4, (y + 1) * M * 4), ((oy + y) * T + ox) * 4);
+      for (let y = 0; y < M; y++) {
+        q.pixeles.set(mitad.subarray(y * M * 4, (y + 1) * M * 4), ((oy + y) * T + ox) * 4);
+      }
       if (--q.cuantos) return;
       this.faltan.delete(k);
       const { pixeles } = q, como = { pasar: [pixeles.buffer], pronto: true };

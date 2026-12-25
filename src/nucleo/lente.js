@@ -49,7 +49,8 @@ Opitascopio.lente = (() => {
   }
 
   function crearMapa(n, f, nombre) {
-    const i = new Int32Array(n * n), p = new Float32Array(n * n), q = new Float32Array(n * n), sin = new Uint8Array(n * n);
+    const i = new Int32Array(n * n), p = new Float32Array(n * n), q = new Float32Array(n * n);
+    const sin = new Uint8Array(n * n);
     const h = n / 2, tope = n - 1.001;
     for (let y = 0, k = 0; y < n; y++) {
       const v = (y + 0.5 - h) / h;
@@ -111,7 +112,8 @@ Opitascopio.lente = (() => {
       }
     }
     for (let y = 0; y < N; y++) {
-      const y0 = Math.max(0, y - R), y1 = Math.min(N, y + R + 1), arriba = y0 * M, abajo = y1 * M, alto = y1 - y0;
+      const y0 = Math.max(0, y - R), y1 = Math.min(N, y + R + 1), arriba = y0 * M, abajo = y1 * M;
+      const alto = y1 - y0;
       for (let x = 0; x < N; x++) {
         const x0 = x > R ? x - R : 0, x1 = x + R + 1 < N ? x + R + 1 : N;
         const total = s[abajo + x1] - s[arriba + x1] - s[abajo + x0] + s[arriba + x0];
@@ -201,8 +203,9 @@ Opitascopio.lente = (() => {
     return x;
   }
 
-  /** pares: [[{ x, y, u, v }]], el mismo punto en dos imágenes. Busca una sola forma para todos y, por par, un
-      corrimiento, un giro y un tamaño. fija: una forma que no se toca, para comparar cuánto mejora la libre. */
+  /** pares: [[{ x, y, u, v }]], el mismo punto en dos imágenes. Busca una sola forma para todos y, por par,
+      un corrimiento, un giro y un tamaño. fija: una forma que no se toca, para comparar cuánto mejora la
+      libre. */
   function ajustar(pares, fija = null) {
     const n = 3 + pares.length * 4, pesos = pares.map(p => new Float64Array(p.length).fill(1));
     const puntos = pares.map(p => ecuaciones(p)), A = new Float64Array(n * n), b = new Float64Array(n);
@@ -245,8 +248,8 @@ Opitascopio.lente = (() => {
     return { forma: [sol[0], sol[1], sol[2]], resto: restos[restos.length >> 1] };
   }
 
-  /** Las dos ecuaciones de cada punto: primera imagen, girada y agrandada un poco, menos la segunda = corrimiento.
-      Cada una son siete números: los seis factores y el resultado. */
+  /** Las dos ecuaciones de cada punto: primera imagen, girada y agrandada un poco, menos la segunda =
+      corrimiento. Cada una son siete números: los seis factores y el resultado. */
   function ecuaciones(puntos) {
     const E = new Float64Array(puntos.length * 14);
     puntos.forEach(({ x, y, u, v }, i) => {
@@ -348,7 +351,8 @@ Opitascopio.lente = (() => {
       return L;
     }
 
-    /** Se conservan los más recientes, pero siempre de las dos direcciones: cada una enseña cosas distintas. */
+    /** Se conservan los más recientes, pero siempre de las dos direcciones: cada una enseña cosas
+        distintas. */
     guardar(par) {
       this.pares.push(par);
       if (this.pares.length <= PARES) return;
@@ -373,7 +377,8 @@ Opitascopio.lente = (() => {
 
   /* ---------- giro y tamaño de una foto ---------- */
 
-  /** Lo que aporta una sola de las dos imágenes: su suma y la de sus cuadrados, en los puntos que se comparan. */
+  /** Lo que aporta una sola de las dos imágenes: su suma y la de sus cuadrados, en los puntos que se
+      comparan. */
   function propias(a, x0, x1, y0, y1, corrida, S) {
     let s = 0, ss = 0;
     for (let y = y0; y < y1; y++) {
@@ -405,7 +410,8 @@ Opitascopio.lente = (() => {
     }
     propias(b, x0, x1, y0, y1, corrida, SB);
     for (let y = y0; y < y1; y++) {
-      for (let i = y * N + x0 + (y & 1), j = i + corrida, fin = y * N + x1; i < fin; i += 2, j += 2) ab += a[i] * b[j];
+      const fin = y * N + x1;
+      for (let i = y * N + x0 + (y & 1); i < fin; i += 2) ab += a[i] * b[i + corrida];
     }
     const sa = mias[0], aa = mias[1], sb = SB[0], bb = SB[1];
     return (ab - (sa * sb) / n) / Math.sqrt(Math.max(1e-6, (aa - (sa * sa) / n) * (bb - (sb * sb) / n)));

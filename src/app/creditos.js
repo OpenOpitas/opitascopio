@@ -3,7 +3,7 @@
    Para sumar a alguien: una línea en «personas» y otra en AUTORES.md. */
 Opitascopio.creditos = {
   nombre: 'Opitascopio',
-  version: '1.1.2',
+  version: '1.2.0',
   sello: '', // al publicar la página se pone aquí el código exacto de esa publicación
   get versionExacta() { return this.sello ? `${this.version} (${this.sello})` : this.version; },
   comunidad: 'OpenOpitas',

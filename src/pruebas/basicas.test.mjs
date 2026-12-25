@@ -2,6 +2,7 @@
 // Lo que debe cumplirse siempre: código que se puede leer, créditos en su sitio, nada privado y un servidor sano.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer, request } from 'node:http';
@@ -59,6 +60,17 @@ test('nada cierra una etiqueta script antes de tiempo al juntar la app en un sol
   for (const [, ruta] of leer('src/index.html').matchAll(/<script src="([^"]+)"/g)) {
     assert.doesNotMatch(leer('src/' + ruta), /<\/script/i, ruta);
   }
+});
+
+test('un solo HTML lleva dentro el código de los obreros y las imágenes', () => {
+  const [, listo] = spawnSync(process.execPath, [join(RAIZ, 'src/empaquetar.mjs')], { encoding: 'utf8' }).output;
+  assert.match(listo, /opitascopio\.html/);
+  const html = readFileSync(join(RAIZ, 'opitascopio.html'), 'utf8');
+  for (const [, texto] of html.matchAll(/<script data-f="[^"]+">\n([\s\S]*?)<\/script>/g)) {
+    assert.doesNotThrow(() => new vm.Script(texto));
+  }
+  for (const pieza of ['nucleo/union.js', 'app/taller.js', 'app/obrero.js']) assert.ok(html.includes(`data-f="${pieza}"`), pieza);
+  assert.ok(!html.includes("'app/ejemplos/"), 'las miniaturas de ejemplo tienen que ir dentro');
 });
 
 test('cada fichero de código lleva la licencia y el crédito a OpenOpitas', () => {

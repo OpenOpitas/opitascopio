@@ -1,5 +1,6 @@
 /* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
-/* Pruebas del guardado en un navegador de verdad. Se abren con almacen.html y dejan el resultado en RESULTADO. */
+/* Pruebas del guardado en un navegador de verdad. Se abren con almacen.html y dejan el resultado en
+   RESULTADO. */
 (async () => {
   const Al = Opitascopio.almacen, Se = Opitascopio.sesion, Co = Opitascopio.copias, { aj } = Opitascopio.app;
   const hechas = [];
@@ -13,7 +14,8 @@
     if (Object.is(a, b)) return true;
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
     if (a.constructor !== b.constructor) return false;
-    const ka = Object.keys(a).filter(k => a[k] !== undefined), kb = Object.keys(b).filter(k => b[k] !== undefined);
+    const ka = Object.keys(a).filter(k => a[k] !== undefined);
+    const kb = Object.keys(b).filter(k => b[k] !== undefined);
     return ka.length === kb.length && ka.every(k => iguales(a[k], b[k]));
   }
   const falla = async (hacer, como, que) => {
@@ -272,7 +274,8 @@
     },
 
     'con la lista ilegible no se puede recuperar encima': async () => {
-      const l = await crearLamina(1), { partes } = await Co.crear({ cuales: [l] }), leer = IDBObjectStore.prototype.getAllKeys;
+      const l = await crearLamina(1), { partes } = await Co.crear({ cuales: [l] });
+      const leer = IDBObjectStore.prototype.getAllKeys;
       IDBObjectStore.prototype.getAllKeys = () => { throw new DOMException('x', 'DataError'); };
       try {
         await Se.cargar();

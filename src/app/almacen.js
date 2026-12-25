@@ -14,7 +14,7 @@ Opitascopio.almacen = (() => {
   /** Lo que se puede cambiar desde la lista o el visor. Quien escanea en otra ventana lo respeta. */
   const PROPIOS = ['nombre', 'tin', 'notas', 'detalles', 'borrada', 'favorita', 'apuntes', 'medidas'];
   const ESPERA = 2500, TOPE = 12000;
-  const BASE = Opitascopio.baseDePrueba ?? 'opitascopio'; // las pruebas usan otra: nunca tocan las láminas de nadie
+  const BASE = Opitascopio.baseDePrueba ?? 'opitascopio'; // las pruebas usan otra: no tocan las láminas
 
   let db = null, modo = 'memoria', motivo = '';
   const mem = { laminas: new Map(), fotos: new Map(), teselas: new Map() };
@@ -53,7 +53,8 @@ Opitascopio.almacen = (() => {
     };
   }
 
-  /** Safari a veces deja la primera petición sin contestar: si tarda, se hace otra y vale la que llegue antes. */
+  /** Safari a veces deja la primera petición sin contestar: si tarda, se hace otra y vale la que llegue
+      antes. */
   function primeraQueAbra() {
     return new Promise((ok, mal) => {
       let decidido = false, pedidas = 0, fallidas = 0;
@@ -81,8 +82,8 @@ Opitascopio.almacen = (() => {
     });
   }
 
-  /** alTardar: se llama si pasan unos segundos sin respuesta. Solo se trabaja en memoria si de verdad no abre:
-      empezar en memoria y pasar después al disco haría perder fotos. */
+  /** alTardar: se llama si pasan unos segundos sin respuesta. Solo se trabaja en memoria si de verdad no
+      abre: empezar en memoria y pasar después al disco haría perder fotos. */
   async function abrir({ alTardar } = {}) {
     const reloj = setTimeout(() => alTardar?.(), ESPERA);
     try {
@@ -288,7 +289,8 @@ Opitascopio.almacen = (() => {
       const nuevos = limpia({ ...campos });
       await transaccion(['laminas'], 'readwrite', async t => {
         const r = await t.laminas.leer(l.id);
-        if (r) await t.laminas.poner({ ...r, ...nuevos }); // si aún no tiene fotos, se guardará con la primera
+        // si todavía no tiene fotos no está en el disco: se guardará con la primera
+        if (r) await t.laminas.poner({ ...r, ...nuevos });
       });
     });
   }
@@ -409,7 +411,8 @@ Opitascopio.almacen = (() => {
     await transaccion(['teselas'], 'readwrite', t => Promise.all(claves.map(k => t.teselas.quitar([id, k]))));
   }
 
-  /** La lámina pasa a mostrar un lienzo nuevo. Es el momento delicado: se pide que quede escrito de verdad. */
+  /** La lámina pasa a mostrar un lienzo nuevo. Es el momento delicado: se pide que quede escrito de
+      verdad. */
   function cambiarLienzo(l, campos) {
     return enFila(l.id, async () => {
       comprobarLleno();
@@ -447,7 +450,8 @@ Opitascopio.almacen = (() => {
   const pedirProteccion = async () => navigator.storage?.persist?.().catch(() => false) ?? false;
 
   return {
-    abrir, limpia, guardarLamina, cambiar, agregarLamina, existe, completar, resumen, aligerar, todas, borrarLamina,
+    abrir, limpia, guardarLamina, cambiar, agregarLamina, existe, completar, resumen, aligerar, todas,
+    borrarLamina,
     guardarFoto, leerFoto, borrarFoto, fotosGuardadas, soltarFotos, guardarMini, leerMini,
     guardarTesela, leerTesela, clavesTeselas, borrarTeselas, cambiarLienzo,
     espacio, protegido, pedirProteccion, OtraVentana,

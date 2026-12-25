@@ -10,9 +10,9 @@ Opitascopio.plan = (() => {
   const esquina = v => Math.round((v - F / 2) / CEL);
   const VECINAS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-  /** Mapa de celdas cubiertas. Valor: 0 nada, 1 vidrio, 2 tejido.
-      Es una cuadrícula que crece hacia donde haga falta. Agregar una foto cuesta lo mismo con diez que con mil, y si
-      alguna se movió de celda solo se rehace lo que la rodea. */
+  /** Mapa de celdas cubiertas. Valor: 0 nada, 1 vidrio, 2 tejido. Es una cuadrícula que crece hacia donde
+      haga falta. Agregar una foto cuesta lo mismo con diez que con mil, y si alguna se movió de celda solo
+      se rehace lo que la rodea. */
   class Mapa {
     constructor() {
       this.x0 = this.y0 = this.w = this.h = 0;
@@ -20,7 +20,7 @@ Opitascopio.plan = (() => {
       this.de = new Int32Array(0); // a qué fragmento pertenece cada celda: al de la última foto que la cubre
       this.puestas = [];
       this.cuantas = 0;
-      this.orilla = []; // celdas que todavía pueden tener algo sin cubrir al lado: [x, y, turno en que se cubrió]
+      this.orilla = []; // celdas que pueden tener algo sin cubrir al lado: [x, y, turno en que se cubrió]
       this.tejido = 0;
       this.sumas = null;
     }
@@ -33,10 +33,12 @@ Opitascopio.plan = (() => {
     has(k) { return this.en(...deClave(k)) > 0; }
 
     crecer(cx, cy) {
-      const cabe = cx >= this.x0 && cy >= this.y0 && cx + LADO <= this.x0 + this.w && cy + LADO <= this.y0 + this.h;
+      const cabe = cx >= this.x0 && cy >= this.y0
+        && cx + LADO <= this.x0 + this.w && cy + LADO <= this.y0 + this.h;
       if (this.w && cabe) return;
       const aire = 24, vacio = !this.w;
-      const x0 = vacio ? cx - aire : Math.min(this.x0, cx - aire), y0 = vacio ? cy - aire : Math.min(this.y0, cy - aire);
+      const x0 = vacio ? cx - aire : Math.min(this.x0, cx - aire);
+      const y0 = vacio ? cy - aire : Math.min(this.y0, cy - aire);
       const x1 = Math.max(vacio ? -Infinity : this.x0 + this.w, cx + LADO + aire);
       const y1 = Math.max(vacio ? -Infinity : this.y0 + this.h, cy + LADO + aire);
       const w = x1 - x0, h = y1 - y0, v = new Uint8Array(w * h), de = new Int32Array(w * h);
@@ -53,7 +55,8 @@ Opitascopio.plan = (() => {
       this.crecer(cx, cy);
       for (let j = 0; j < LADO; j++) {
         for (let i = 0; i < LADO; i++) {
-          const k = (cy + j - this.y0) * this.w + cx + i - this.x0, t = f.tej[j * LADO + i] ? 2 : 1, habia = this.v[k];
+          const k = (cy + j - this.y0) * this.w + cx + i - this.x0, t = f.tej[j * LADO + i] ? 2 : 1;
+          const habia = this.v[k];
           if (!habia) this.orilla.push([cx + i, cy + j, turno * 256 + j * LADO + i]);
           if (habia < t) {
             this.v[k] = t;
@@ -66,7 +69,8 @@ Opitascopio.plan = (() => {
       this.sumas = null;
     }
 
-    /** Pone el mapa al día con estas fotos. Devuelve false si cambió tanto que sale mejor empezar de nuevo. */
+    /** Pone el mapa al día con estas fotos. Devuelve false si cambió tanto que sale mejor empezar de
+        nuevo. */
     alDia(fotos) {
       const quedan = [], zonas = [], tope = Math.max(12, fotos.length >> 3);
       let j = 0;
@@ -210,7 +214,8 @@ Opitascopio.plan = (() => {
     const red = new Map();
     for (const [cx, cy, a, b] of bordes) {
       const id = mapa.de[(cy - mapa.y0) * mapa.w + cx - mapa.x0], o = islas[id] || { ox: 0, oy: 0 };
-      const gi = Math.round(((cx + a + .5) * CEL - o.ox) / PASO), gj = Math.round(((cy + b + .5) * CEL - o.oy) / PASO);
+      const gi = Math.round(((cx + a + .5) * CEL - o.ox) / PASO);
+      const gj = Math.round(((cy + b + .5) * CEL - o.oy) / PASO);
       const q = id + ':' + gi + ',' + gj, r = red.get(q);
       if (r) {
         r.n++;
@@ -219,7 +224,8 @@ Opitascopio.plan = (() => {
         r.ix -= a;
         r.iy -= b;
       } else {
-        red.set(q, { x: o.ox + gi * PASO, y: o.oy + gj * PASO, n: 1, isla: id, fx: cx + a, fy: cy + b, ix: -a, iy: -b });
+        const x = o.ox + gi * PASO, y = o.oy + gj * PASO;
+        red.set(q, { x, y, n: 1, isla: id, fx: cx + a, fy: cy + b, ix: -a, iy: -b });
       }
     }
     // cada hueco debe conservar tejido conocido en su encuadre: sobre vidrio vacío no hay con qué orientarse
@@ -253,9 +259,12 @@ Opitascopio.plan = (() => {
   function planear(fotos, islas, op = {}) {
     const { x = 0, y = 0, isla = null, omitidos = [], limites = null, vacias = null } = op;
     const { forzado = null, previo = null, castigo = null, antes = null } = op;
-    const mapa = cubrir(fotos, antes), bordes = mapa.bordes(vacias), todos = buscarHuecos(mapa, bordes, islas);
-    const om = q => omitidos.some(p => Math.hypot(p.x - q.x, p.y - q.y) < PASO * .55), L = limites?.[isla] || {};
-    const fuera = q => q.x < (L.x0 ?? -1e9) || q.x > (L.x1 ?? 1e9) || q.y < (L.y0 ?? -1e9) || q.y > (L.y1 ?? 1e9);
+    const mapa = cubrir(fotos, antes), bordes = mapa.bordes(vacias);
+    const todos = buscarHuecos(mapa, bordes, islas);
+    const om = q => omitidos.some(p => Math.hypot(p.x - q.x, p.y - q.y) < PASO * .55);
+    const L = limites?.[isla] || {};
+    const { x0: izq = -1e9, x1: der = 1e9, y0: arr = -1e9, y1: aba = 1e9 } = L;
+    const fuera = q => q.x < izq || q.x > der || q.y < arr || q.y > aba;
     const abiertos = todos.filter(q => !om(q) && !fuera(q));
     let mejor = null, menos = 0;
     if (!forzado) {

@@ -14,7 +14,7 @@ Qué hacer para que Opitascopio siga funcionando dentro de años, aunque cambien
 2. Ábrela con internet, espera unos diez segundos, ciérrala igual y ábrela otra vez.
 3. Mira la versión debajo de «Mis láminas».
 
-No borres la app para arreglarlo: en un iPhone se borran también las láminas. Si no queda otra salida, primero usa **Ajustes → Guardar una copia** y después **Recuperar una copia**.
+No borres la app para arreglarlo: en un iPhone se borran también las láminas. Si no queda otra salida, primero usa **Ajustes → Copiar todo**, revisa el fichero con **Comprobar una copia** y, ya con la app nueva, **Recuperar una copia**.
 
 **No perder láminas.** Solo están en tu teléfono. Guarda una copia de vez en cuando, y siempre antes de cambiar de teléfono.
 
@@ -38,6 +38,8 @@ El detalle está en [mantenimiento.md](mantenimiento.md). En corto:
 
 **Si una publicación salió mal:** revertir el cambio con `git revert`, subirlo y correr otra vez **Página web**. Los teléfonos recibirán la corrección como una versión más.
 
+**No volver atrás de la 1.2.0.** Desde esa versión las láminas se guardan de otra forma, y una anterior no las sabe abrir. No se pierden, pero no se verían hasta poner otra vez una versión nueva. Si algo falla, conviene corregir hacia adelante. Antes de cambiar otra vez lo que se guarda: `npm run test:navegador` y `node src/pruebas/actualizar.mjs <versión anterior>/src`.
+
 ### Qué puede dejar de funcionar
 
 | Qué cambia | Cómo se nota | Dónde se arregla |
@@ -48,6 +50,7 @@ El detalle está en [mantenimiento.md](mantenimiento.md). En corto:
 | GitHub retira una acción o una versión de Node.js | Un flujo sale en rojo en **Actions** | `.github/workflows/` |
 | GitHub Pages deja de ser gratuito o de existir | El enlace no abre | Ver «Cambiar de sitio» |
 | El formato de lo guardado en el teléfono | Láminas viejas que no abren | `src/app/almacen.js` y `copias.js`: toda versión nueva debe leer las anteriores |
+| Un navegador deja de permitir obreros o comprimir | Unir tarda más, o no sale «Lámina completa» | `src/app/obreros.js`, `exportar.js`: hay salida para los dos casos |
 
 **Dos veces al año, o cuando salga un iOS o Android nuevo:** instalarla desde cero en un iPhone y un Android, escanear una lámina real, unirla, exportarla, cortar internet y volver a abrirla. Anotar el resultado en [pruebas.md](pruebas.md).
 

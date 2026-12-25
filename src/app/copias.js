@@ -6,11 +6,13 @@
    - Recuperar nunca pisa ni borra lo que ya está en el teléfono.
    - Una lámina dañada o incompleta no impide recuperar las demás, y siempre se dice qué pasó con cada una. */
 Opitascopio.copias = (() => {
-  const Se = Opitascopio.sesion, Al = Opitascopio.almacen, Z = Opitascopio.zip, { aj, guardarAj } = Opitascopio.app;
+  const Se = Opitascopio.sesion, Al = Opitascopio.almacen, Z = Opitascopio.zip;
+  const { aj, guardarAj } = Opitascopio.app;
   const FORMATO = 2; // el 1 traía todas las fichas en un solo texto: se sigue pudiendo abrir
   const DATOS = 'opitascopio.json';
   const FICHAS = 40; // fotos por cada texto: así una lámina de mil fotos no llena la memoria
   const PARTE = 1.5e9; // cuánto pesa como mucho cada .zip; más que esto no lo maneja un teléfono
+  const POR_FOTO = 5e5; // más o menos, con su parte del lienzo unido
   const LISTAS = {
     Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array,
     Float32Array, Float64Array,
@@ -58,8 +60,8 @@ Opitascopio.copias = (() => {
   };
   const pendientes = () => Se.visibles().filter(l => tieneFotos(l) && !copiada(l));
 
-  /** cuales: láminas que se quieren copiar, con sus detalles; sin decirlo, todas. Devuelve una o varias partes, y
-      cada parte se puede recuperar por separado. */
+  /** cuales: láminas que se quieren copiar, con sus detalles; sin decirlo, todas. Devuelve una o varias
+      partes, y cada parte se puede recuperar por separado. */
   async function crear({ cuales = null, avance = () => {} } = {}) {
     if (Se.S?.motor.fotos.length) await Se.guardar();
     const L = conDetalles(cuales ?? Se.visibles());
@@ -78,7 +80,7 @@ Opitascopio.copias = (() => {
       dentro = [];
     };
     for (const l of L) {
-      if (z && z.bytes + (l.n || 0) * 5e5 > PARTE) await cerrar(); // unos 0,5 MB por foto, con su parte del lienzo
+      if (z && z.bytes + (l.n || 0) * POR_FOTO > PARTE) await cerrar();
       z ??= new Z.Escritor();
       const { ficha, faltan } = await meter(z, l);
       dentro.push(ficha);
@@ -135,7 +137,7 @@ Opitascopio.copias = (() => {
   function sanear(l) {
     const ids = l?.motorD?.fotos;
     const bien = l && ID.test(l.id) && Number.isFinite(l.M) && Array.isArray(ids);
-    if (!bien || !ids.every(f => Number.isInteger(f?.id ?? f))) throw new Error('Tiene datos que no reconozco');
+    if (!bien || !ids.every(f => Number.isInteger(f?.id ?? f))) throw new Error('Trae datos que no reconozco');
     if (!ids.length) throw new Error('No tiene fotos');
     const teselas = Array.isArray(l.teselas) ? l.teselas.filter(k => /^-?\d{1,5},-?\d{1,5}$/.test(k)) : null;
     const detalles = (Array.isArray(l.detalles) ? l.detalles : []).filter(d => ID.test(d?.lam)
@@ -186,7 +188,8 @@ Opitascopio.copias = (() => {
       }
       avance(++hechos / dentro.size);
     }
-    const nombres = datos.laminas.filter(l => l?.motorD?.fotos?.length).map(l => String(l.nombre).slice(0, 60));
+    const conFotos = datos.laminas.filter(l => l?.motorD?.fotos?.length);
+    const nombres = conFotos.map(l => String(l.nombre).slice(0, 60));
     return { laminas: nombres, fotos, danados: malas.length, cuando: datos.cuando };
   }
 
@@ -225,8 +228,8 @@ Opitascopio.copias = (() => {
     return l.motorD.fotos.length - buenas.length;
   }
 
-  /** ¿Dónde se guarda? null si ya está aquí igual o más reciente. Si la de la copia es más nueva, se conservan
-      las dos: mezclarlas podría poner mal una foto. */
+  /** ¿Dónde se guarda? null si ya está aquí igual o más reciente. Si la de la copia es más nueva, se
+      conservan las dos: mezclarlas podría poner mal una foto. */
   async function destinoDe(l) {
     if (!await Al.existe(l.id)) return l.id;
     const mia = Se.L.find(q => q.id === l.id);

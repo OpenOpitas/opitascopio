@@ -51,7 +51,10 @@ The app, the code and its comments are in Spanish. Translating the interface is 
 - **Takes each photo by itself** once the picture is still and sharp, and suggests where to go next.
 - **Corrects a tilted phone.** It learns how the camera sits on the eyepiece and straightens every image.
 - **Stitches properly:** position, rotation, lens, shading, brightness and colour, measured between neighbouring photos.
+- **Handles large slides.** Tested with thousands of photos: taking the last one costs the same as taking the first.
+- **Looks after your work.** It saves each photo on the spot, has a recycle bin and makes backups.
 - **Helps you study:** a viewer with magnifications, ruler, labels, quizzes, and export to PNG, TIFF and data.
+- **Exports the whole slide at full size,** without losing anything, for QuPath or ImageJ.
 - **Shares a slide as a single HTML file,** with zoom and labels, that opens offline.
 - **Also builds slides from a video** recorded with the regular camera.
 - **Stays private.** No accounts or ads, and nothing goes to the internet. Your slides stay on the phone; if you agree to record a test, that recording stays on your phone or your computer, depending on how you open the app.
@@ -67,7 +70,7 @@ The app, the code and its comments are in Spanish. Translating the interface is 
 
 ## Getting started
 
-**Phone only.** This is the easiest way: [install it on your phone](#install-it-on-your-phone). The page only delivers the app: your photos and slides never leave the phone. Save a backup now and then from **Ajustes → Guardar una copia**, because browsers may clear their data.
+**Phone only.** This is the easiest way: [install it on your phone](#install-it-on-your-phone). The page only delivers the app: your photos and slides never leave the phone. Save a backup now and then from **Ajustes → Copiar todo**, because browsers may clear their data.
 
 **Windows computer, nothing to install.** Download `Opitascopio-…-Windows.zip` from [Releases](https://github.com/openopitas/opitascopio/releases), extract it, double-click **Iniciar prueba** and scan the code with your phone.
 

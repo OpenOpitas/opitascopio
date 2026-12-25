@@ -16,8 +16,8 @@ Opitascopio.exportar = (() => {
 
   const CORTO = 3, LARGO = 4, RAZON = 5, TEXTO = 2;
 
-  /** Junta los datos y las fichas de cada tamaño. Lo que pesa va en trozos sueltos, que el navegador puede dejar en
-      el disco. */
+  /** Junta los datos y las fichas de cada tamaño. Lo que pesa va en trozos sueltos, que el navegador puede
+      dejar en el disco. */
   class Tiff {
     constructor() {
       this.partes = [new Uint8Array(8)];
@@ -87,7 +87,8 @@ Opitascopio.exportar = (() => {
     const L = [];
     for (let w = ancho, h = alto; ; w = Math.ceil(w / 2), h = Math.ceil(h / 2)) {
       const cols = Math.ceil(w / T), filas = Math.ceil(h / T);
-      L.push({ w, h, cols, filas, donde: new Array(cols * filas), cuanto: new Array(cols * filas), arriba: new Map() });
+      const n = cols * filas;
+      L.push({ w, h, cols, filas, donde: new Array(n), cuanto: new Array(n), arriba: new Map() });
       if (cols * filas === 1) return L;
     }
   }
@@ -115,7 +116,8 @@ Opitascopio.exportar = (() => {
       if (q) {
         p.pixeles ??= new Uint8ClampedArray(T * T * 4);
         for (let y = 0; y < M; y++) {
-          p.pixeles.set(q.mitad.subarray(y * M * 4, (y + 1) * M * 4), (((j & 1) * M + y) * T + (i & 1) * M) * 4);
+          const linea = q.mitad.subarray(y * M * 4, (y + 1) * M * 4);
+          p.pixeles.set(linea, (((j & 1) * M + y) * T + (i & 1) * M) * 4);
         }
       }
       if (--p.faltan) return;
@@ -124,7 +126,8 @@ Opitascopio.exportar = (() => {
       await anotar(n + 1, a, b, p.pixeles && await Ob.hacer('paraTiff', { pixeles: p.pixeles }, como));
     };
 
-    const { cols, filas } = L[0], pedidos = Array.from({ length: cols * filas }, (_, k) => [k % cols, Math.floor(k / cols)]);
+    const { cols, filas } = L[0];
+    const pedidos = Array.from({ length: cols * filas }, (_, k) => [k % cols, Math.floor(k / cols)]);
     await enOrden(pedidos, Ob.cuantos() * 2, async ([i, j]) => {
       const k = `${x0 + i},${y0 + j}`, png = lienzo.hay[0].has(k) ? await lienzo.leer(0, k) : null;
       return { i, j, q: png && await Ob.hacer('paraTiff', { png }) };
@@ -137,10 +140,13 @@ Opitascopio.exportar = (() => {
     L.forEach(({ w, h, donde, cuanto }, n) => {
       const ppc = 1e4 / (upp * 2 ** n);
       t.ficha([
-        [254, LARGO, [n ? 1 : 0]], [256, LARGO, [w]], [257, LARGO, [h]], [258, CORTO, [8, 8, 8]], [259, CORTO, [8]],
-        [262, CORTO, [2]], [270, TEXTO, [...new TextEncoder().encode(firma), 0]], [277, CORTO, [3]], [282, RAZON, [ppc]],
-        [283, RAZON, [ppc]], [284, CORTO, [1]], [296, CORTO, [3]], [317, CORTO, [2]], [322, LARGO, [T]],
-        [323, LARGO, [T]], [324, LARGO, donde], [325, LARGO, cuanto],
+        [254, LARGO, [n ? 1 : 0]], // 1: es una versión reducida de la primera
+        [256, LARGO, [w]], [257, LARGO, [h]], [258, CORTO, [8, 8, 8]], [277, CORTO, [3]],
+        [259, CORTO, [8]], [317, CORTO, [2]], // comprimido sin pérdida, y como diferencias con el de la izquierda
+        [262, CORTO, [2]], [284, CORTO, [1]], // RGB, los tres colores juntos
+        [270, TEXTO, [...new TextEncoder().encode(firma), 0]],
+        [282, RAZON, [ppc]], [283, RAZON, [ppc]], [296, CORTO, [3]], // píxeles por centímetro
+        [322, LARGO, [T]], [323, LARGO, [T]], [324, LARGO, donde], [325, LARGO, cuanto],
       ]);
     });
     return t.terminar();
@@ -175,7 +181,8 @@ Opitascopio.exportar = (() => {
   /** Una imagen del tamaño que sea. Solo se tiene en la memoria una fila de cuadros a la vez. */
   async function png(lienzo, { marco, upp, firma, avance = () => {}, sigue = () => true }) {
     const X0 = Math.floor(marco[0]), Y0 = Math.floor(marco[1]);
-    const w = Math.ceil(marco[2]) - X0, h = Math.ceil(marco[3]) - Y0, W = w * 3 + 1; // cada línea empieza con su filtro
+    const w = Math.ceil(marco[2]) - X0, h = Math.ceil(marco[3]) - Y0;
+    const W = w * 3 + 1; // cada línea empieza con un número que dice cómo viene escrita
     const ihdr = new DataView(new ArrayBuffer(13)), fisico = new DataView(new ArrayBuffer(9));
     ihdr.setUint32(0, w);
     ihdr.setUint32(4, h);
@@ -187,17 +194,21 @@ Opitascopio.exportar = (() => {
     fisico.setUint8(8, 1);
     const partes = [
       Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10), trozo('IHDR', new Uint8Array(ihdr.buffer)),
-      trozo('pHYs', new Uint8Array(fisico.buffer)), trozo('tEXt', new TextEncoder().encode(`Software\0${firma}`)),
+      trozo('pHYs', new Uint8Array(fisico.buffer)),
+      trozo('tEXt', new TextEncoder().encode(`Software\0${firma}`)),
     ];
     const c = new CompressionStream('deflate'), entra = c.writable.getWriter(), sale = c.readable.getReader();
     const juntar = (async () => {
-      for (let q = await sale.read(); !q.done; q = await sale.read()) partes.push(new Blob([trozo('IDAT', q.value)]));
+      for (let q = await sale.read(); !q.done; q = await sale.read()) {
+        partes.push(new Blob([trozo('IDAT', q.value)]));
+      }
     })();
     juntar.catch(() => {}); // si se cancela, el aviso lo da quien llamó
     const cv = lz(T), k = cv.getContext('2d', { willReadFrequently: true });
     for (let j = Math.floor(Y0 / T); j * T < Y0 + h; j++) {
-      const a = Math.max(j * T, Y0), alto = Math.min((j + 1) * T, Y0 + h) - a, franja = new Uint8Array(W * alto).fill(255);
-      for (let y = 0; y < alto; y++) franja[y * W] = 1; // «cada valor es la diferencia con el de su izquierda»
+      const a = Math.max(j * T, Y0), alto = Math.min((j + 1) * T, Y0 + h) - a;
+      const franja = new Uint8Array(W * alto).fill(255);
+      for (let y = 0; y < alto; y++) franja[y * W] = 1; // 1: cada valor es la diferencia con el de su izquierda
       for (let i = Math.floor(X0 / T); i * T < X0 + w; i++) {
         const im = lienzo.hay[0].has(`${i},${j}`) ? await lienzo.abrir(0, `${i},${j}`) : null;
         if (!im) continue;
@@ -207,7 +218,8 @@ Opitascopio.exportar = (() => {
         const rgb = aRgb(k.getImageData(0, a - j * T, T, alto).data, T, alto, false);
         const desde = Math.max(0, X0 - i * T), hasta = Math.min(T, X0 + w - i * T);
         for (let y = 0; y < alto; y++) {
-          franja.set(rgb.subarray((y * T + desde) * 3, (y * T + hasta) * 3), y * W + 1 + (i * T + desde - X0) * 3);
+          const linea = rgb.subarray((y * T + desde) * 3, (y * T + hasta) * 3);
+          franja.set(linea, y * W + 1 + (i * T + desde - X0) * 3);
         }
       }
       for (let y = 0; y < alto; y++) {

@@ -46,6 +46,40 @@ Medido en un uso real, cuyas imágenes no se publican: con el teléfono algo inc
 
 El color del tejido no se retoca aparte: solo se aplica la corrección medida de cada foto. Las fotos originales se conservan y la unión siempre se puede rehacer.
 
+## Cientos o miles de fotos
+
+La regla: **lo que cuesta una foto no puede depender de cuántas hay**. Así se cumple en cada parte:
+
+| Parte | Cómo |
+|---|---|
+| Plan de lo que falta (`nucleo/plan.js`) | Una cuadrícula que crece. Si una foto se mueve, solo se rehace lo que la rodea |
+| Reencontrar el lugar (`nucleo/motor.js`) | Con muchas fotos no se comparan todas a la vez: primero las cercanas y, repartidas entre cuadro y cuadro, las que más se parecen en una imagen muy pequeña |
+| Lienzo mientras se escanea (`app/teselas.js`) | Cuadros de 512 píxeles. Solo se guardan en memoria los que se miran, y se repintan solo los que cambiaron |
+| Guardado (`app/almacen.js`) | Cada foto se escribe una vez. La ficha de la lámina solo lleva las posiciones, 24 bytes por foto |
+| Unión (`app/mosaico.js`, `app/taller.js`) | Se reparte entre varios núcleos del teléfono y cada cuadro se guarda en cuanto está listo |
+| Visor | El lienzo se guarda en varios tamaños, como un mapa: de lejos basta con los pequeños |
+
+Todo eso cambió **cómo** se calcula, no **qué**: con las mismas imágenes, cada posición y cada píxel salen iguales a los de la versión 1.1.2. [rendimiento.md](rendimiento.md) explica cómo se comprueba.
+
+Los «obreros» (`app/obrero.js`) son otros hilos del navegador. Si no los permite, por ejemplo al abrir la app con doble clic desde una carpeta, el mismo trabajo se hace en la página, de a poco, con el mismo resultado.
+
+## Qué se guarda en el teléfono
+
+En la base `opitascopio` del navegador:
+
+| Tabla | Clave | Contenido |
+|---|---|---|
+| `laminas` | identificador | Nombre, tinción, etiquetas, posición de las fotos y `rev`, un número que sube con cada guardado |
+| `fotos` | `[lámina, número]` | La foto, en JPEG, tal como se tomó |
+| `fotos` | `[lámina, 'f', número]` | Lo que el motor sabe de esa foto, y su miniatura |
+| `fotos` | `[lámina, 'mini']` | La miniatura de la lista |
+| `teselas` | `[lámina, 'unión/nivel/x,y']` | Los cuadros del lienzo unido, en PNG |
+
+- La foto y la ficha se escriben en un solo paso: si el teléfono se apaga a la mitad, no queda nada a medias.
+- Si otra ventana guardó algo más nuevo, `rev` lo delata y no se escribe encima.
+- Cada unión tiene su número. La lámina pasa a la nueva cuando está completa, y solo entonces se borra la anterior.
+- Las láminas de versiones anteriores se leen igual y se pasan a esta forma solas, una por una.
+
 ## Decisiones
 
 | Decisión | Motivo |
@@ -66,3 +100,5 @@ El color del tejido no se retoca aparte: solo se aplica la corrección medida de
 - Sobre vidrio vacío, la sombra de la lámpara no se mueve y hace creer que la lámina está quieta.
 - Una zona sin detalle puede ser tejido liso o estar totalmente borrosa. Una imagen sola no lo distingue: se marca con «?».
 - Probar con una sola semilla de azar ocultó fallos graves. Hay que usar varias.
+- Probar siempre con pocas fotos también: con 20 el reencuentro tardaba menos de un segundo y con 100 casi nunca llegaba. Lo contó una persona que la usó de verdad, no las pruebas.
+- Antes de acelerar algo, medirlo. Lo más lento al abrir la app no era el motor, sino dibujar las miniaturas de los ejemplos.

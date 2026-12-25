@@ -1,9 +1,11 @@
 /* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
-/* Reparte los trabajos pesados entre varios obreros. Si el navegador no deja tener obreros (al abrir la app con doble
-   clic, por ejemplo) los hace aquí mismo, de a poco: tarda más, pero el resultado es idéntico. */
+/* Reparte los trabajos pesados entre varios obreros. Si el navegador no deja tener obreros (al abrir la app
+   con doble clic, por ejemplo) los hace aquí mismo, de a poco: tarda más, pero el resultado es idéntico. */
 Opitascopio.obreros = (() => {
   const { Taller } = Opitascopio.taller;
-  const PIEZAS = ['nucleo/optica.js', 'nucleo/registro.js', 'nucleo/lente.js', 'nucleo/union.js', 'app/taller.js'];
+  const PIEZAS = [
+    'nucleo/optica.js', 'nucleo/registro.js', 'nucleo/lente.js', 'nucleo/union.js', 'app/taller.js',
+  ];
   const MIO = document.currentScript?.src ?? '';
   const OCIO = 40000; // sin trabajo durante este tiempo se despiden: así devuelven su memoria
   const ARRANQUE = 6000;
@@ -53,16 +55,22 @@ Opitascopio.obreros = (() => {
   }
 
   function recibir(o, data) {
+    if (data.noSirvo) return rendirse();
     if (data.listo) {
       o.listo = true;
       clearTimeout(o.plazo);
       return repartir();
     }
     if (data.pide) {
-      return leer(data.lam, data.id).catch(() => null).then(foto => o.w.postMessage({ trae: data.pide, foto }));
+      return leer(data.lam, data.id).catch(() => null)
+        .then(foto => o.w.postMessage({ trae: data.pide, foto }));
     }
     const t = o.trabajo;
     if (!t || t.n !== data.fin) return undefined;
+    if (data.error && !/sin empezar/.test(data.error)) { // quizá le faltó memoria: se repite aquí, sin prisa
+      console.warn('Obrero', data.error);
+      return rendirse();
+    }
     o.trabajo = null;
     if (data.error) t.mal(new Error(data.error));
     else t.ok(data.salida);
@@ -117,7 +125,8 @@ Opitascopio.obreros = (() => {
     turno = turno.then(respirar).then(() => local.hacer(t.tarea, t.datos)).then(q => t.ok(q.salida), t.mal);
   }
 
-  /** Pide un trabajo. quien: número de obrero, para que aproveche lo que ya tiene abierto. pronto: se cuela. */
+  /** Pide un trabajo. quien: número de obrero, para que aproveche lo que ya tiene abierto. pronto: se
+      cuela. */
   function hacer(tarea, datos, { quien = null, pasar = [], pronto = false } = {}) {
     return new Promise((ok, mal) => {
       const t = { n: ++numero, tarea, datos, pasar, ok, mal };
@@ -151,5 +160,7 @@ Opitascopio.obreros = (() => {
     get aparte() { return !roto; },
     /** Para las pruebas: obliga a trabajar en la página, como en un navegador sin obreros. */
     sinObreros: rendirse,
+    /** Para las pruebas: uno deja de responder a la mitad de su trabajo. */
+    tumbar: () => equipo.find(o => o.trabajo)?.w.dispatchEvent(new Event('error')),
   };
 })();

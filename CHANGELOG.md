@@ -2,6 +2,41 @@
 
 Las versiones siguen el [versionado semántico](https://semver.org/lang/es/).
 
+## 1.2.0
+
+Hecha para láminas grandes. Con las mismas imágenes, cada posición y cada píxel salen iguales que en la 1.1.2. Las cifras, y cómo comprobarlas, en [docs/rendimiento.md](docs/rendimiento.md).
+
+**Láminas de cientos o miles de fotos**
+
+- Corregido: con unas 50 fotos la app empezaba a trabarse, y con 100 casi nunca volvía a encontrar el lugar si se perdía. Ahora lo encuentra en uno o dos segundos, también con mil.
+- Cada foto se escribe una sola vez. Antes, con cada una se volvía a guardar toda la lámina.
+- En la memoria solo está la parte del lienzo que se mira.
+- La unión se reparte entre los núcleos del teléfono y guarda cada parte en cuanto está lista.
+- Una lámina guardada se abre al instante, y la lista de láminas también: la app ya no se congela al arrancar.
+
+**Que no se pierda nada**
+
+- Mientras escaneas se ve «Guardado» con la hora. Si no se puede guardar, la foto espera en la memoria y se explica por qué.
+- Papelera: lo que borras se puede recuperar durante 30 días.
+- Si la app se cierra a la mitad, la lámina queda como estaba antes de esa foto, nunca a medias.
+- Dos ventanas abiertas ya no se pisan.
+- Volver a unir no toca el lienzo anterior hasta que el nuevo está completo.
+- Corregido: una copia de seguridad con una lámina vacía no se podía recuperar. Las copias ya hechas también se arreglan.
+- Copias de una sola lámina, solo de lo nuevo, o en varias partes si son muy grandes. Se pueden comprobar sin recuperarlas.
+- En Ajustes: si el teléfono puede borrar tus láminas, cuántas fotos caben todavía y qué se puede liberar.
+
+**Además**
+
+- Unir sin microscopio: se escanea en el laboratorio y se une después, en cualquier parte.
+- Lámina completa a tamaño real, sin perder nada: TIFF para QuPath, ImageJ y programas parecidos, y PNG.
+- Buscar láminas por nombre, tinción, apunte o etiqueta, y poner de primeras las favoritas.
+- Las etiquetas pueden llevar una explicación, que sale al estudiar, y las medidas se guardan.
+- La pantalla no se apaga al volver de una llamada ni mientras se une.
+
+Las láminas de versiones anteriores se abren igual. Una vez abiertas con esta, una versión anterior de la app ya no las sabe leer.
+
+**Para quien programa:** `npm run comparar` y `npm run gemelos` miden y comparan dos versiones cualesquiera, y `npm run test:navegador` prueba el guardado y la app completa en un navegador real.
+
 ## 1.1.2
 
 - El aviso de versión nueva sale solo en la pantalla principal, con un botón «Actualizar». La app también pregunta al volver a ella, sin tener que cerrarla.

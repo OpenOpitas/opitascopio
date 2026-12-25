@@ -6,7 +6,25 @@
 npm test
 ```
 
-Comprueban, sin navegador, que todo el código se puede leer, que el motor sigue una lámina inventada con el teléfono torcido sin poner mal ninguna foto, y que el servidor, el código QR, el certificado y los paquetes funcionan. Corren también en cada propuesta de cambio.
+Comprueban, sin navegador, que todo el código se puede leer, que el motor sigue una lámina inventada con el teléfono torcido sin poner mal ninguna foto, que cada cuenta optimizada da lo mismo que su versión lenta y evidente, y que el servidor, el código QR, el certificado y los paquetes funcionan. Corren también en cada propuesta de cambio.
+
+```
+npm run test:navegador
+```
+
+Lo que solo se puede ver en un navegador, con el Chrome, Edge, Brave o Chromium que ya haya en el equipo y sin abrir ninguna ventana: el guardado (cierres a la mitad, falta de espacio, dos ventanas, láminas de versiones anteriores), las copias de seguridad, incluso dañadas, la exportación a tamaño real y un paseo por toda la app tocando los botones, con obreros y sin ellos. Necesita Node.js 22 o posterior.
+
+## ¿Cambió algo sin querer?
+
+Con otra versión del proyecto en otra carpeta, por ejemplo la publicada (`git worktree add ../publicada v1.1.2`):
+
+| Qué se compara | Con qué |
+|---|---|
+| El motor y la unión, número por número | `node src/pruebas/gemelos.mjs ../publicada/src`. Agregar `--cinta <carpeta>` para usar imágenes reales |
+| La app en el navegador: posiciones, fotos guardadas y lámina final, píxel a píxel, con tiempos, memoria y datos escritos | `node src/pruebas/comparar.mjs ../publicada/src --fotos 200` |
+| Pasar de una versión a otra con láminas guardadas, y seguir sin internet | `node src/pruebas/actualizar.mjs ../publicada/src` |
+
+Las tres terminan con error si algo no coincide. [rendimiento.md](rendimiento.md) explica cómo leer las cifras.
 
 ## En el navegador
 
@@ -22,6 +40,7 @@ Con `npm start`, en <http://localhost:5190>:
 | La versión sin computador | `npm run bolsillo` la sirve como GitHub Pages. Abrirla una vez, cerrar el programa y recargar: debe seguir funcionando |
 | Cómo se instala | `npm run bolsillo` y agregar `&como=iphone`, `iphone-chrome`, `iphone-otra`, `android`, `android-otra`, `computador` o `instalada` |
 | El escaneo desde un video | Con `/?simulada&inclinado&pulso` a la vista, cargar `pruebas/recorrido.js` y `pruebas/video-simulado.js`, y llamar `probarVideo()` |
+| Lo que no necesita microscopio | Con `npm run bolsillo` abierto, cargar `pruebas/paseo.js` y llamar `pasear()` |
 | Una sesión grabada | `/pruebas/sesion.html`: cámara, pantalla, avisos y decisiones, momento a momento, y volver a unir sus fotos |
 
 Opciones de la cámara simulada, que se pueden combinar: `&inclinado` (teléfono torcido, **usarlo siempre**), `&pulso` (en la mano), `&lente=0.06` (lente curvo y luz que cambia), `&sinmicro` (sin microscopio delante), `&fondo` (funciona aunque la ventana esté tapada), `&muestra`, `&objetivo` y `&semilla`. El código aparece en la terminal.

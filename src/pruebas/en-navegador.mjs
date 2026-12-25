@@ -1,0 +1,45 @@
+// Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0
+// Lo que solo se puede comprobar en un navegador: guardado, copias, exportación y un paseo por toda la app.
+//   npm run test:navegador
+// Usa el Chrome, Edge, Brave o Chromium del equipo, sin ventana y con un perfil vacío que se borra al terminar.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { abrir, RAIZ } from './navegador.mjs';
+
+async function pagina(ruta) {
+  const p = await abrir(ruta), bien = await p.hasta('Boolean(globalThis.RESULTADO)', 120);
+  const r = bien ? await p.evaluar('RESULTADO') : { error: 'No terminó a tiempo' };
+  p.cerrar();
+  return { fallas: r.fallas || (r.error ? 1 : 0), texto: r.texto ?? r.error, detalles: r.detalles ?? [] };
+}
+
+/** La app, tocada como lo haría una persona. sinObreros: como en un navegador que no deja repartir el
+    trabajo. */
+async function paseo({ sinObreros = false } = {}) {
+  const p = await abrir('?bolsillo', { telefono: true });
+  await p.hasta('globalThis.Opitascopio?.app?.E?.actual', 30);
+  if (sinObreros) await p.evaluar('Opitascopio.obreros.sinObreros()');
+  await p.evaluar(`${readFileSync(join(RAIZ, 'pruebas', 'paseo.js'), 'utf8')};pasear();0`);
+  await p.hasta('window.RES?.fin', 170);
+  const r = await p.evaluar('RES'), errores = [...(r.errores ?? []), ...p.errores];
+  p.cerrar();
+  const mal = r.fallo ?? (r.bien ? '' : `se quedó en «${r.ahora}»`);
+  const texto = `${mal || errores.length ? '✖' : '✔'} ${r.pasos.length} pasos: ${r.pasos.join(', ')}${mal ? `\n  ${mal}` : ''}`;
+  return { fallas: mal || errores.length ? 1 : 0, texto, detalles: errores.map(error => ({ nombre: 'aviso', error })) };
+}
+
+const TODO = {
+  'Guardado y copias': () => pagina('pruebas/almacen.html'),
+  'Exportación a tamaño real': () => pagina('pruebas/exportar.html'),
+  'Paseo por la app': () => paseo(),
+  'Paseo por la app, sin obreros': () => paseo({ sinObreros: true }),
+};
+let fallas = 0;
+for (const [nombre, hacer] of Object.entries(TODO)) {
+  const r = await hacer().catch(e => ({ fallas: 1, texto: `✖ ${e.message}`, detalles: [] }));
+  fallas += r.fallas;
+  console.log(`\n${nombre}\n${r.texto.trim()}`);
+  if (r.fallas) for (const d of r.detalles) console.log(`  ${d.nombre}: ${d.error}`);
+}
+console.log(fallas ? `\n${fallas} mal` : '\nTodo bien');
+process.exit(fallas ? 1 : 0);

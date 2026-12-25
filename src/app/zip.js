@@ -12,7 +12,8 @@ Opitascopio.zip = (() => {
     return c >>> 0;
   });
 
-  /** Siete tablas más, para avanzar de a ocho bytes: la suma de comprobación sale igual en mucho menos tiempo. */
+  /** Siete tablas más, para avanzar de a ocho bytes: la suma de comprobación sale igual en mucho menos
+      tiempo. */
   const OCHO = new Uint32Array(2048);
   OCHO.set(TABLA);
   for (let i = 256; i < 2048; i++) OCHO[i] = TABLA[OCHO[i - 256] & 255] ^ (OCHO[i - 256] >>> 8);
@@ -22,8 +23,8 @@ Opitascopio.zip = (() => {
     let c = 0xffffffff, i = 0;
     for (; i + 8 <= n; i += 8) {
       c ^= bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16) | (bytes[i + 3] << 24);
-      c = t[1792 + (c & 255)] ^ t[1536 + ((c >>> 8) & 255)] ^ t[1280 + ((c >>> 16) & 255)] ^ t[1024 + (c >>> 24)]
-        ^ t[768 + bytes[i + 4]] ^ t[512 + bytes[i + 5]] ^ t[256 + bytes[i + 6]] ^ t[bytes[i + 7]];
+      c = t[1792 + (c & 255)] ^ t[1536 + ((c >>> 8) & 255)] ^ t[1280 + ((c >>> 16) & 255)]
+        ^ t[1024 + (c >>> 24)] ^ t[768 + bytes[i + 4]] ^ t[512 + bytes[i + 5]] ^ t[256 + bytes[i + 6]] ^ t[bytes[i + 7]];
     }
     for (; i < n; i++) c = t[(c ^ bytes[i]) & 255] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;

@@ -2,7 +2,8 @@
 /* Convierte una imagen de la cámara (canvas de 640 x 640) en los números que usa el motor.
    Una sola lectura de píxeles por cuadro: es lo más caro en un teléfono. */
 Opitascopio.lector = (() => {
-  const T = 64, N = 128, ANCHO = T * 3 + N; // los nueve recortes a la izquierda y la imagen reducida a la derecha
+  const T = 64, N = 128;
+  const ANCHO = T * 3 + N; // los nueve recortes a la izquierda y la imagen reducida a la derecha
   let k = null, a = null, ka = null, mios = null;
 
   function preparar() {
@@ -21,9 +22,9 @@ Opitascopio.lector = (() => {
     parches: Array.from({ length: 9 }, () => new Float32Array(T * T)),
   });
 
-  /** desv: desplazamiento de cada parche dentro de su zona, para medir donde hay tejido.
-      reusar: escribe siempre en los mismos lugares. Es lo normal al escanear: sin esto, cada segundo quedarían
-      más de 10 MB por limpiar. Quien quiera conservar una lectura debe pedirla sin reusar. */
+  /** desv: desplazamiento de cada parche dentro de su zona, para medir donde hay tejido. reusar: escribe
+      siempre en los mismos lugares. Es lo normal al escanear: sin esto, cada segundo quedarían más de 10 MB
+      por limpiar. Quien quiera conservar una lectura debe pedirla sin reusar. */
   function leer(im, { parches: conParches = true, desv = null, reusar = false } = {}) {
     if (!k) preparar();
     const F = im.width, p = F / 3, { g128: g, rgb, parches } = reusar ? (mios ??= nuevos()) : nuevos();

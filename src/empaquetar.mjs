@@ -12,7 +12,8 @@ const html = lee('index.html')
   .replace('app/icono.svg', () => 'data:image/svg+xml,' + encodeURIComponent(lee('app/icono.svg')))
   // cada pieza lleva su nombre: con ellas se arma el código de los obreros (app/obreros.js)
   .replace(/<script src="([^"]+)"><\/script>/g, (_, f) => `<script data-f="${f}">\n${lee(f)}</script>`)
-  .replace('</body>', () => `<script type="text/plain" data-f="app/obrero.js">\n${lee('app/obrero.js')}</script>\n</body>`);
+  // el cierre de la página es el último: dentro del código hay otros «</body>» que son texto
+  .replace(/<\/body>\s*<\/html>\s*$/, () => `<script type="text/plain" data-f="app/obrero.js">\n${lee('app/obrero.js')}</script>\n</body>\n</html>\n`);
 // el fichero suelto también lleva los créditos y dice dónde está la licencia
 const creditos = `<!--\n${lee('../NOTICE')}\nLicencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0\n-->\n`;
 const completo = html.replace(/^<!DOCTYPE html>\n/, inicio => inicio + creditos.replace('----', ''));

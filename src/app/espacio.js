@@ -1,6 +1,6 @@
 /* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
-/* El almacenamiento, explicado: cuánto ocupa todo, si el teléfono puede borrarlo y qué se puede liberar sin perder
-   ninguna foto. */
+/* El almacenamiento, explicado: cuánto ocupa todo, si el teléfono puede borrarlo y qué se puede liberar sin
+   perder ninguna foto. */
 Opitascopio.espacio = (() => {
   const A = Opitascopio.app, { $, esc, num, plural, ic, avisar, hoja, E, raiz } = A;
   const Al = Opitascopio.almacen, Se = Opitascopio.sesion, Gb = Opitascopio.grabaciones;
@@ -22,7 +22,7 @@ Opitascopio.espacio = (() => {
     const si = await Al.protegido() || await Al.pedirProteccion();
     return si
       ? { bien: true, texto: 'Protegidas: el teléfono no las borra por su cuenta.' }
-      : { bien: false, texto: 'El teléfono podría borrarlas si se queda sin espacio. Guarda copias de vez en cuando.' };
+      : { bien: false, texto: 'El teléfono podría borrarlas si se queda sin espacio. Guarda una copia.' };
   }
 
   async function pintar(caja, viva) {
@@ -31,7 +31,8 @@ Opitascopio.espacio = (() => {
     const caben = e && num(Math.floor(e.libre / POR_FOTO / 100) * 100);
     const libre = e ? `Quedan unos ${peso(e.libre)}, para ${caben} fotos más o menos.`
       : 'Este teléfono no dice cuánto espacio queda.';
-    caja.innerHTML = `<b>${plural(propias, 'lámina guardada', 'láminas guardadas')}${e ? ` en ${peso(e.usado)}` : ''}</b>
+    const cuantas = plural(propias, 'lámina guardada', 'láminas guardadas');
+    caja.innerHTML = `<b>${cuantas}${e ? ` en ${peso(e.usado)}` : ''}</b>
       <p style="margin-top:4px">${libre}</p>
       <p class="pq ${p.bien ? 'dim' : ''}" style="margin-top:8px">${ic(p.bien ? 'si' : 'ojo')} ${p.texto}</p>
       <button class="b s" data-a="liberar" style="width:100%;margin-top:12px">Liberar espacio</button>`;
@@ -58,7 +59,7 @@ Opitascopio.espacio = (() => {
       },
       unidas.length && {
         id: 'lienzos', titulo: 'Quitar los lienzos unidos',
-        nota: `De ${plural(unidas.length, 'lámina', 'láminas')}. Se vuelven a unir cuando quieras: las fotos quedan`,
+        nota: `De ${plural(unidas.length, 'lámina', 'láminas')}. Las fotos quedan: se pueden volver a unir`,
         hacer: async () => { for (const l of unidas) await quitarLienzo(l); },
       },
     ].filter(Boolean);
@@ -76,8 +77,8 @@ Opitascopio.espacio = (() => {
     const conQue = `<p class="pq" style="margin-bottom:10px">Ninguna foto de tus láminas se borra aquí.</p>
       ${L.map(fila).join('')}<button class="b" data-a="liberaYa" style="width:100%;margin-top:14px">Liberar lo
       marcado</button>`;
-    const sinNada = `<p style="margin-bottom:14px">No hay nada que sobre: todo lo guardado son tus láminas. Para hacer
-      espacio, guarda una copia y borra las que ya no uses.</p>
+    const sinNada = `<p style="margin-bottom:14px">No hay nada que sobre: todo lo guardado son tus láminas. Para
+      hacer espacio, guarda una copia y borra las que ya no uses.</p>
       <button class="b" data-a="cierraL" style="width:100%">Entendido</button>`;
     hoja('Liberar espacio', L.length ? conQue : sinNada, { donde: raiz });
     const marcadas = new Set();
@@ -100,7 +101,7 @@ Opitascopio.espacio = (() => {
       const ahora = await Al.espacio(), ganado = antes && ahora ? antes.usado - ahora.usado : 0;
       cerrar();
       A.ir('ajustes');
-      return avisar(ganado > 1e5 ? `Liberaste ${peso(ganado)}` : 'Listo. El teléfono devuelve el espacio en un momento');
+      return avisar(ganado > 1e5 ? `Liberaste ${peso(ganado)}` : 'Listo. El espacio vuelve en un momento');
     };
   }
 
@@ -108,7 +109,8 @@ Opitascopio.espacio = (() => {
   async function aviso(fotos = 0) {
     const e = await Al.espacio();
     if (!e || e.libre > Math.max(POCO, fotos * POR_FOTO)) return null;
-    return `Quedan ${peso(e.libre)} en el teléfono: alcanzan para unas ${num(Math.floor(e.libre / POR_FOTO))} fotos`;
+    const caben = num(Math.floor(e.libre / POR_FOTO));
+    return `Quedan ${peso(e.libre)} en el teléfono: alcanzan para unas ${caben} fotos`;
   }
 
   return { pintar, aviso, peso, enSafariSinInstalar };

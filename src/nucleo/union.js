@@ -85,8 +85,8 @@ Opitascopio.union = (() => {
     }
   }
 
-  /** rigidez: cuánto se resiste cada incógnita a alejarse de cero. Lo que no concuerda con el resto pesa cada vez
-      menos. */
+  /** rigidez: cuánto se resiste cada incógnita a alejarse de cero. Lo que no concuerda con el resto pesa
+      cada vez menos. */
   function resolver(n, E, rigidez, escala, vueltas = 5) {
     const { i: I, v: V, b: B, n: m } = E, x = new Float64Array(n), peso = new Float64Array(m).fill(1);
     const r = new Float64Array(n), z = new Float64Array(n), p = new Float64Array(n), ap = new Float64Array(n);
@@ -273,7 +273,8 @@ Opitascopio.union = (() => {
     return L;
   }
 
-  /** Incógnitas: por foto, corrimiento x, y, tamaño y giro; y un solo cambio de la forma del lente para todas. */
+  /** Incógnitas: por foto, corrimiento x, y, tamaño y giro; y un solo cambio de la forma del lente para
+      todas. */
   function afinar(ms, puntos) {
     const G0 = ms.length * 4, n = G0 + 3, E = new Ecuaciones(puntos.length * 2);
     for (const p of puntos) {
@@ -322,7 +323,8 @@ Opitascopio.union = (() => {
     return { mitad: e[e.length >> 1], casiTodos: e[Math.floor(e.length * 0.9)], puntos: e.length };
   }
 
-  /** De seis números corridos por punto (pareja, x, y, x, y, parecido) a fichas, en el orden de las parejas. */
+  /** De seis números corridos por punto (pareja, x, y, x, y, parecido) a fichas, en el orden de las
+      parejas. */
   function desplegar(n, pares) {
     const L = [];
     for (let k = 0; k < n.length; k += 6) {
@@ -332,9 +334,9 @@ Opitascopio.union = (() => {
     return L;
   }
 
-  /** Corrige posiciones, giros y lente, a partir de lo que ya sabe cada foto. Quien llama decide si las cuentas se
-      hacen aquí mismo (dando las fotos en gris) o repartidas: medir(pares, ms, alcance) busca los puntos iguales
-      y afina(ms, puntos, pares) corrige con ellos. El resultado es el mismo. */
+  /** Corrige posiciones, giros y lente, a partir de lo que ya sabe cada foto. Quien llama decide si las
+      cuentas se hacen aquí mismo (dando las fotos en gris) o repartidas: medir(pares, ms, alcance) busca los
+      puntos iguales y afina(ms, puntos, pares) corrige con ellos. El resultado es el mismo. */
   async function geometria(fotos, como) {
     const grises = Array.isArray(como) ? como : null;
     const medir = grises
@@ -387,8 +389,8 @@ Opitascopio.union = (() => {
     return L;
   }
 
-  /** Cuadros que ven dos fotos a la vez: cuál es en la primera (a), dónde cae en la segunda (s, t) y cuánto cambia
-      entre los dos lugares la forma de la sombra (d). */
+  /** Cuadros que ven dos fotos a la vez: cuál es en la primera (a), dónde cae en la segunda (s, t) y cuánto
+      cambia entre los dos lugares la forma de la sombra (d). */
   function muestrear(ms, invs, pares) {
     const tope = pares.length * 169;
     const M = {
@@ -450,7 +452,8 @@ Opitascopio.union = (() => {
       }
     });
     for (let m = 0; m < M.n; m++) {
-      const i = M.i[m], j = M.j[m], va = chicas[i][M.a[m] * 3 + ch], vb = tomar(chicas[j], M.s[m], M.t[m], ch);
+      const i = M.i[m], j = M.j[m], va = chicas[i][M.a[m] * 3 + ch];
+      const vb = tomar(chicas[j], M.s[m], M.t[m], ch);
       if (va < 14 || vb < 14 || va > 251 || vb > 251) continue;
       const o = E.otra(Math.log(va / vb));
       E.i[o] = i;

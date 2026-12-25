@@ -1,7 +1,7 @@
 /* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
-/* Recorre lo que no necesita microscopio, tocando los mismos botones que una persona: organizar fotos, unir, etiquetar,
-   nombre y apuntes, buscar, papelera, liberar espacio, copias y volver a unir. Deja el resultado en window.RES.
-   Se usa con /?bolsillo abierta: cargar este fichero y llamar pasear(). */
+/* Recorre lo que no necesita microscopio, tocando los mismos botones que una persona: organizar fotos, unir,
+   etiquetar, nombre y apuntes, buscar, papelera, liberar espacio, copias y volver a unir. Deja el resultado
+   en window.RES. Se usa con /?bolsillo abierta: cargar este fichero y llamar pasear(). */
 window.pasear = async ({ alPaso = async () => {} } = {}) => {
   const R = (window.RES = { pasos: [], errores: [] });
   addEventListener('error', e => R.errores.push(`${e.message} ${e.filename?.split('/').pop()}:${e.lineno}`));
@@ -79,7 +79,8 @@ window.pasear = async ({ alPaso = async () => {} } = {}) => {
     await paso('visor');
 
     await toca('[data-a=h][data-h=anotar]');
-    const cv = $('#vc'), q = cv.getBoundingClientRect(), donde = { clientX: q.x + q.width / 2, clientY: q.y + q.height * 0.4 };
+    const cv = $('#vc'), q = cv.getBoundingClientRect();
+    const donde = { clientX: q.x + q.width / 2, clientY: q.y + q.height * 0.4 };
     for (const t of ['pointerdown', 'pointerup']) {
       cv.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, isPrimary: true, ...donde }));
     }
@@ -131,6 +132,10 @@ window.pasear = async ({ alPaso = async () => {} } = {}) => {
     await toca('[data-a=vuelve]');
     await hasta(() => $(`[data-a=menu][data-id="${l.id}"]`), 'la lámina de vuelta');
 
+    if (!Opitascopio.instalar.deBolsillo) { // abierta con doble clic, las copias no están en Ajustes
+      R.bien = true;
+      return R;
+    }
     A.ir('ajustes');
     await hasta(() => /lámina/.test(tx('#esp')) && $('#copiaC'), 'los ajustes');
     await paso('ajustes');
@@ -174,7 +179,7 @@ window.pasear = async ({ alPaso = async () => {} } = {}) => {
     R.fallo = `${R.ahora ?? 'al empezar'} → ${e.message}`;
   } finally {
     URL.createObjectURL = crear;
+    R.fin = true;
   }
-  R.fin = true;
   return R;
 };

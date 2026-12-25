@@ -133,14 +133,14 @@ Opitascopio.registro = (() => {
       };
     }
 
-    /** gris: N x N. tapa: máscara opcional de píxeles que no son de la muestra (mota, borde negro).
-        filas: quita las bandas del parpadeo. en: dónde dejar el resultado, para no gastar memoria nueva. */
-    preparar(gris, tapa, filas, en = this.nueva()) {
-      const { N, P, R } = this, M = N + 1, { f, re, im, bt } = en, g = tapa ? this.sinTapa(gris, tapa) : gris;
+    /** Quita el tono de alrededor y deja solo el detalle, en f. Devuelve su energía total. */
+    detalle(gris, tapa, f) {
+      const { N, R } = this, M = N + 1, g = tapa ? this.sinTapa(gris, tapa) : gris;
       const I = this.integral(g, this.acumulado);
       let e = 0;
       for (let y = 0; y < N; y++) {
-        const y0 = Math.max(0, y - R), y1 = Math.min(N, y + R + 1), arriba = y0 * M, abajo = y1 * M, alto = y1 - y0;
+        const y0 = Math.max(0, y - R), y1 = Math.min(N, y + R + 1);
+        const arriba = y0 * M, abajo = y1 * M, alto = y1 - y0;
         for (let x = 0; x < N; x++) {
           const k = y * N + x;
           if (tapa?.[k]) {
@@ -153,6 +153,13 @@ Opitascopio.registro = (() => {
           e += v * v;
         }
       }
+      return e;
+    }
+
+    /** gris: N x N. tapa: máscara opcional de píxeles que no son de la muestra (mota, borde negro).
+        filas: quita las bandas del parpadeo. en: dónde dejar el resultado, para no gastar memoria nueva. */
+    preparar(gris, tapa, filas, en = this.nueva()) {
+      const { N, P } = this, { f, re, im, bt } = en, e = this.detalle(gris, tapa, f);
       if (filas) this.quitarBandas(f);
       re.fill(0);
       im.fill(0);
@@ -206,7 +213,8 @@ Opitascopio.registro = (() => {
       const { N, P } = this, M = N + 1, w = N - Math.abs(dx), h = N - Math.abs(dy), n = w * h;
       if (n < mn || w < 4 || h < 4) return -1;
       const ax = dx > 0 ? dx : 0, bx = dx < 0 ? -dx : 0;
-      const a0 = (dy > 0 ? dy : 0) * M + ax, a1 = a0 + h * M, b0 = (dy < 0 ? -dy : 0) * M + bx, b1 = b0 + h * M;
+      const a0 = (dy > 0 ? dy : 0) * M + ax, a1 = a0 + h * M, b0 = (dy < 0 ? -dy : 0) * M + bx;
+      const b1 = b0 + h * M;
       const { s, ss } = a, t = b.s, tt = b.ss;
       const sa = s[a1 + w] - s[a0 + w] - s[a1] + s[a0], sb = t[b1 + w] - t[b0 + w] - t[b1] + t[b0];
       const va = ss[a1 + w] - ss[a0 + w] - ss[a1] + ss[a0] - sa * sa / n;
@@ -231,8 +239,9 @@ Opitascopio.registro = (() => {
       }
     }
 
-    /** Una fila de parecidos: el mismo dy y todos los dx de x0 a x1. Es lo mismo que llamar a valor() muchas veces,
-        pero sin repetir lo que no cambia. Los que se enciman menos de mn quedan en -1. Escribe en V desde o. */
+    /** Una fila de parecidos: el mismo dy y todos los dx de x0 a x1. Es lo mismo que llamar a valor() muchas
+        veces, pero sin repetir lo que no cambia. Los que se enciman menos de mn quedan en -1. Escribe en V
+        desde o. */
     fila(a, b, dy, x0, x1, mn, V, o) {
       const { N, P, tr } = this, M = N + 1, h = N - Math.abs(dy), menos = Math.max(4, Math.ceil(mn / h));
       for (let k = o + x1 - x0; k >= o; k--) V[k] = -1;
@@ -252,7 +261,8 @@ Opitascopio.registro = (() => {
       }
     }
 
-    /** Solo el mayor parecido, en cualquier desplazamiento. Sirve para elegir a cuáles vale la pena mirar bien. */
+    /** Solo el mayor parecido, en cualquier desplazamiento. Sirve para elegir a cuáles vale la pena mirar
+        bien. */
     pico(a, b, min) {
       const N = this.N, L = Math.floor(N * .88), mn = min * N * N, V = this.exactos;
       let m = -1;
@@ -302,7 +312,8 @@ Opitascopio.registro = (() => {
       };
     }
 
-    /** Bloques del solape con detalle real en ambas imágenes. Sin evidencia, un buen parecido no prueba nada. */
+    /** Bloques del solape con detalle real en ambas imágenes. Sin evidencia, un buen parecido no prueba
+        nada. */
     evidencia(a, b, dx, dy, u = 2.2) {
       const Q = this.N >> 3, ex = Math.round(dx / 8), ey = Math.round(dy / 8);
       let n = 0;
@@ -416,27 +427,118 @@ Opitascopio.registro = (() => {
     for (let i = 0; i < n; i++) if (pos[i]) pos[i] = [X[i], Y[i]];
     return pos;
   }
-  /** Une grupos de la unión más segura a la menos segura, solo si todo lo que quedaría encimado concuerda. */
-  function resolver(prep, uniones, minimo = .45) {
-    const n = prep.length, pos = Array.from({ length: n }, () => [0, 0]), grupo = Array.from({ length: n }, (_, i) => i), C = c128, dudas = new Set();
+  /** Une grupos de la unión más segura a la menos segura, solo si todo lo que quedaría encimado concuerda.
+      n: cuántas fotos. dame(i): el detalle de una, para comparar. */
+  function resolver(n, dame, uniones, minimo = .45) {
+    const pos = Array.from({ length: n }, () => [0, 0]), grupo = Array.from({ length: n }, (_, i) => i);
+    const miembros = grupo.map(i => [i]), dudas = new Set();
+    /** ¿Concuerda todo lo que se encimaría si el grupo gj se corre (mx, my)? */
+    const revisar = (gi, gj, mx, my) => {
+      let peso = 0, suma = 0, apoyo = 0, mal = 0;
+      for (const a of miembros[gi]) {
+        for (const b of miembros[gj]) {
+          const dx = pos[b][0] + mx - pos[a][0], dy = pos[b][1] + my - pos[a][1], o = c128.solape(dx, dy);
+          if (o < .06) continue;
+          const v = c128.parecido(dame(a), dame(b), dx, dy);
+          peso += o;
+          suma += o * v;
+          if (v > minimo) apoyo++;
+          else if (o > .1 && v < .3) mal++;
+        }
+      }
+      return { parecido: suma / peso, apoyo, mal };
+    };
     for (const e of [...uniones].sort((a, b) => fuerza(b) - fuerza(a))) {
-      const gi = grupo[e.i], gj = grupo[e.j]; if (gi === gj || e.cel < 8 || e.unico < .12) continue; const mx = pos[e.i][0] + e.dx - pos[e.j][0], my = pos[e.i][1] + e.dy - pos[e.j][1]; let peso = 0, sum = 0, apoyo = 0, mal = 0;
-      for (let a = 0; a < n; a++) if (grupo[a] === gi) for (let b = 0; b < n; b++) if (grupo[b] === gj) { const dx = pos[b][0] + mx - pos[a][0], dy = pos[b][1] + my - pos[a][1], o = C.solape(dx, dy); if (o < .06) continue; const v = C.parecido(prep[a], prep[b], dx, dy); peso += o; sum += o * v; if (v > minimo) apoyo++; else if (o > .1 && v < .3) mal++; }
-      if (sum / peso < minimo || mal || (apoyo < 2 && fuerza(e) < .4)) continue; if (apoyo < 2) { dudas.add(e.i); dudas.add(e.j); }
-      for (let b = 0; b < n; b++) if (grupo[b] === gj) { pos[b][0] += mx; pos[b][1] += my; grupo[b] = gi; }
+      const gi = grupo[e.i], gj = grupo[e.j];
+      if (gi === gj || e.cel < 8 || e.unico < .12) continue;
+      const mx = pos[e.i][0] + e.dx - pos[e.j][0], my = pos[e.i][1] + e.dy - pos[e.j][1];
+      const { parecido, apoyo, mal } = revisar(gi, gj, mx, my);
+      if (parecido < minimo || mal || (apoyo < 2 && fuerza(e) < .4)) continue;
+      if (apoyo < 2) {
+        dudas.add(e.i);
+        dudas.add(e.j);
+      }
+      for (const b of miembros[gj]) {
+        pos[b][0] += mx;
+        pos[b][1] += my;
+        grupo[b] = gi;
+      }
+      miembros[gi] = [...miembros[gi], ...miembros[gj]].sort((a, b) => a - b);
+      miembros[gj] = [];
     }
-    const buenas = uniones.filter(e => grupo[e.i] === grupo[e.j] && Math.hypot(pos[e.j][0] - pos[e.i][0] - e.dx, pos[e.j][1] - pos[e.i][1] - e.dy) < 3).map(e => ({ ...e, w: fuerza(e) }));
-    relajar(pos, buenas, 200, -1); return { pos, grupo, uniones: buenas, dudas: [...dudas].filter(i => buenas.filter(e => e.i === i || e.j === i).length < 2) };
+    const buenas = uniones.filter(e => {
+      const [ax, ay] = pos[e.i], [bx, by] = pos[e.j];
+      return grupo[e.i] === grupo[e.j] && Math.hypot(bx - ax - e.dx, by - ay - e.dy) < 3;
+    }).map(e => ({ ...e, w: fuerza(e) }));
+    relajar(pos, buenas, 200, -1);
+    const flojas = [...dudas].filter(i => buenas.filter(e => e.i === i || e.j === i).length < 2);
+    return { pos, grupo, uniones: buenas, dudas: flojas };
   }
-  /** Organiza fotos sueltas. grises: Float32Array(128*128). cancelar(): devuelve true para parar. */
-  async function organizar(grises, avance = () => { }, cancelar = () => false, umbral = .4) {
-    const tapa = mascaraFija(grises), prep = []; for (const g of grises) { prep.push(c128.preparar(g, tapa)); if (prep.length % 4 === 0) await new Promise(r => setTimeout(r)); }
-    const n = prep.length, total = n * (n - 1) / 2, U = []; let k = 0, t = performance.now();
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      const m = c128.comparar(prep[i], prep[j]); if (m.v > umbral) U.push({ i, j, ...m }); k++;
-      if (performance.now() - t > 30) { avance(k, total, U.length); await new Promise(r => setTimeout(r)); if (cancelar()) return null; t = performance.now(); }
+
+  /** Fotos sueltas, de 128 x 128 en gris, para averiguar dónde va cada una. Listas para comparar pesan 1,4
+      MB, así que solo se tienen unas pocas a la vez: conviene pedir las parejas por grupos de vecinas. */
+  class Sueltas {
+    constructor(grises, { tapa = mascaraFija(grises), abiertas = 18 } = {}) {
+      Object.assign(this, { grises, tapa, tope: abiertas });
+      this.enteras = new Map();
+      this.chicas = [];
+      this.detalles = [];
     }
-    avance(total, total, U.length); return resolver(prep, U);
+
+    entera(i) {
+      const L = this.enteras;
+      let p = L.get(i), lugar;
+      if (p) L.delete(i);
+      else {
+        if (L.size >= this.tope) {
+          const [vieja] = L.keys();
+          lugar = L.get(vieja);
+          L.delete(vieja);
+        }
+        p = c128.preparar(this.grises[i], this.tapa, false, lugar);
+      }
+      L.set(i, p);
+      return p;
+    }
+
+    chica(i) {
+      return this.chicas[i] ??= (() => {
+        const g = this.tapa ? c128.sinTapa(this.grises[i], this.tapa) : this.grises[i];
+        const o = new Float32Array(1024);
+        for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) o[(y >> 2) * 32 + (x >> 2)] += g[y * 128 + x] / 16;
+        return c32.preparar(o);
+      })();
+    }
+
+    detalle(i) {
+      return this.detalles[i] ??= (() => {
+        const f = new Float64Array(128 * 128);
+        c128.detalle(this.grises[i], this.tapa, f);
+        return { f };
+      })();
+    }
+
+    /** Cuánto se parece, en una mirada rápida, la foto i a cada una de las que le siguen. */
+    cribar(i) {
+      return Float32Array.from({ length: this.grises.length - i - 1 }, (_, k) => (
+        c32.pico(this.chica(i), this.chica(i + 1 + k), .13)));
+    }
+
+    /** Compara de verdad unas parejas [i, j]. Devuelve las que se parecen bastante. */
+    comparar(pares, umbral = .4) {
+      const L = [];
+      for (const [i, j] of pares) {
+        const m = c128.comparar(this.entera(i), this.entera(j));
+        if (m.v > umbral) L.push({ i, j, ...m });
+      }
+      return L;
+    }
+
+    /** Coloca todas a partir de las uniones encontradas, en el orden (i, j). */
+    juntar(uniones) {
+      return resolver(this.grises.length, i => this.detalle(i), uniones);
+    }
   }
-  return { Correlador, c128, c64, c32, mascaraFija, transformar, relajar, resolver, organizar, fuerza };
+
+  return { Correlador, c128, c64, c32, mascaraFija, transformar, relajar, resolver, Sueltas, fuerza };
 })();

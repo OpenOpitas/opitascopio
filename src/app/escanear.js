@@ -146,7 +146,7 @@
         cambioObj: () => H('¿Qué objetivo tienes puesto?', `<p style="margin-bottom:14px">Este lienzo es de <b>${M}×</b>. Mezclar aumentos daría medidas falsas.</p><div style="display:grid;gap:8px"><button class="b" data-a="regresaObj">Vuelvo al ${M}×</button><button class="b s" data-a="salir">Guardar y hacer un detalle aparte</button></div>`), regresaObj: () => { cierraH(); sim.resolver('objetivo'); reubica(); }, otraLam: () => H('¿Es otra lámina?', `<p style="margin-bottom:14px">Este lienzo queda guardado con ${plural(motor.fotos.length, 'foto', 'fotos')}. Para la otra, empieza uno nuevo.</p><div style="display:grid;gap:8px"><button class="b" data-a="ir" data-ir="nuevo">Empezar otra lámina</button><button class="b s" data-a="mismaLam">No, es la misma</button></div>`), mismaLam: () => { cierraH(); sim.resolver('otra'); reubica(); },
         limpie: () => { if (sim.ev.mota || sim.ev.burbuja) { sim.resolver('mota'); sim.resolver('burbuja'); } motor.det.olvidarFija(); avisar('Lo compruebo mientras mueves la lámina'); }, sigueAsi: () => { (motor.aceptada ||= {}).mota = motor.aceptada.burbuja = true; avisar('La taparé con las fotos vecinas'); }, sigueParp: () => { (motor.aceptada ||= {}).parpadeo = true; }, hayTejido: () => { motor.det.masSensible(); avisar('Bajé la exigencia para tejido pálido'); }, nadaMas: () => ir('revisar'), revisar: () => { if (!motor.fotos.length) return avisar('Toma al menos una foto'); ir('revisar'); },
         pausa: () => H('En pausa', `<p style="margin-bottom:14px">${Opitascopio.almacen.modo === 'disco' ? 'Tu lienzo está guardado en este teléfono.' : 'Este navegador no deja guardar: no cierres la página.'}</p><button class="b" data-a="cierraH" style="width:100%">Seguir</button>`), reintenta: async () => { Opitascopio.almacen.simularLleno = false; const g = await Se.reintentar(S); if (!viva()) return; sinEspacio = g.ok ? false : g.motivo; avisar(g.ok ? 'Guardado. Seguimos' : 'Todavía no se pudo guardar'); }, recarga: async () => { await Se.cerrar(); await Se.cargar(); ir('laminas'); }, todo: b => { ver = !ver; b.innerHTML = ic(ver ? 'cerca' : 'todo') + (ver ? 'Acercar' : 'Ver todo'); },
-        desh: async () => { const o = motor.deshacer(); if (!o) return avisar('No hay nada que deshacer'); if (o.tipo === 'foto') { mos.repintar(motor.fotos); if (!o.quitada) Opitascopio.almacen.borrarFoto(l.id, o.id).catch(() => { }); } avisar(o.tipo === 'omitir' ? 'El hueco vuelve a la lista' : o.quitada ? 'Volvió la foto anterior' : 'Foto quitada'); Se.guardar(S).catch(() => { }); },
+        desh: async () => { const o = motor.deshacer(); if (!o) return avisar('No hay nada que deshacer'); if (o.tipo === 'foto') mos.repintar(motor.fotos); avisar(o.tipo === 'omitir' ? 'El hueco vuelve a la lista' : o.quitada ? 'Volvió la foto anterior' : 'Foto quitada'); try { await Se.guardar(S); if (o.tipo === 'foto') await Opitascopio.almacen.borrarFoto(l.id, o.id); } catch { /* si no se pudo, sigue en el lienzo guardado y se quita al cerrar */ } },
         foto: () => { if (sinEspacio) return avisar('Primero hay que guardar lo que falta'); if (performance.now() - (this.tf || 0) < 600) return; this.tf = performance.now(); if (motor.estado !== 'siguiendo') return avisar('Primero vuelve a una zona conocida'); if (s?.bloqueo) return avisar('Resuelve antes el aviso de arriba'); motor.esperaMov = null; const f = captura(sim.ult, true); if (!f) avisar(motor.eventos.at(-1) === 'repetida' ? 'Aquí ya hay una foto nítida' : 'No encaja con las vecinas. Acércate un poco al lienzo'); else if (f.mala) avisar('Guardada con zonas borrosas. Te la recordaré al revisar'); },
       });
 
@@ -210,7 +210,7 @@
         const ahora = [cam.x, cam.y, cam.v, vis.x, vis.y].map(v => v.toFixed(3)).join() + [w, h, ha.toFixed(1), hb.toFixed(1), flash, k, nuevo, cambios, ver, motor.estado, sim.cuadros ?? T].join(); if (ahora === visto) return; visto = ahora;
         c.fillStyle = '#2c2b30'; c.fillRect(0, 0, w, h); c.fillStyle = '#4a4850'; const pg = z < .2 ? 400 : 160, x0 = Math.floor((cam.x - w / 2 / z) / pg) * pg, y0 = Math.floor((cam.y - cy / z) / pg) * pg; for (let y = y0; Y(y) < h; y += pg) for (let x = x0; X(x) < w; x += pg) c.fillRect(X(x) - 1, Y(y) - 1, 2.5, 2.5);
         c.globalAlpha = perd ? .8 : 1; c.imageSmoothingQuality = 'high'; mos.vivo.dibujar(c, X, Y, z, w, h); c.globalAlpha = 1;
-        if (!perd && L.length) { c.lineCap = 'round'; for (const [col, an] of [['rgba(30,20,10,.75)', 6.5], ['#ffd046', 3.5]]) { c.strokeStyle = col; c.lineWidth = an; c.beginPath(); for (const [x, y, dx, dy] of motor.plan.bordes) { const bx = X(x * 40), by = Y(y * 40); if (bx < -50 || by < -50 || bx > w + 50 || by > h + 50) continue; const ax = (x + (dx > 0)) * 40, ay = (y + (dy > 0)) * 40; c.moveTo(X(ax), Y(ay)); c.lineTo(X(ax + (dy ? 40 : 0)), Y(ay + (dx ? 40 : 0))); } c.stroke(); } }
+        if (!perd && L.length) { enc.orilla ??= trazarOrilla(motor.plan.bordes); c.save(); c.translate(X(0), Y(0)); c.scale(z, z); c.lineCap = 'round'; for (const [col, an] of [['rgba(30,20,10,.75)', 6.5], ['#ffd046', 3.5]]) { c.strokeStyle = col; c.lineWidth = an / z; c.stroke(enc.orilla); } c.restore(); }
         if (Object.keys(motor.islas).length > 1 && todo) { c.font = '600 13px system-ui,sans-serif'; c.textAlign = 'center'; for (const id in motor.islas) { const q = L.filter(f => f.isla == id); if (!q.length) continue; const b = Opitascopio.plan.marco(q), t = `Fragmento ${id}${motor.islas[id].aprox ? ', posición aproximada' : ''}`; c.fillStyle = 'rgba(20,19,23,.8)'; const an = c.measureText(t).width + 14, px = lim(X((b[0] + b[2]) / 2), an / 2 + 4, w - an / 2 - 4); c.fillRect(px - an / 2, Y(b[3]) + 3, an, 20); c.fillStyle = '#fff'; c.fillText(t, px, Y(b[3]) + 17); } }
         const o = motor.plan.objetivo, mf = F * z, guiar = o && !perd && (l.guiado || motor.forzado); if (guiar) { c.fillStyle = 'rgba(255,255,255,.13)'; c.fillRect(X(o.x) - mf / 2, Y(o.y) - mf / 2, mf, mf); c.setLineDash([9, 8]); c.lineWidth = 3; c.strokeStyle = '#fff'; c.strokeRect(X(o.x) - mf / 2, Y(o.y) - mf / 2, mf, mf); c.setLineDash([]); }
         const lm = perd ? Math.min(w * .42, libre * .46) : mf, fx = perd ? w / 2 : X(vis.x), fy = perd ? cy + libre * .25 : Y(vis.y), im = sim.ult; if (im) { sombra(c, fx - lm / 2, fy - lm / 2, lm); c.drawImage(im, fx - lm / 2, fy - lm / 2, lm, lm); }
@@ -223,6 +223,18 @@
       }
     },
   };
+  /** Las líneas amarillas por donde sigue el tejido, en píxeles del lienzo. Se trazan una vez por cada cambio del plan:
+      en una lámina grande son miles, y hacerlo en cada cuadro trababa la pantalla. */
+  function trazarOrilla(bordes) {
+    const p = new Path2D();
+    for (const [x, y, dx, dy] of bordes) {
+      const ax = (x + (dx > 0)) * 40, ay = (y + (dy > 0)) * 40;
+      p.moveTo(ax, ay);
+      p.lineTo(ax + (dy ? 40 : 0), ay + (dx ? 40 : 0));
+    }
+    return p;
+  }
+
   /** La sombra bajo la imagen de la cámara. Difuminar cuesta mucho: se hace una vez por tamaño y se reutiliza. */
   const AIRE = 28;
   let hecha = null;

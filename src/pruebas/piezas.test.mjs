@@ -1,0 +1,176 @@
+// Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0
+// Cada cuenta optimizada contra su versión lenta y evidente: tienen que dar lo mismo, bit a bit. Si alguien acelera algo
+// más, aquí se nota enseguida si cambió un resultado. Para comparar dos versiones completas: gemelos.mjs y comparar.mjs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const cargar = f => vm.runInThisContext(readFileSync(new URL(`../${f}.js`, import.meta.url), 'utf8'), { filename: `${f}.js` });
+for (const f of ['optica', 'nitidez', 'registro', 'lente', 'plan', 'ocular', 'union']) cargar(`nucleo/${f}`);
+cargar('app/zip');
+const { registro, lente, plan, union, ocular, zip } = globalThis.Opitascopio;
+
+const crearAzar = semilla => {
+  let s = semilla;
+  return () => {
+    s = (s * 1664525 + 1013904223) % 4294967296;
+    return s / 4294967296;
+  };
+};
+const SEMILLAS = [7, 101, 411];
+/** Algo parecido a un tejido: manchas suaves con ruido. */
+const imagen = (n, azar) => {
+  const a = azar() * 6, b = azar() * 6;
+  return Float32Array.from({ length: n * n }, (_, k) => (
+    128 + 50 * Math.sin((k % n) / 5 + a) * Math.cos(Math.floor(k / n) / 7 + b) + 30 * azar()));
+};
+const mismos = (a, b, que) => {
+  assert.equal(a.length, b.length, que);
+  for (let i = 0; i < a.length; i++) assert.ok(Object.is(a[i] + 0, b[i] + 0), `${que}: en ${i}, ${a[i]} no es ${b[i]}`);
+};
+
+test('la comparación de imágenes da lo mismo mirando solo lo necesario', () => {
+  for (const s of SEMILLAS) {
+    const azar = crearAzar(s), C = new registro.Correlador(64);
+    const a = C.preparar(imagen(64, azar)), b = C.preparar(imagen(64, azar)), mn = 0.1 * 64 * 64;
+    C.correlacion(a, b, -56, 56); // toda la correlación: con ella, valor() es la cuenta directa
+    const directa = new Map();
+    for (let dy = -56; dy <= 56; dy++) for (let dx = -56; dx <= 56; dx++) directa.set(`${dx},${dy}`, C.valor(a, b, dx, dy, mn));
+    for (const [x, y, radio] of [[0, 0, 6], [-20, 9, 4], [30, -30, 12], [0, 0, 1e9]]) {
+      const r = C.comparar(a, b, { x, y, radio, min: 0.1 });
+      let mejor = -1;
+      for (const [k, v] of directa) {
+        const [dx, dy] = k.split(',').map(Number);
+        if (Math.abs(dx - x) <= radio && Math.abs(dy - y) <= radio && v > mejor) mejor = v;
+      }
+      assert.equal(r.v, mejor, `semilla ${s}, radio ${radio}`);
+    }
+    assert.equal(C.pico(a, b, 0.1), Math.max(...directa.values()));
+  }
+});
+
+test('preparar una imagen en un lugar usado no deja restos de la anterior', () => {
+  const azar = crearAzar(7), C = new registro.Correlador(64), uno = imagen(64, azar), dos = imagen(64, azar);
+  const nuevo = C.preparar(dos), usado = C.preparar(dos, null, false, C.preparar(uno));
+  for (const k of ['f', 're', 'im', 'bt', 's', 'ss']) mismos(usado[k], nuevo[k], k);
+  assert.equal(usado.textura, nuevo.textura);
+});
+
+test('repartir el error entre las uniones da lo mismo que recorrerlas todas', () => {
+  /** Tal como se lee la idea: cada foto va al promedio de lo que piden sus uniones. */
+  const lenta = (pos, uniones, vueltas, fijo) => {
+    for (let k = 0; k < vueltas; k++) {
+      for (let i = 0; i < pos.length; i++) {
+        if (i === fijo) continue;
+        let x = 0, y = 0, w = 0;
+        for (const e of uniones) {
+          if (e.i === i) [x, y, w] = [x + (pos[e.j][0] - e.dx) * e.w, y + (pos[e.j][1] - e.dy) * e.w, w + e.w];
+          else if (e.j === i) [x, y, w] = [x + (pos[e.i][0] + e.dx) * e.w, y + (pos[e.i][1] + e.dy) * e.w, w + e.w];
+        }
+        if (w) pos[i] = [x / w, y / w];
+      }
+    }
+    return pos;
+  };
+  for (const s of SEMILLAS) {
+    const azar = crearAzar(s), pos = Array.from({ length: 40 }, (_, i) => [i * 420 + azar() * 9, azar() * 9]);
+    const uniones = [];
+    for (let i = 0; i < 40; i++) for (let j = i + 1; j < Math.min(40, i + 4); j++) {
+      uniones.push({ i, j, dx: (j - i) * 420 + azar() * 4, dy: azar() * 4, w: azar() });
+    }
+    const copia = () => pos.map(p => [...p]);
+    mismos(registro.relajar(copia(), uniones, 40, 0).flat(), lenta(copia(), uniones, 40, 0).flat(), `semilla ${s}`);
+  }
+});
+
+test('el mapa que se pone al día es igual al hecho desde cero, tras miles de cambios al azar', () => {
+  for (const s of SEMILLAS) {
+    const r = crearAzar(s), fotos = [], islas = { 1: { ox: 0, oy: 0 }, 2: { ox: 3000, oy: 100 } };
+    const vacias = new Set();
+    const tejido = () => Uint8Array.from({ length: 256 }, () => (r() < 0.75 ? 1 : 0));
+    const una = () => Math.floor(r() * fotos.length);
+    let mapa = null, id = 0;
+    for (let paso = 0; paso < 600; paso++) {
+      const q = r();
+      if (q < 0.45 || fotos.length < 3) {
+        fotos.push({ id: ++id, isla: r() < 0.8 ? 1 : 2, gx: r() * 6000 - 2000, gy: r() * 4000 - 1500, tej: tejido() });
+      } else if (q < 0.7) {
+        const f = fotos[una()];
+        f.gx += (r() - 0.5) * 90;
+        f.gy += (r() - 0.5) * 90;
+      } else if (q < 0.78) fotos.splice(una(), 1);
+      else if (q < 0.84) fotos[una()].tej = tejido();
+      else if (q < 0.88) fotos[una()].isla = r() < 0.5 ? 1 : 2;
+      else if (q < 0.9) fotos.push(...fotos.splice(una(), 1));
+      else vacias.add(plan.clave(Math.floor(r() * 100 - 40), Math.floor(r() * 80 - 30)));
+      if (fotos.length > 50) fotos.shift();
+      const op = { x: r() * 4000, y: r() * 2000, isla: 1, vacias };
+      const seguido = plan.planear(fotos, islas, { ...op, antes: mapa });
+      const nuevo = plan.planear(fotos, islas, op);
+      mapa = seguido.mapa;
+      const ver = p => JSON.stringify([p.bordes, p.abiertos, p.objetivo, p.tejido, p.estado, p.dejados]);
+      assert.ok(ver(seguido) === ver(nuevo), `semilla ${s}, paso ${paso}`);
+    }
+  }
+});
+
+test('reducir una foto por cuadros da lo mismo que píxel por píxel', () => {
+  const { F, G, C } = union;
+  for (const s of SEMILLAS) {
+    const azar = crearAzar(s), p = Uint8ClampedArray.from({ length: F * F * 4 }, () => azar() * 256);
+    const gris = new Float32Array(G * G), chica = new Float32Array(C * C * 3);
+    for (let y = 0; y < F; y++) {
+      for (let x = 0; x < F; x++) {
+        const k = (y * F + x) * 4, q = ((y >> 4) * C + (x >> 4)) * 3;
+        gris[(y >> 1) * G + (x >> 1)] += (0.3 * p[k] + 0.59 * p[k + 1] + 0.11 * p[k + 2]) / 4;
+        for (let c = 0; c < 3; c++) chica[q + c] += p[k + c] / 256;
+      }
+    }
+    const r = union.reducir(p);
+    mismos(r.gris, gris, 'gris');
+    mismos(r.chica, chica, 'color');
+  }
+});
+
+test('enderezar deja cada píxel donde dice la fórmula del lente', () => {
+  const azar = crearAzar(7), g = imagen(64, azar), f = [-0.022, 0.052, -0.004], o = lente.enderezar(g, 64, f);
+  for (const k of [0, 77, 2080, 4095, 1234]) {
+    const u = ((k % 64) + 0.5 - 32) / 32, v = (Math.floor(k / 64) + 0.5 - 32) / 32;
+    const e = lente.inverso(f, u, v);
+    const dentro = q => Math.max(0, Math.min(64 - 1.001, q)), X = dentro(u * e * 32 + 31.5);
+    const Y = dentro(v * e * 32 + 31.5);
+    const a = Math.floor(Y) * 64 + Math.floor(X), p = Math.fround(X - Math.floor(X));
+    const q = Math.fround(Y - Math.floor(Y));
+    const v1 = g[a] * (1 - p) + g[a + 1] * p, v2 = g[a + 64] * (1 - p) + g[a + 65] * p;
+    assert.equal(o[k], Math.fround(v1 * (1 - q) + v2 * q), `píxel ${k}`);
+  }
+});
+
+test('la suma de comprobación de los .zip no cambió al leer de a ocho bytes', () => {
+  const lenta = bytes => {
+    let c = 0xffffffff;
+    for (const b of bytes) {
+      c ^= b;
+      for (let i = 0; i < 8; i++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  assert.equal(zip.crc32(new TextEncoder().encode('123456789')), 0xcbf43926); // el valor que publica la norma
+  const azar = crearAzar(5);
+  for (let n = 0; n < 40; n++) {
+    const b = Uint8Array.from({ length: n }, () => azar() * 256);
+    assert.equal(zip.crc32(b), lenta(b), `${n} bytes`);
+  }
+});
+
+test('el ocular se encuentra sin ordenar toda la imagen', () => {
+  const N = ocular.N, azar = crearAzar(3);
+  const g = Float32Array.from({ length: N * N }, (_, k) => {
+    const d = Math.hypot((k % N) - 60, Math.floor(k / N) - 66);
+    return (d < 48 ? 170 : 8) + azar() * 9;
+  });
+  const antes = g.slice(), c = ocular.buscar(g);
+  mismos(g, antes, 'la imagen no se toca');
+  assert.ok(Math.abs(c.x * N - 60.5) < 1 && Math.abs(c.y * N - 66.5) < 1 && Math.abs(c.r * N - 48) < 1.5, JSON.stringify(c));
+});

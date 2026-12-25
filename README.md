@@ -51,7 +51,10 @@ Un escáner de láminas cuesta miles de dólares. Opitascopio hace algo parecido
 - **Toma la foto sola** cuando la imagen está quieta y nítida, y te sugiere por dónde seguir.
 - **Corrige el teléfono torcido.** Aprende cómo queda la cámara sobre el ocular y endereza cada imagen.
 - **Une de verdad:** posición, giro, lente, sombra, brillo y color, medidos entre fotos vecinas.
+- **Aguanta láminas grandes.** Probada con miles de fotos: tomar la última cuesta lo mismo que tomar la primera.
+- **Cuida lo que haces.** Guarda cada foto en el momento, tiene papelera y hace copias de seguridad.
 - **Te deja estudiar:** visor con aumentos, regla, etiquetas, preguntas y exportación en PNG, TIFF y datos.
+- **Exporta la lámina completa a tamaño real,** sin perder nada, para QuPath o ImageJ.
 - **Comparte la lámina en un solo HTML,** con zoom y etiquetas, que se abre sin internet.
 - **También arma láminas desde un video** grabado con la cámara normal.
 - **Es privada.** Sin cuentas ni anuncios, y nada sale a internet. Tus láminas quedan en el teléfono; si aceptas grabar una prueba, esa grabación queda en tu teléfono o en tu computador, según cómo la abras.
@@ -69,7 +72,7 @@ Un escáner de láminas cuesta miles de dólares. Opitascopio hace algo parecido
 
 ### Solo con el teléfono
 
-Es la forma más sencilla: [instálala en tu celular](#instalarla-en-tu-celular). La página solo entrega la app: tus fotos y láminas no salen del teléfono. Guarda una copia de vez en cuando, en **Ajustes → Guardar una copia**, porque el navegador puede borrar sus datos.
+Es la forma más sencilla: [instálala en tu celular](#instalarla-en-tu-celular). La página solo entrega la app: tus fotos y láminas no salen del teléfono. Guarda una copia de vez en cuando, en **Ajustes → Copiar todo**, porque el navegador puede borrar sus datos.
 
 ### Desde un computador con Windows, sin instalar nada
 
@@ -119,6 +122,8 @@ Buscamos sobre todo **microscopios distintos**: cuéntanos cómo te fue con el t
 |---|---|
 | [Cómo funciona](docs/como-funciona.md) | El motor, el lente y la unión, explicados |
 | [Pruebas](docs/pruebas.md) | Cómo comprobar un cambio y qué resultados hay |
+| [Rendimiento](docs/rendimiento.md) | Cuánto aguanta, con cifras, y cómo compararla con otra versión |
+| [Ideas](docs/ideas.md) | Qué falta, qué se descartó y por qué |
 | [Privacidad](docs/privacidad.md) | Qué se guarda, dónde, y qué cuidar con láminas de pacientes |
 | [Guía técnica](AGENTS.md) | Mapa del código y reglas para cambiarlo |
 | [Para que dure](docs/continuidad.md) | Actualizar la app, no perder láminas y continuar el proyecto dentro de años |

@@ -15,8 +15,11 @@ Para continuar este proyecto, sea quien sea y con las herramientas que sea, con 
 
 - **El motor (`src/nucleo/`) solo recibe imágenes.** Nunca posiciones ni alturas verdaderas del simulador. Tampoco toca la página.
 - Sin dependencias ni compilación: HTML, CSS y JavaScript clásicos, un solo espacio global `Opitascopio`. Debe abrir con doble clic y funcionar en Safari de iOS 16.4 o posterior y en Chrome de Android.
-- El orden de los `<script>` en `src/index.html` es el orden de carga. Todo lo que pida va también en la lista de `src/sw.js`; una prueba lo vigila.
+- El orden de los `<script>` en `src/index.html` es el orden de carga. Todo lo que pida va también en la lista de `src/sw.js`; una prueba lo vigila. Lo que use un obrero va además en `src/app/obrero.js` y en `PIEZAS`, en `obreros.js`.
 - Código nuevo: una instrucción por línea, menos de 110 columnas, funciones cortas. Varios ficheros antiguos no lo cumplen; se van ordenando al tocarlos, no de golpe.
+- **Lo que cuesta una foto no puede depender de cuántas hay.** Ni al escribirla, ni al dibujarla, ni al planear.
+- **Ir más rápido no puede cambiar el resultado.** Toda optimización del motor o de la unión se compara con la versión anterior, bit a bit: `gemelos.mjs` y `comparar.mjs`.
+- **Nunca perder una foto.** Lo que se guarda va en un solo paso. Si algo falla, la foto espera en la memoria y se dice.
 - A 40× y 100× **nunca** pedir la perilla grande: puede romper la lámina.
 - Si una imagen no permite decidir (cortes seriados, tejido liso o borroso), **preguntar o marcarlo**, no adivinar.
 - El servidor atiende solo en la red local e intenta dejar fuera las redes privadas virtuales. Lo que solo es para este equipo pasa por `esteEquipo`.
@@ -34,6 +37,12 @@ Para continuar este proyecto, sea quien sea y con las herramientas que sea, con 
 | `src/nucleo/detectores.js`, `plan.js` | Problemas de luz y lentes; qué falta por capturar |
 | `src/app/camara.js`, `microscopio-real.js` | La cámara, con la misma forma que el simulador |
 | `src/app/escanear.js`, `pantallas.js`, `visor.js` | Pantallas |
+| `src/app/sesion.js` | Une una lámina guardada con el motor, el lienzo y la cámara: abrir, guardar, reintentar, papelera |
+| `src/app/almacen.js` | Lo que se escribe en el teléfono. Explica al comienzo cómo queda guardado |
+| `src/app/mosaico.js`, `teselas.js` | El lienzo por cuadros: mientras se escanea, y ya unido en varios tamaños |
+| `src/app/taller.js`, `obrero.js`, `obreros.js` | Los trabajos pesados, quién los hace y cómo se reparten |
+| `src/app/espacio.js` | Cuánto ocupa todo, si el teléfono puede borrarlo y qué se puede liberar |
+| `src/app/exportar.js` | La lámina completa a tamaño real, en TIFF y en PNG |
 | `src/app/creditos.js` | Versión, comunidad y personas que muestra la app |
 | `src/app/grabadora.js`, `grabaciones.js` | Graba una sesión de prueba: la manda al computador o la guarda en el teléfono |
 | `src/sw.js`, `src/app/instalar.js` | La app en el teléfono: sin internet y versiones nuevas |
@@ -56,7 +65,10 @@ Para continuar este proyecto, sea quien sea y con las herramientas que sea, con 
 npm start                 # http://localhost:5190
 npm run telefono          # https en la red local, para usar la cámara del teléfono
 npm run bolsillo          # la versión sin computador, como la entrega GitHub Pages
-npm test                  # pruebas automáticas
+npm test                  # pruebas automáticas, sin navegador
+npm run test:navegador    # guardado, copias, exportación y un paseo por la app, con el navegador del equipo
+npm run gemelos -- ../otra/src       # ¿el motor y la unión deciden igual que en otra versión?
+npm run comparar -- ../otra/src --fotos 200    # tiempo, memoria, datos escritos y si el resultado es idéntico
 npm run paquete           # opitascopio.html y los .zip, en paquetes/
 node herramientas/ver-video.mjs video.mov    # voz a texto e imágenes de cada momento
 ```
@@ -69,11 +81,12 @@ node herramientas/ver-video.mjs video.mov    # voz a texto e imágenes de cada m
 
 ## Comprobar un cambio
 
-La tabla está en [docs/pruebas.md](docs/pruebas.md). Lo mínimo: `npm test`, y si cambia el motor, `/pruebas/banco.html` con tres semillas. Una foto mal puesta sin aviso es el peor fallo posible.
+La tabla está en [docs/pruebas.md](docs/pruebas.md). Lo mínimo: `npm test`, y si cambia el motor, `/pruebas/banco.html` con tres semillas. Si cambia algo de lo que se guarda, además `npm run test:navegador` y `node src/pruebas/actualizar.mjs` contra la versión publicada. Una foto mal puesta sin aviso es el peor fallo posible.
 
 ## Qué sigue
 
 1. Probar con más microscopios y teléfonos, y reunir los resultados.
 2. Calibrar la escala con una regla de microscopio. Hoy `escalaMedida` siempre responde que no, y toda medida se muestra como aproximada.
 3. Probar en teléfonos reales la versión sin computador y el escaneo desde un video. Después, traducir la interfaz.
-4. App nativa, solo si el navegador no enfoca bien a 40× o 100×.
+4. Seguir con lo que quede en [docs/ideas.md](docs/ideas.md).
+5. App nativa, solo si el navegador no enfoca bien a 40× o 100×.

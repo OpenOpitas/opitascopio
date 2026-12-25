@@ -1,6 +1,7 @@
 /* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
 /* Los trabajos pesados con las fotos: abrirlas, enderezarlas, medirlas y armar los cuadros del lienzo unido.
-   No sabe nada de la página: corre igual en un obrero aparte (obrero.js) o aquí mismo, y da lo mismo bit a bit. */
+   No sabe nada de la página: corre igual en un obrero aparte (obrero.js) o aquí mismo, y da lo mismo bit a
+   bit. */
 Opitascopio.taller = (() => {
   const U = Opitascopio.union, { esPlana, enderezarColor } = Opitascopio.lente;
   const F = U.F, T = 512, M = T / 2; // lado de una foto, de un cuadro del lienzo y de su mitad
@@ -60,8 +61,8 @@ Opitascopio.taller = (() => {
     return new Uint8Array(await new Response(flujo).arrayBuffer());
   }
 
-  /** De RGBA a RGB sobre blanco. Con «resta», cada valor queda como la diferencia con el de su izquierda: comprime
-      mucho mejor y se deshace exacto. */
+  /** De RGBA a RGB sobre blanco. Con «resta», cada valor queda como la diferencia con el de su izquierda:
+      comprime mucho mejor y se deshace exacto. */
   function aRgb(p, w, h, resta) {
     const o = new Uint8Array(w * h * 3);
     for (let i = 0, d = 0; i < p.length; i += 4, d += 3) {
@@ -123,8 +124,8 @@ Opitascopio.taller = (() => {
       return gris;
     }
 
-    /** La foto sin la deformación del lente, lista para dibujar. im: si ya está abierta. conMini: además, la misma en
-        muy pequeño y comprimida, para ver el lienzo de lejos sin abrir las fotos enteras. */
+    /** La foto sin la deformación del lente, lista para dibujar. im: si ya está abierta. conMini: además, la
+        misma en muy pequeño y comprimida, para ver el lienzo de lejos sin abrir las fotos enteras. */
     async enderezar({ lam, id, im = null, forma, conMini = false, soloMini = false }) {
       const b = im ? null : await this.leer(lam, id);
       let foto = im ?? (b && await createImageBitmap(b).catch(() => null));
@@ -188,7 +189,7 @@ Opitascopio.taller = (() => {
 
     /** Un cuadro del lienzo a tamaño real. cuales: las fotos que lo tocan, en su orden. */
     async cuadro({ i, j, cuales }) {
-      if (!this.obra) throw new Error('Obrero sin empezar');
+      if (!this.obra) throw new Error('Obrero sin empezar'); // lo reemplazaron a la mitad
       const { lam, fotos, partes } = this.obra;
       const ac = (this.ac ??= new Float32Array(T * T * 4)).fill(0), sale = new ImageData(T, T);
       for (const n of cuales) {
@@ -233,9 +234,32 @@ Opitascopio.taller = (() => {
       return { salida: { bytes, mitad }, pasar: [bytes.buffer, mitad.buffer] };
     }
 
+    /* ---------- fotos sueltas ---------- */
+
+    exigirMonton() {
+      if (!this.monton) throw new Error('Obrero sin empezar');
+    }
+
+    async sueltas({ grises, tapa }) {
+      this.monton = new Opitascopio.registro.Sueltas(grises, { tapa });
+      return { salida: true };
+    }
+    async cribar({ filas }) {
+      this.exigirMonton();
+      return { salida: filas.map(i => this.monton.cribar(i)) };
+    }
+    async parejas({ pares }) {
+      this.exigirMonton();
+      return { salida: this.monton.comparar(pares) };
+    }
+    async juntar({ uniones }) {
+      this.exigirMonton();
+      return { salida: this.monton.juntar(uniones) };
+    }
+
     /** Terminó una lámina: se suelta todo lo que ocupaba. */
     async acabar() {
-      this.obra = this.ac = null;
+      this.obra = this.ac = this.monton = null;
       this.abiertas.clear();
       this.grises.clear();
       return { salida: true };
@@ -243,6 +267,7 @@ Opitascopio.taller = (() => {
   }
   Taller.TAREAS = [
     'enderezar', 'medir', 'afinar', 'luz', 'empezar', 'cuadro', 'comprimir', 'reducir', 'paraTiff',
+    'sueltas', 'cribar', 'parejas', 'juntar',
     'acabar',
   ];
 
