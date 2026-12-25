@@ -37,7 +37,9 @@ async function curva() {
   }
   await p.evaluar('probarCurva();0');
   await p.hasta('window.RES?.fin', 300);
-  const r = await p.evaluar('RES'), errores = [...r.errores, ...p.errores].filter(e => !/Unir|QuotaExceeded/.test(e));
+  const r = await p.evaluar('RES');
+  const aProposito = /Unir|QuotaExceeded|Al cerrar OtraVentana/; // los que la prueba provoca
+  const errores = [...r.errores, ...p.errores].filter(e => !aProposito.test(e));
   p.cerrar();
   const mal = r.fallo ?? (r.bien ? '' : `se quedó en «${r.ahora}»`);
   const texto = `${mal || errores.length ? '✖' : '✔'} ${r.pasos.length} pasos: ${r.pasos.join(', ')}${mal ? `\n  ${mal}` : ''}`;

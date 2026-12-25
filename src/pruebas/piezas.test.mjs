@@ -234,7 +234,8 @@ test('si dos fragmentos se juntan, cada etiqueta se va con el suyo, aunque adem√
   const uno = [], dos = [], azar = crearAzar(5);
   for (let j = 0; j < 14; j++) for (let i = 0; i < 15; i++) uno.push([uno.length + 1, i * 420, j * 420]);
   for (let j = 4; j < 10; j++) for (let i = 0; i < 6; i++) dos.push([1000 + dos.length, 6900 + i * 420, j * 420]);
-  for (const [que, giro, tam, lejos, cerca] of [['sin girar', 0, 1, -9000, 3000], ['girada', 0.4, 0.97, 300, -340]]) {
+  const casos = [['lejos', 0, 1, -9000, 3000], ['girando', 0.4, 0.97, 300, -340], ['muy poco', 0, 1, -50, 30]];
+  for (const [que, giro, tam, lejos, cerca] of casos) {
     const c = tam * Math.cos(giro), s = tam * Math.sin(giro);
     const llevar = (x, y, dx, dy) => [c * x - s * y + dx, s * x + c * y + dy];
     const mover = (L, dx, dy) => L.map(([id, x, y]) => [id, ...llevar(x, y, dx, dy)]);

@@ -637,15 +637,16 @@ Opitascopio.union = (() => {
   }
 
   /** Dónde queda un lugar del lienzo cuando las fotos cambian de sitio: se mueve con las que tiene más cerca. Así una
-      etiqueta sigue señalando la misma célula. Si dos fragmentos se juntaron, las del otro pudieron irse muy lejos: solo
+      etiqueta sigue señalando la misma célula. Si dos fragmentos se juntaron, las del otro se movieron distinto: solo
       cuentan las que van con la más cercana. antes, ahora: de cada foto, su centro en el lienzo: [id, x, y]. */
   function mudanza(antes, ahora) {
     const nuevas = new Map(ahora.map(([id, x, y]) => [id, [x, y]])), L = [];
     for (const [id, x, y] of antes) if (nuevas.has(id)) L.push({ x, y, u: nuevas.get(id)[0], v: nuevas.get(id)[1] });
     if (!L.length) return (x, y) => [x, y];
     const [a, b] = cambioComun(L);
-    const vanJuntas = (p, q) => { // sin contar lo que giró todo, de una foto a la de al lado cambia muy poco
+    const vanJuntas = (p, q) => { // se enciman y, sin contar lo que giró todo, se movieron casi igual
       const x = q.x - p.x, y = q.y - p.y, u = q.u - p.u, v = q.v - p.v;
+      if (Math.abs(x) >= F || Math.abs(y) >= F) return false;
       return Math.hypot(u - a * x + b * y, v - b * x - a * y) <= Math.max(20, 0.1 * Math.hypot(x, y));
     };
     return (x, y) => {

@@ -293,12 +293,13 @@ Opitascopio.copias = (() => {
     if (Se.falla) throw new Error('Primero hay que poder leer las láminas de este teléfono');
     const { dentro, datos } = await abrir(fichero);
     const r = { nuevas: 0, anotadas: 0, estaban: 0, incompletas: 0, danadas: [], sinEspacio: false };
-    const cambios = new Map(), porSumar = [];
+    const cambios = new Map(), porSumar = [], enLaCopia = new Map(), llegaron = [];
     for (const [i, cruda] of datos.laminas.entries()) {
       avance(i / datos.laminas.length);
       let destino = null;
       try {
         const l = sanear(cruda), mia = Se.L.find(q => q.id === l.id);
+        enLaCopia.set(l.id, l);
         if (await mismasFotos(mia, l, dentro)) {
           porSumar.push([mia, l]);
           continue;
@@ -318,6 +319,7 @@ Opitascopio.copias = (() => {
           l.nombre = `${l.nombre.slice(0, 46)} (de la copia)`;
         }
         if (await traer(l, destino, dentro)) r.incompletas++;
+        llegaron.push(destino);
         r.nuevas++;
       } catch (e) {
         const quedo = !destino || await Al.existe(destino).catch(() => true);
@@ -331,6 +333,7 @@ Opitascopio.copias = (() => {
       }
     }
     await reenlazar(cambios);
+    await ubicarHijas(llegaron, enLaCopia);
     for (const [mia, l] of porSumar) { // al final, cuando ya llegaron sus detalles
       const vuelve = Boolean(mia.borrada); // quien recupera una copia la quiere de vuelta
       if (vuelve) await Se.recuperar(mia);
@@ -344,6 +347,17 @@ Opitascopio.copias = (() => {
     }
     Se.L.sort((a, b) => (b.toca || 0) - (a.toca || 0));
     return r;
+  }
+
+  /** Un detalle recuerda en qué punto de su lámina se pidió. Si llegó en la copia y su lámina ya estaba aquí, puede
+      que una de las dos esté enderezada y la otra no: el punto se lleva a la forma de la de aquí. */
+  async function ubicarHijas(llegaron, enLaCopia) {
+    for (const h of Se.L.filter(q => llegaron.includes(q.id) && q.punto && enLaCopia.has(q.padre))) {
+      const aqui = Se.L.find(q => q.id === h.padre), a = aqui && Lu.entre(enLaCopia.get(h.padre), aqui);
+      if (!a) continue;
+      const [x, y] = a(h.punto.x, h.punto.y);
+      await Al.cambiar(h, { punto: { ...h.punto, x, y } });
+    }
   }
 
   /** Las que entraron con otro nombre interno siguen unidas a sus detalles. */

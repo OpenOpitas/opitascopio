@@ -77,6 +77,14 @@
       tx.onabort = () => mal(tx.error);
     };
   });
+  const aCasi = (a, b, que) => cierto(Math.hypot(a.x - b.x, a.y - b.y) < 0.5, `${que}: ${corto(a)} no es ${corto(b)}`);
+  /** Una lámina de n fotos en sus dos formas: la derecha está corrida y algo girada. llevar: de la de siempre a ella. */
+  function dosFormas(n) {
+    const llevar = ({ x, y, ...q }) => ({ ...q, x: x + 30 + y * 0.02, y: y - 12 - x * 0.02 });
+    const siempre = Array.from({ length: n }, (_, k) => ({ x: 420 * (k % 4), y: 420 * Math.floor(k / 4) }));
+    const derechas = siempre.map((q, k) => ({ id: k + 1, ...llevar(q) }));
+    return { lugares: Opitascopio.lugares.crear(derechas, siempre), llevar };
+  }
   const quieta = l => Se.fuenteQuieta(l);
   const espera = ms => new Promise(r => setTimeout(r, ms));
 
@@ -398,18 +406,11 @@
     },
 
     'la copia de antes de enderezar devuelve lo que falta, en su sitio, y no repite nada': async () => {
-      const n = 12, siempre = Array.from({ length: n }, (_, k) => [420 * (k % 4), 420 * Math.floor(k / 4)]);
-      const derechas = siempre.map(([x, y]) => [x + 30 + y * 0.02, y - 12 - x * 0.02]); // corridas y algo giradas
-      const llevar = ({ x, y, ...q }) => ({ ...q, x: x + 30 + y * 0.02, y: y - 12 - x * 0.02 });
-      const lugares = {
-        ids: Int32Array.from(siempre, (_, k) => k + 1), pos: Float32Array.from(derechas.flat()),
-        antes: Float32Array.from(siempre.flat()),
-      };
+      const n = 12, { lugares, llevar } = dosFormas(n);
       const tubulo = { x: 500, y: 300, n: 'Túbulo', d: 'Redondo' }, vaso = { x: 1200, y: 800, n: 'Vaso', d: '' };
       const medida = [{ x: 10, y: 20 }, { x: 900, y: 640 }];
       const l = await crearLamina(n, { notas: [tubulo, vaso], medidas: [medida] });
       const vieja = (await Co.crear({ cuales: [l] })).partes[0];
-      const aCasi = (a, b, que) => cierto(Math.hypot(a.x - b.x, a.y - b.y) < 0.5, `${que}: ${corto(a)} no es ${corto(b)}`);
 
       // se borra una etiqueta y se endereza
       await espera(5);
@@ -429,6 +430,16 @@
       const e = await deDisco(l.id);
       igual([e.derecha, e.notas.map(q => q.n), e.medidas.length], [false, ['Túbulo', 'Vaso'], 1], 'sin repetir');
       aCasi(e.notas[1], vaso, 'la etiqueta que faltaba, donde va en la de siempre');
+    },
+
+    'un detalle a medias que vuelve de una copia de antes señala el mismo sitio en la enderezada': async () => {
+      const { lugares, llevar } = dosFormas(6), punto = { x: 700, y: 300 };
+      const l = await crearLamina(6), h = await crearLamina(1, { padre: l.id, M: 40, punto });
+      const vieja = (await Co.crear({ cuales: [l] })).partes[0];
+      await Se.quitarDelTodo(h);
+      await Al.cambiarLienzo(l, { derecha: true, lugares, gen: 1 }, () => ({}));
+      igual((await Co.recuperar(vieja)).nuevas, 1, 'vuelve el detalle');
+      for (const q of [Se.L.find(o => o.id === h.id), await deDisco(h.id)]) aCasi(q.punto, llevar(punto), 'su punto');
     },
 
     'una ventana que se quedó atrás no pisa lo que se movió al enderezar': async () => {

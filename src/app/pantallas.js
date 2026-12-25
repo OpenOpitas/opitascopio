@@ -367,7 +367,10 @@
       a la mitad, la lámina sigue como estaba. derecha: si se quiere enderezada; sin decirlo, como se eligió la última
       vez. medido: lo de la última unión, para no medir otra vez. */
   async function unirYGuardar(S, { sigue, avance, derecha = Boolean(S.l.derecha), medido = null }) {
-    const { l, motor, mos } = S, L = motor.fotos, gen = (l.gen ?? 0) + 1;
+    const { l, motor, mos } = S, L = motor.fotos, deForma = derecha || Lu.esDerecha(l);
+    // con ese número se nombran los cuadros. Si puede cambiar de forma no se repite nunca: otra ventana que se quedó
+    // atrás usaría el mismo, y pintaría la forma anterior encima de esta
+    const gen = deForma ? Math.max((l.gen ?? 0) + 1, Date.now()) : (l.gen ?? 0) + 1;
     const nombre = (nivel, k) => Se.claveCuadro(gen, nivel, k), mia = k => k.startsWith(`${gen}/`);
     const hay = await Al.fotosGuardadas(l.id).catch(() => null), op = { sigue, avance, hay, derecha, medido };
     const guardar = (nivel, k, b) => Al.guardarTesela(l.id, nombre(nivel, k), b);
@@ -397,20 +400,19 @@
     if (guardado) Object.assign(campos, { teselas: fin.claves, niveles: fin.hay.length, gen });
     // a dónde va a parar cada punto del lienzo anterior, si la lámina está enderezada o lo estaba
     const a = Lu.alUnir(l, u);
-    if (a) Object.assign(campos, { derecha: u.derecha, lugares: u.derecha ? Lu.crear(u.fotos, u.siempre) : null });
+    if (a) Object.assign(campos, { gen, derecha: u.derecha, lugares: u.derecha ? Lu.crear(u.fotos, u.siempre) : null });
     await Se.reintentar(S);
     Se.resumir(S);
     try {
       await Al.cambiarLienzo(l, campos, a && (r => Lu.mudarAnotado(r, a)));
     } catch (e) {
-      const otraVentana = e instanceof Al.OtraVentana;
       if (a) { // lo anotado sigue en la forma anterior: el lienzo nuevo no se puede mostrar
         mos.soltarFinal();
-        if (!otraVentana) await limpiar(); // si es por otra ventana, esos cuadros pueden ser suyos
-        if (e?.name === 'QuotaExceededError') throw Object.assign(new Error('No hay espacio'), { sinEspacio: true });
-        throw e;
+        await limpiar();
+        if (e?.name !== 'QuotaExceededError') throw e;
+        throw Object.assign(new Error('No hay espacio'), { sinEspacio: l.teselas?.length > 0 });
       }
-      if (otraVentana) throw e;
+      if (e instanceof Al.OtraVentana) throw e;
       Object.assign(l, campos);
       return { fin, guardado: false };
     }
