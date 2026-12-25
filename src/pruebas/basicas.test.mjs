@@ -2,7 +2,6 @@
 // Lo que debe cumplirse siempre: código que se puede leer, créditos en su sitio, nada privado y un servidor sano.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer, request } from 'node:http';
@@ -10,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { enUnaPagina } from '../empaquetar.mjs';
 import { crearCertificado } from '../servidor/certificado.mjs';
 import { crearLector, crearReceptor, esteEquipo, obtenerCodigo } from '../servidor/mediciones.mjs';
 import { qrEnSvg } from '../servidor/qr.mjs';
@@ -63,9 +63,7 @@ test('nada cierra una etiqueta script antes de tiempo al juntar la app en un sol
 });
 
 test('un solo HTML lleva dentro el código de los obreros y las imágenes', () => {
-  const [, listo] = spawnSync(process.execPath, [join(RAIZ, 'src/empaquetar.mjs')], { encoding: 'utf8' }).output;
-  assert.match(listo, /opitascopio\.html/);
-  const html = readFileSync(join(RAIZ, 'opitascopio.html'), 'utf8');
+  const html = enUnaPagina();
   for (const [, texto] of html.matchAll(/<script data-f="[^"]+">\n([\s\S]*?)<\/script>/g)) {
     assert.doesNotThrow(() => new vm.Script(texto));
   }

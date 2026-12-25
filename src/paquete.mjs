@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { enUnaPagina } from './empaquetar.mjs';
 import { crearZip } from './servidor/zip.mjs';
 
 const fuente = dirname(fileURLToPath(import.meta.url));
@@ -31,7 +32,7 @@ const paraWindows = texto => texto.replace(/\n/g, '\r\n'); // el Bloc de notas y
 const base = [
   { nombre: `${CARPETA}/LEEME.txt`, datos: Buffer.from('\ufeff' + paraWindows(plantilla('LEEME.txt'))) },
   { nombre: `${CARPETA}/Iniciar prueba.bat`, datos: Buffer.from(paraWindows(plantilla('Iniciar prueba.bat'))) },
-  { nombre: `${CARPETA}/Simulador.html`, datos: readFileSync(join(proyecto, 'opitascopio.html')) },
+  { nombre: `${CARPETA}/Simulador.html`, datos: Buffer.from(enUnaPagina()) },
   // quien recibe una copia recibe también la licencia y los créditos
   { nombre: `${CARPETA}/LICENSE.txt`, datos: readFileSync(join(proyecto, 'LICENSE')) },
   { nombre: `${CARPETA}/NOTICE.txt`, datos: readFileSync(join(proyecto, 'NOTICE')) },
@@ -40,6 +41,8 @@ const base = [
 const mac = { nombre: `${CARPETA}/Iniciar en Mac.command`, datos: Buffer.from(plantilla('Iniciar en Mac.command')), ejecutable: true };
 
 function guardar(nombre, entradas) {
+  const vacio = entradas.find(e => !e.datos.length); // mejor no armarlo que entregar uno roto
+  if (vacio) throw new Error(`${vacio.nombre} está vacío. Vuelve a armar el paquete.`);
   const datos = crearZip(entradas);
   writeFileSync(join(salida, nombre), datos);
   console.log(`paquetes/${nombre}: ${(datos.length / 1e6).toFixed(1)} MB, ${entradas.length} archivos`);
