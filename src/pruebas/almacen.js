@@ -372,6 +372,36 @@
       igual((await Co.recuperar(dos.partes[0])).estaban, 2, 'la segunda vez ya no hay nada que sumar');
     },
 
+    'una lámina enderezada vuelve igual de la copia, y no se mezcla con una que no lo está': async () => {
+      const lugares = { ids: Int32Array.from([1, 2]), pos: Float32Array.from([10, 20, 430.5, 25]) };
+      const l = await crearLamina(2, { derecha: true, lugares, notas: [{ x: 1, y: 1, n: 'Túbulo' }] }), { id } = l;
+      const { partes } = await Co.crear({ cuales: [l] });
+      await Se.quitarDelTodo(l);
+      igual((await Co.recuperar(partes[0])).nuevas, 1, 'recuperadas');
+      const d = await deDisco(id), vuelta = Se.L.find(q => q.id === id);
+      igual([d.derecha, d.lugares], [true, lugares], 'cómo quedó');
+      // en este teléfono se vuelve a como estaba: las etiquetas de la copia caerían en otro sitio
+      await Al.cambiarLienzo(vuelta, { derecha: false, lugares: null }, () => ({ notas: [{ x: 90, y: 1, n: 'Túbulo' }] }));
+      const r = await Co.recuperar(partes[0]);
+      igual([r.anotadas, r.estaban], [0, 1], 'no se mezclan');
+      igual((await deDisco(id)).notas, [{ x: 90, y: 1, n: 'Túbulo' }], 'las etiquetas de aquí');
+      // una copia con datos raros se recupera como una lámina normal
+      const rara = await crearLamina(1, { derecha: true, lugares: { ids: [1], pos: [NaN, 2] } });
+      const otra = await Co.crear({ cuales: [rara] });
+      await Se.quitarDelTodo(rara);
+      await Co.recuperar(otra.partes[0]);
+      const e = await deDisco(rara.id);
+      igual([e.derecha, e.lugares], [undefined, undefined], 'sin lo que no se entiende');
+    },
+
+    'mover lo anotado parte de lo que hay escrito, no de lo que recuerda la ventana': async () => {
+      const a = await crearLamina(1, { notas: [{ x: 1, y: 1, n: 'Uno' }] }), b = await deDisco(a.id);
+      await Al.cambiar(b, { notas: [{ x: 1, y: 1, n: 'Uno' }, { x: 5, y: 5, n: 'Dos' }] }); // desde otra ventana
+      await Al.cambiarLienzo(a, { derecha: true }, r => ({ notas: r.notas.map(q => ({ ...q, x: q.x + 100 })) }));
+      const debe = [{ x: 101, y: 1, n: 'Uno' }, { x: 105, y: 5, n: 'Dos' }];
+      igual([(await deDisco(a.id)).notas, a.notas], [debe, debe], 'las dos etiquetas, movidas');
+    },
+
     'una etiqueta borrada no viaja en la copia': async () => {
       const l = await crearLamina(1);
       l.notasBorradas = [{ x: 1, y: 1, n: 'Nombre del paciente' }];

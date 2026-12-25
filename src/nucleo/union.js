@@ -117,20 +117,30 @@ Opitascopio.union = (() => {
      incógnitas comunes a todas en variables sueltas. Suman en el mismo orden que la forma evidente: con
      otro, el redondeo daría algo distinto. */
 
-  /** El mismo punto visto en dos fotos da dos ecuaciones: la de x y la de y. Incógnitas: por foto,
-      corrimiento x, y, tamaño y giro; y al final las tres del lente, iguales para todas. */
+  /** El mismo punto visto en dos fotos da dos ecuaciones: la de x y la de y. Incógnitas: por foto, corrimiento x, y,
+      tamaño y giro; y al final las tres del lente, iguales para todas. sabidas: ecuaciones de más, de una sola
+      incógnita, con lo que ya se sabe de cada foto (ver abajo). */
   class Puntos extends Sistema {
-    constructor(cuantos, fotos) {
+    constructor(cuantos, fotos, sabidas = 0) {
       super();
       this.cuantos = cuantos;
-      this.cuantas = cuantos * 2;
+      this.cuantas = cuantos * 2 + sabidas;
+      this.cual = new Int32Array(sabidas);
+      this.por = new Float64Array(sabidas);
       this.lente = fotos * 4;
       this.ij = new Int32Array(cuantos * 2); // la primera incógnita de cada una de las dos fotos
       this.c = new Float64Array(cuantos * 10); // ux, uy, wx, wy; el lente en x (tres) y en y (tres)
-      this.b = new Float64Array(cuantos * 2);
+      this.b = new Float64Array(this.cuantas);
     }
 
     ecuacion(q) {
+      const de = q - this.cuantos * 2;
+      if (de >= 0) {
+        CUAL.fill(this.cual[de]);
+        POR.fill(0);
+        POR[0] = this.por[de];
+        return;
+      }
       const n = q >> 1, y = q & 1, I = this.ij[n * 2], J = this.ij[n * 2 + 1], { c, lente } = this;
       const o = n * 10;
       const ux = c[o], uy = c[o + 1], wx = c[o + 2], wy = c[o + 3];
@@ -142,7 +152,8 @@ Opitascopio.union = (() => {
     producto(s, v, peso) {
       const { ij, c, lente: L } = this, v0 = v[L], v1 = v[L + 1], v2 = v[L + 2];
       let s0 = s[L], s1 = s[L + 1], s2 = s[L + 2];
-      for (let q = 0, o = 0; q < this.cuantas; q += 2, o += 10) {
+      const dobles = this.cuantos * 2;
+      for (let q = 0, o = 0; q < dobles; q += 2, o += 10) {
         const I = ij[q], J = ij[q + 1], ux = c[o], uy = c[o + 1], wx = c[o + 2], wy = c[o + 3];
         const x0 = c[o + 4], x1 = c[o + 5], x2 = c[o + 6], y0 = c[o + 7], y1 = c[o + 8], y2 = c[o + 9];
         const i2 = v[I + 2], i3 = v[I + 3], j2 = v[J + 2], j3 = v[J + 3];
@@ -165,6 +176,7 @@ Opitascopio.union = (() => {
       s[L] = s0;
       s[L + 1] = s1;
       s[L + 2] = s2;
+      this.cual.forEach((k, q) => { s[k] += this.por[q] * (this.por[q] * v[k] * peso[dobles + q]); });
     }
   }
 
@@ -406,9 +418,9 @@ Opitascopio.union = (() => {
   const POR_PUNTO = 6;
 
   /** Incógnitas: por foto, corrimiento x, y, tamaño y giro; y un solo cambio de la forma del lente para
-      todas. */
-  function afinar(ms, puntos, pares) {
-    const cuantos = puntos.length / POR_PUNTO, E = new Puntos(cuantos, ms.length);
+      todas. comun: ver quitarCurva. */
+  function afinar(ms, puntos, pares, comun = null) {
+    const cuantos = puntos.length / POR_PUNTO, E = new Puntos(cuantos, ms.length, comun?.juego ? ms.length * 2 : 0);
     const G0 = ms.length * 4, n = G0 + 3;
     for (let q = 0; q < cuantos; q++) {
       const [par, px, py, qx, qy] = puntos.subarray(q * POR_PUNTO, q * POR_PUNTO + 5), [i, j] = pares[par];
@@ -429,9 +441,16 @@ Opitascopio.union = (() => {
     }
     const rigidez = new Float64Array(n);
     for (let k = 0; k < ms.length; k++) {
-      rigidez[k * 4] = rigidez[k * 4 + 1] = 1 / 60 ** 2;
-      rigidez[k * 4 + 2] = 1 / 3 ** 2;
-      rigidez[k * 4 + 3] = 1 / 6 ** 2;
+      rigidez[k * 4] = rigidez[k * 4 + 1] = 1 / (comun ? 3000 : 60) ** 2;
+      rigidez[k * 4 + 2] = comun && !comun.juego ? 1e6 : 1 / 3 ** 2;
+      rigidez[k * 4 + 3] = comun && !comun.juego ? 1e6 : 1 / 6 ** 2;
+      if (!comun?.juego) continue;
+      const falta = [1 - tamanoDe(ms[k]), -giroDe(ms[k])]; // de su tamaño y sin girar
+      for (let q = 0; q < 2; q++) { // apartarse lo que suele variar cuesta como un punto que se aparta lo habitual
+        E.cual[k * 2 + q] = k * 4 + 2 + q;
+        E.por[k * 2 + q] = comun.ruido / (comun.juego[q] * H);
+        E.b[cuantos * 2 + k * 2 + q] = E.por[k * 2 + q] * falta[q] * H;
+      }
     }
     for (let k = 0; k < 3; k++) rigidez[G0 + k] = 1 / 40 ** 2;
     const { x } = resolver(n, E, rigidez, 1.5);
@@ -447,16 +466,106 @@ Opitascopio.union = (() => {
     return nuevas;
   }
 
-  function desajuste(ms, puntos, pares) {
-    if (!puntos.length) return null;
+  /** De cada punto, a qué distancia quedan sus dos lugares en el lienzo. */
+  function distancias(ms, puntos, pares) {
     const e = new Float64Array(puntos.length / POR_PUNTO);
     for (let q = 0, o = 0; q < e.length; q++, o += POR_PUNTO) {
       const [i, j] = pares[puntos[o]], [ax, ay] = alLienzo(ms[i], puntos[o + 1], puntos[o + 2]);
       const [bx, by] = alLienzo(ms[j], puntos[o + 3], puntos[o + 4]);
       e[q] = Math.hypot(ax - bx, ay - by);
     }
-    e.sort();
+    return e;
+  }
+
+  function desajuste(ms, puntos, pares) {
+    if (!puntos.length) return null;
+    const e = distancias(ms, puntos, pares).sort();
     return { mitad: e[e.length >> 1], casiTodos: e[Math.floor(e.length * 0.9)], puntos: e.length };
+  }
+
+  /* ---------- láminas enormes ---------- */
+
+  // El error de medir el giro de cada foto se suma de vecina en vecina. Con pocas no se nota; con mil, la lámina se
+  // curva unos cien píxeles de punta a punta. La unión no lo corrige sola: ver quitarCurva.
+  const MUCHAS = 200;
+  const enMedio = L => Float64Array.from(L).sort()[L.length >> 1];
+  const giroDe = m => Math.atan2(m.c, m.a), tamanoDe = m => Math.hypot(m.a, m.c);
+
+  /** Cómo quedaría la lámina si el teléfono estuvo fijo en el ocular todo el tiempo. Entonces el giro y el tamaño
+      varían un poco de una foto a otra, pero no se van yendo. Cuánto varían (el juego) se ve comparando vecinas; lo
+      que se aparte más es error acumulado. Primero se pone el mismo giro a todas, y después cada una se puede apartar
+      lo que suele variar. Devuelve { ms, encaja }: encaja dice si los puntos coinciden igual de bien que antes.
+      Que encaje no basta para usarla: si el teléfono de verdad se movió mucho, a veces las dos formas encajan igual.
+      Eso solo lo sabe quien escaneó, así que se le pregunta. */
+  async function quitarCurva({ ms, puntos, pares }, corregir) {
+    if (!puntos.length) return { ms, encaja: false };
+    const suyos = [ms.map(tamanoDe), ms.map(giroDe)], [tamano, giro] = suyos.map(enMedio);
+    const ruido = desajuste(ms, puntos, pares).mitad;
+    const juego = suyos.map(v => { // la diferencia entre dos varía raíz de 2 veces más que cada una
+      return Math.max(2e-4, 1.05 * enMedio(pares.map(([i, j]) => Math.abs(v[i] - v[j]))));
+    });
+    // se gira y se ajusta toda la lámina a la vez, para que cada foto quede como la vio la cámara: sin giro y a su
+    // tamaño. Así la escala también es la de la cámara
+    const c = Math.cos(giro) / tamano, s = Math.sin(giro) / tamano, o = ms[0];
+    let otras = ms.map(({ x, y, f }) => {
+      const dx = x - o.x, dy = y - o.y;
+      return matriz({ gx: o.x + c * dx + s * dy, gy: o.y - s * dx + c * dy, ang: 0, esc: 0, forma: f });
+    });
+    for (const comun of [{}, { juego, ruido }, { juego, ruido }]) otras = await corregir(otras, puntos, pares, comun);
+    return { ms: otras, encaja: encajaIgual(ms, otras, puntos, pares, tamano) };
+  }
+
+  /** ¿La segunda forma encaja tan bien como la primera, y ninguna foto sale perdiendo? tamano: cuánto más grande es
+      el primer lienzo, para medir las dos con la misma regla. */
+  function encajaIgual(ms, otras, puntos, pares, tamano) {
+    const antes = distancias(ms, puntos, pares), ahora = distancias(otras, puntos, pares).map(d => d * tamano);
+    let suma = 0, pesos = 0, sobra = 0; // lo que ya no concordaba con el resto cuenta poco
+    for (let q = 0; q < antes.length; q++) {
+      const w = 1 / (1 + (antes[q] / 1.5) ** 2);
+      suma += w * antes[q] ** 2;
+      pesos += w;
+      sobra += w * (ahora[q] ** 2 - antes[q] ** 2);
+    }
+    // Fijar del todo el giro y el tamaño le quita dos incógnitas a cada foto. Si eran error, el desajuste crece como
+    // mucho en dos veces el de medir un punto en una dirección; aquí quedan a medio fijar, así que se tolera una vez.
+    // Con el teléfono fijo, en cientos de láminas inventadas nunca pasó de 0,9; vuelto a montar, llega a miles
+    if (sobra / (suma / pesos / 2) > ms.length) return false;
+    const suyas = ms.map(() => [[], []]); // en el total no se notarían unas pocas fotos mal puestas
+    for (let q = 0; q < antes.length; q++) {
+      for (const k of pares[puntos[q * POR_PUNTO]]) {
+        suyas[k][0].push(antes[q]);
+        suyas[k][1].push(ahora[q]);
+      }
+    }
+    return suyas.every(([a, b]) => a.length < 4 || enMedio(b) < Math.max(enMedio(a) * 1.6, enMedio(a) + 0.8));
+  }
+
+  /** Lleva unos puntos a otros con un solo corrimiento, giro y tamaño: los que mejor cuadran. L: [{ x, y, u, v, w }],
+      de (x, y) a (u, v), y cuánto cuenta cada uno. Devuelve la función que los lleva. */
+  function semejanza(L) {
+    const total = L.reduce((s, q) => s + q.w, 0), medio = k => L.reduce((s, q) => s + q.w * q[k], 0) / total;
+    const [mx, my, mu, mv] = ['x', 'y', 'u', 'v'].map(medio);
+    let a = 0, b = 0, t = 0;
+    for (const q of L) {
+      const x = q.x - mx, y = q.y - my, u = q.u - mu, v = q.v - mv;
+      a += q.w * (x * u + y * v);
+      b += q.w * (x * v - y * u);
+      t += q.w * (x * x + y * y);
+    }
+    [a, b] = t > 0 ? [a / t, b / t] : [1, 0];
+    return (x, y) => [mu + a * (x - mx) - b * (y - my), mv + b * (x - mx) + a * (y - my)];
+  }
+
+  /** Dónde queda un lugar del lienzo cuando las fotos cambian de sitio: se mueve con las que tiene más cerca. Así una
+      etiqueta sigue señalando la misma célula. antes, ahora: de cada foto, su centro en el lienzo: [id, x, y]. */
+  function mudanza(antes, ahora) {
+    const nuevas = new Map(ahora.map(([id, x, y]) => [id, [x, y]])), L = [];
+    for (const [id, x, y] of antes) if (nuevas.has(id)) L.push({ x, y, u: nuevas.get(id)[0], v: nuevas.get(id)[1] });
+    return (x, y) => {
+      if (!L.length) return [x, y];
+      const cerca = L.map(q => ({ ...q, d: Math.hypot(q.x - x, q.y - y) })).sort((p, q) => p.d - q.d).slice(0, 5);
+      return semejanza(cerca.map(q => ({ ...q, w: 1 / (100 + q.d) ** 3 })))(x, y);
+    };
   }
 
   /** Los puntos llegan por grupos y en cualquier orden de parejas; aquí quedan en su orden. Importa: sumar lo
@@ -476,21 +585,21 @@ Opitascopio.union = (() => {
 
   /** Corrige posiciones, giros y lente, a partir de lo que ya sabe cada foto. Quien llama decide si las
       cuentas se hacen aquí mismo (dando las fotos en gris) o repartidas: medir(pares, ms, alcance) busca los
-      puntos iguales y afina(ms, puntos, pares) corrige con ellos. El resultado es el mismo. */
+      puntos iguales y afinar(ms, puntos, pares) corrige con ellos. El resultado es el mismo. */
   async function geometria(fotos, como) {
     const grises = Array.isArray(como) ? como : null;
     const aqui = (pares, ms, alcance) => Float64Array.from(pares.flatMap(([i, j], n) => (
       puntosDePar(i, j, ms, grises, alcance).flatMap(p => [n, p.px, p.py, p.qx, p.qy, p.v]))));
-    const medir = grises ? aqui : como.medir;
+    const medir = grises ? aqui : como.medir, corregir = grises ? afinar : como.afinar;
     let ms = fotos.map(matriz), antes = null, puntos = [];
     const pares = emparejar(fotos);
     for (const alcance of [14, 6]) {
       puntos = await medir(pares, ms, alcance);
       antes ??= desajuste(ms, puntos, pares);
       if (puntos.length < 6 * POR_PUNTO) break; // muy poco en común: se dejan como estaban
-      ms = await (grises ? afinar : como.afinar)(ms, puntos, pares);
+      ms = await corregir(ms, puntos, pares);
     }
-    return { ms, forma: ms.at(-1).f, pares, antes, despues: desajuste(ms, puntos, pares) };
+    return { ms, forma: ms.at(-1).f, pares, puntos, antes, despues: desajuste(ms, puntos, pares) };
   }
 
   /* ---------- 2. luz y color ---------- */
@@ -877,5 +986,6 @@ Opitascopio.union = (() => {
   return {
     F, G, C, geometria, puntosDePar, enOrden, afinar, luz, empacarColor, prepararLuz, luzDeCanal, completar,
     preparar, sumar, terminar, reducir, resolver, Sistema, Ecuaciones, Puntos, Brillos,
+    MUCHAS, quitarCurva, desajuste, semejanza, mudanza,
   };
 })();

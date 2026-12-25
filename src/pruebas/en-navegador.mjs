@@ -28,6 +28,22 @@ async function paseo({ sinObreros = false } = {}) {
   return { fallas: mal || errores.length ? 1 : 0, texto, detalles: errores.map(error => ({ nombre: 'aviso', error })) };
 }
 
+/** La pantalla que endereza una lámina enorme. */
+async function curva() {
+  const p = await abrir('?bolsillo', { telefono: true });
+  await p.hasta('globalThis.Opitascopio?.app?.E?.actual', 90);
+  for (const f of ['lamina-grande', 'curva']) {
+    await p.evaluar(`${readFileSync(join(RAIZ, 'pruebas', `${f}.js`), 'utf8')};0`);
+  }
+  await p.evaluar('probarCurva();0');
+  await p.hasta('window.RES?.fin', 300);
+  const r = await p.evaluar('RES'), errores = [...r.errores, ...p.errores].filter(e => !/Unir|QuotaExceeded/.test(e));
+  p.cerrar();
+  const mal = r.fallo ?? (r.bien ? '' : `se quedó en «${r.ahora}»`);
+  const texto = `${mal || errores.length ? '✖' : '✔'} ${r.pasos.length} pasos: ${r.pasos.join(', ')}${mal ? `\n  ${mal}` : ''}`;
+  return { fallas: mal || errores.length ? 1 : 0, texto, detalles: errores.map(error => ({ nombre: 'aviso', error })) };
+}
+
 /** Un video grabado con el microscopio simulado: se arma entero y, otra vez, saliendo a la mitad. */
 async function video() {
   const p = await abrir('?simulada&inclinado'); // sin &fondo: esa opción pone la cámara en lugar del video
@@ -52,6 +68,7 @@ const TODO = {
   'Paseo por la app': () => paseo(),
   'Paseo por la app, sin obreros': () => paseo({ sinObreros: true }),
   'Desde un video': video,
+  'Enderezar una lámina enorme': curva,
 };
 const solo = process.argv[2]; // el comienzo de un nombre, para correr solo esa
 let fallas = 0;

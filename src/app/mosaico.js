@@ -66,6 +66,7 @@ Opitascopio.mosaico = (() => {
       this.pintando = null;
       this.final = null;
       this.union = null;
+      this.medido = null; // de una unión enorme, lo que hace falta para enderezarla
       Ob.fuente(this.nombre, n => this.comprimida(n));
     }
 
@@ -164,13 +165,37 @@ Opitascopio.mosaico = (() => {
 
     /** avance(parte, fracción): 0 medir, 1 luz, 2 armar y guardar. guardar(nivel, clave, png): qué hacer con
         cada cuadro terminado; sin él se quedan en la memoria. hay: números de las fotos que de verdad están.
-        fuera: cuántas se dejaron ya por no poderse leer. Devuelve la pirámide del lienzo, o null si se
-        canceló. */
+        fuera: cuántas se dejaron ya por no poderse leer. derecha: enderezarla, si los puntos lo permiten (ver
+        U.quitarCurva). medido: lo de la última unión, para cambiar de forma sin medir otra vez. Devuelve la
+        pirámide del lienzo, o null si se canceló. */
     async unir(todas, opciones = {}) {
-      const { avance = () => {}, sigue = () => true, guardar = null, leerCuadro = null } = opciones;
-      const { hay = null, fuera = 0 } = opciones;
-      const fotos = hay ? todas.filter(f => hay.has(f.id) || this.im.has(f.id)) : [...todas];
+      const { hay = null, fuera = 0, derecha = false, medido = null, sigue = () => true } = opciones;
+      const estan = hay ? todas.filter(f => hay.has(f.id) || this.im.has(f.id)) : [...todas];
+      const fotos = medido?.fotos ?? estan;
       if (!fotos.length) return null;
+      try {
+        const m = medido ?? await this.medir(fotos, opciones);
+        // solo hace falta después si es enorme: guardarlo ocupa unos 10 KB por foto
+        this.medido = fotos.length > U.MUCHAS ? m : null;
+        const otra = derecha ? await this.sinCurva(sigue, m) : null, si = Boolean(otra?.encaja);
+        const S = await this.hacer(m, si ? otra : m.geo, opciones);
+        Object.assign(this.union, { derecha: si, faltan: medido?.faltan ?? fuera + todas.length - fotos.length });
+        m.faltan = this.union.faltan;
+        return S;
+      } catch (e) {
+        if (e.cancelada) return null;
+        if (e.danadas) { // sin las que no se pueden leer: mejor una lámina con un hueco que ninguna
+          const malas = new Set(e.danadas.map(i => fotos[i].id)), buenas = fotos.filter(f => !malas.has(f.id));
+          return this.unir(buenas, { ...opciones, hay: null, fuera: fuera + todas.length - buenas.length });
+        }
+        throw e;
+      } finally {
+        Ob.todos('acabar', null).catch(() => {});
+      }
+    }
+
+    /** Dónde va cada foto, y sus colores en pequeño: tres listas, con todas las fotos seguidas. */
+    async medir(fotos, { avance = () => {}, sigue = () => true }) {
       // tres encargos por obrero, o más: el que termina antes ayuda a otro, y nadie espera al más lento
       const justo = Math.ceil(fotos.length / (Ob.cuantos() * 3)), [min, max] = POR_TROZO, encargos = [];
       const cuantas = Math.max(min, Math.min(max, justo)), lugar = new Map();
@@ -206,41 +231,46 @@ Opitascopio.mosaico = (() => {
         return U.enOrden(partes, pares.length);
       };
       const afinar = (ms, puntos, pares) => this.pedir('afinar', { ms, pares, puntos }, {}, sigue);
+      const geo = await U.geometria(fotos, { medir, afinar });
+      avance(0, 1);
+      return { fotos, geo, colores };
+    }
 
-      try {
-        const geo = await U.geometria(fotos, { medir, afinar });
-        avance(0, 1);
-        const pocas = fotos.map(({ id, tej, nz, fija }) => ({ id, tej, nz, fija }));
-        const luz = { ms: geo.ms, pares: geo.pares, verde: colores[1], fotos: pocas };
-        const canales = U.completar(await Promise.all(colores.map(color => (
-          this.pedir('luz', { ...luz, color }, {}, sigue)))));
-        colores.length = 0;
-        avance(1, 1);
-        const obra = { lam: this.nombre, fotos: pocas, geo: { ms: geo.ms }, canales };
-        const partes = U.preparar(pocas, geo, canales).map(q => q.caja);
-        const S = await this.armar(partes, obra, { avance: p => avance(2, p), sigue, guardar, leerCuadro });
-        const lado = (i, fn) => partes.reduce((a, c) => fn(a, c[i]), partes[0][i]);
-        this.union = {
-          marco: [lado(0, Math.min), lado(1, Math.min), lado(2, Math.max), lado(3, Math.max)],
-          forma: geo.forma, antes: geo.antes, despues: geo.despues,
-          brillos: canales.map(c => Array.from(c.brillo)),
-          fotos: fotos.map((f, n) => ({ id: f.id, ...geo.ms[n] })),
-          faltan: fuera + todas.length - fotos.length,
-        };
-        this.final?.vaciar();
-        return (this.final = S);
-      } catch (e) {
-        if (e.cancelada) return null;
-        if (e.danadas) { // sin las que no se pueden leer: mejor una lámina con un hueco que ninguna
-          const malas = new Set(e.danadas.map(i => fotos[i].id));
-          const buenas = fotos.filter(f => !malas.has(f.id));
-          const otra = { avance, sigue, guardar, leerCuadro, fuera: fuera + todas.length - buenas.length };
-          return this.unir(buenas, otra);
-        }
-        throw e;
-      } finally {
-        Ob.todos('acabar', null).catch(() => {});
+    /** Cómo quedaría sin la curva que se acumula en una lámina enorme. Se calcula una sola vez. */
+    async sinCurva(sigue = () => true, m = this.medido) {
+      const corregir = (ms, puntos, pares, comun) => this.pedir('afinar', { ms, pares, puntos, comun }, {}, sigue);
+      if (!m.otra) {
+        const { ms, encaja } = await U.quitarCurva(m.geo, corregir), { puntos, pares } = m.geo;
+        m.otra = { ...m.geo, ms, encaja, forma: ms.at(-1).f, despues: U.desajuste(ms, puntos, pares) };
       }
+      return m.otra;
+    }
+
+    /** Iguala la luz y arma el lienzo con las fotos en el lugar que dice geo. */
+    async hacer({ fotos, colores }, geo, { avance = () => {}, sigue = () => true, guardar = null, leerCuadro = null }) {
+      const pocas = fotos.map(({ id, tej, nz, fija }) => ({ id, tej, nz, fija }));
+      const luz = { ms: geo.ms, pares: geo.pares, verde: colores[1], fotos: pocas };
+      const canales = U.completar(await Promise.all(colores.map(color => (
+        this.pedir('luz', { ...luz, color }, {}, sigue)))));
+      if (!this.medido) colores.length = 0;
+      avance(1, 1);
+      const obra = { lam: this.nombre, fotos: pocas, geo: { ms: geo.ms }, canales };
+      const partes = U.preparar(pocas, geo, canales).map(q => q.caja);
+      const S = await this.armar(partes, obra, { avance: p => avance(2, p), sigue, guardar, leerCuadro });
+      const lado = (i, fn) => partes.reduce((a, c) => fn(a, c[i]), partes[0][i]);
+      this.union = {
+        marco: [lado(0, Math.min), lado(1, Math.min), lado(2, Math.max), lado(3, Math.max)],
+        forma: geo.forma, antes: geo.antes, despues: geo.despues,
+        brillos: canales.map(c => Array.from(c.brillo)),
+        fotos: fotos.map((f, n) => ({ id: f.id, ...geo.ms[n] })),
+      };
+      this.final?.vaciar();
+      return (this.final = S);
+    }
+
+    /** Cuando ya se decidió qué forma tiene la lámina, lo que se midió no hace falta. */
+    soltarMedido() {
+      this.medido = null;
     }
 
     async pedir(tarea, datos, como, sigue) {
@@ -322,6 +352,7 @@ Opitascopio.mosaico = (() => {
 
     vaciar() {
       Ob.olvidar(this.nombre);
+      this.soltarMedido();
       this.vivo.vaciar();
       this.final?.vaciar();
       this.im.clear();

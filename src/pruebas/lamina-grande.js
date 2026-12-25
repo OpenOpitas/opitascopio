@@ -48,9 +48,18 @@ globalThis.crearLaminaGrande = (opciones = {}) => {
     return m;
   }
 
-  /** Lo que ve la cámara en un lugar. poner(k, r, g, b) recibe cada píxel. */
+  function girado(m, { giro = 0, tam = 0 }) {
+    if (!giro && !tam) return m;
+    const c = Math.cos(giro) * (1 + tam), s = Math.sin(giro) * (1 + tam);
+    return {
+      x: m.x.map((x, k) => c * x - s * m.y[k]), y: m.y.map((y, k) => s * m.x[k] + c * y), sombra: m.sombra,
+    };
+  }
+
+  /** Lo que ve la cámara en un lugar. poner(k, r, g, b) recibe cada píxel. lugar.giro y lugar.tam, si se dan: el
+      teléfono girado, y más cerca o más lejos, como en la mano. */
   function mirar(lugar, n, brillo, ruido, poner) {
-    const m = mapa(n), ox = lugar.x / GRANO + 200, oy = lugar.y / GRANO + 200;
+    const m = girado(mapa(n), lugar), ox = lugar.x / GRANO + 200, oy = lugar.y / GRANO + 200;
     let q = (Math.round(lugar.x) * 7919 + Math.round(lugar.y) * 104729 + n) >>> 0;
     for (let k = 0; k < n * n; k++) {
       const X = ox + m.x[k], Y = oy + m.y[k], i = X | 0, j = Y | 0, p = X - i, t = Y - j, a = j * W + i;

@@ -18,6 +18,13 @@ Opitascopio.visor = (() => {
     };
   }
 
+  /** Una lámina enderezada recuerda dónde quedó cada foto: puede ser lejos de donde se colocó al escanear. */
+  function enSuLugar(l, fotos) {
+    if (!l.derecha || !l.lugares) return fotos;
+    const { ids, pos } = l.lugares, cual = new Map(Array.from(ids, (id, i) => [id, i * 2]));
+    return fotos.map(f => (cual.has(f.id) ? { ...f, gx: pos[cual.get(f.id)], gy: pos[cual.get(f.id) + 1] } : f));
+  }
+
   /** De dónde salen los píxeles de una lámina: ejemplo dibujado, lienzo unido o escaneo a medias.
       dibujar() pinta al instante lo que hay a la mano, para la pantalla; pintar() espera y pinta todo a tamaño real,
       para exportar. detalles() trae lo que se sabe de cada foto. */
@@ -26,7 +33,7 @@ Opitascopio.visor = (() => {
     const S = Se.S?.l === l ? Se.S : null, fotos = S ? S.motor.fotos : l.motorD?.fotos ?? [];
     const base = {
       marco: l.marco || Opitascopio.plan.marco(fotos), upp: l.upp || S?.motor.upp || l.motorD?.upp, marcas: [], fotos,
-      detalles: async () => (S ? S.motor.fotos : Al.resumen(l)),
+      detalles: async () => enSuLugar(l, S ? S.motor.fotos : await Al.resumen(l)),
     };
     const de = (T, soltar) => ({
       ...base, lienzo: T.hay ? T : null, // unida: se puede exportar a tamaño real

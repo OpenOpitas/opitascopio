@@ -4,7 +4,8 @@
 //   node src/pruebas/comparar.mjs --fotos 1000          (solo esta)
 // Dice cuánto tarda, cuánta memoria usa y cuánto escribe cada una y, con las huellas, si el resultado es idéntico: las
 // posiciones, los bytes de las fotos guardadas y todos los píxeles de la lámina final.
-// Opciones: --freno 4 (como un teléfono más lento), --semilla 7, --minutos 10, --json fichero
+// Opciones: --freno 4 (como un teléfono más lento), --semilla 7, --minutos 10, --json fichero, --derecha (con más de 200
+// fotos, además la endereza y la vuelve a dejar como estaba)
 import { existsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { cpus } from 'node:os';
@@ -19,7 +20,8 @@ if (otra && !existsSync(join(otra, 'nucleo', 'motor.js'))) throw new Error('Falt
 const NUESTRAS = ['pruebas/rendimiento.html', 'pruebas/lamina-grande.js']; // el banco es el mismo para las dos
 
 async function medir(carpeta) {
-  const p = await abrir(`pruebas/rendimiento.html?fotos=${fotos}&semilla=${semilla}&perdido&reabrir`, {
+  const mas = process.argv.includes('--derecha') ? '&derecha' : '';
+  const p = await abrir(`pruebas/rendimiento.html?fotos=${fotos}&semilla=${semilla}&perdido&reabrir${mas}`, {
     carpeta, propias: NUESTRAS, freno,
   });
   try {
@@ -44,6 +46,7 @@ const MEDIDAS = {
   teselasVivas: ['Cuadros del lienzo en memoria', ''], perdido: ['Buscar el lugar perdido', 'ms'],
   unirMs: ['Unir y guardar la lámina', 'ms'], reabrir: ['Volver a abrir la lámina', 'ms'],
   reabrirTodo: ['Volver a verla entera', 'ms'], leerLista: ['Leer la lista de láminas', 'ms'],
+  enderezarMs: ['Enderezarla y guardar', 'ms'],
 };
 
 const antes = otra && await medir(otra), ahora = await medir(RAIZ);
@@ -61,6 +64,7 @@ if (antes) {
 const fila = (a, b, c, d) => console.log(`${a.padEnd(34)}${b.padStart(12)}${c.padStart(12)}${d.padStart(10)}`);
 fila('', antes ? 'otra' : '', 'esta', antes ? 'mejora' : '');
 for (const [k, [t, u]] of Object.entries(MEDIDAS)) {
+  if (k === 'enderezarMs' && !ahora[k]) continue;
   const a = antes?.[k], b = ahora[k], veces = a && b ? `${(a / b).toFixed(1)}×` : '';
   fila(`${t}${u ? `, ${u}` : ''}`, a == null ? '' : String(a), b == null ? '?' : String(b), veces);
 }
@@ -69,6 +73,9 @@ console.log('\nContra el lugar verdadero de cada foto, en píxeles de los 640 qu
 for (const [t, r] of [['otra', antes], ['esta', ahora]]) {
   if (r?.alEscanear) console.log(`  ${t}, al escanear: ${contra(r.alEscanear)}`);
   if (r?.alUnir) console.log(`  ${t}, ya unida:    ${contra(r.alUnir)}`);
+  if (!r?.alEnderezar) continue;
+  console.log(`  ${t}, enderezada:  ${contra(r.alEnderezar)}. ${r.encaja ? 'Encaja' : 'No encaja: se dejó como estaba'}`);
+  console.log(`  ${t}, al volver a como estaba: ${r.huellaAlVolver === r.huellaUnion ? 'IDÉNTICA' : 'DISTINTA'} a la primera`);
 }
 if (op('json')) writeFileSync(op('json'), JSON.stringify({ fotos, equipo: nombre, antes, ahora }, null, 1));
 const mal = ahora.error || antes && Object.keys(HUELLAS).some(k => antes[k] && antes[k] !== ahora[k]);

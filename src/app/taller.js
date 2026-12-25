@@ -171,8 +171,8 @@ Opitascopio.taller = (() => {
       return { salida, pasar: [salida.puntos.buffer, ...colores.map(c => c.buffer)] };
     }
 
-    async afinar({ ms, pares, puntos }) {
-      return { salida: U.afinar(ms, puntos, pares) };
+    async afinar({ ms, pares, puntos, comun }) {
+      return { salida: U.afinar(ms, puntos, pares, comun) };
     }
 
     /** El brillo y la sombra de un color. verde: con él se sabe dónde hay vidrio. */

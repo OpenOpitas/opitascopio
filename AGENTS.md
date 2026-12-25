@@ -40,6 +40,7 @@ Para continuar este proyecto, sea quien sea y con las herramientas que sea, con 
 | `src/app/organizar.js` | Encuentra dónde va cada foto suelta: pocas, todas con todas; muchas, solo las que se parecen |
 | `src/app/sesion.js` | Une una lámina guardada con el motor, el lienzo y la cámara: abrir, guardar, reintentar, papelera |
 | `src/app/almacen.js` | Lo que se escribe en el teléfono. Explica al comienzo cómo queda guardado |
+| `src/app/curva.js` | Láminas enormes: muestra si quedaron curvadas y pregunta si enderezarlas |
 | `src/app/mosaico.js`, `teselas.js` | El lienzo por cuadros: mientras se escanea, y ya unido en varios tamaños |
 | `src/app/taller.js`, `obrero.js`, `obreros.js` | Los trabajos pesados, quién los hace y cómo se reparten |
 | `src/app/espacio.js` | Cuánto ocupa todo, si el teléfono puede borrarlo y qué se puede liberar |

@@ -414,12 +414,13 @@ Opitascopio.almacen = (() => {
 
   /** La lámina pasa a mostrar un lienzo nuevo. Es el momento delicado: se pide que quede escrito de
       verdad. */
-  function cambiarLienzo(l, campos) {
+  function cambiarLienzo(l, campos, mudar = null) {
     return enFila(l.id, async () => {
       comprobarLleno();
       const r = ficha({ ...l, ...campos });
       const escrita = await transaccion(['laminas'], 'readwrite', async t => {
         const nueva = await revisar(t, l, r);
+        if (mudar) Object.assign(nueva, mudar(nueva)); // sobre lo que hay escrito: pudo anotarse en otra ventana
         await t.laminas.poner(nueva);
         return nueva;
       }, { firme: true });

@@ -134,6 +134,14 @@ test('las ecuaciones de la unión dan lo mismo sin escribirlas completas', () =>
       P.ij.set([i * 4, ((i + 1 + Math.floor(azar() * (fotos - 1))) % fotos) * 4], q * 2);
     }
     comparar(P, fotos * 4 + 3, 'posición');
+    const S = new Puntos(500, fotos, fotos * 2); // lo mismo, sabiendo algo del giro y el tamaño de cada foto
+    S.c.set(P.c);
+    S.ij.set(P.ij);
+    S.cual.forEach((_, q) => {
+      S.cual[q] = Math.floor(q / 2) * 4 + 2 + (q % 2);
+      S.por[q] = suelto() * 9;
+    });
+    comparar(S, fotos * 4 + 3, 'posición con el giro común');
     const M = { i: Int32Array.from({ length: 700 }, alguna), j: Int32Array.from({ length: 700 }, alguna) };
     M.d = Float64Array.from({ length: 4900 }, suelto);
     const B = new Brillos(fotos, M, 900);
@@ -141,6 +149,63 @@ test('las ecuaciones de la unión dan lo mismo sin escribirlas completas', () =>
     for (let q = 0; q < 700; q++) if (azar() > 0.2) B.par(q, suelto());
     comparar(B, fotos + 8, 'brillo');
   }
+});
+
+/** Una lámina grande que llega doblada del escaneo: cada foto bien con sus vecinas, y el conjunto curvado. giro(k): cómo
+    estaba el teléfono al tomar la foto k. Devuelve la unión de siempre y la enderezada, contra la verdad. */
+async function unirDoblada(giro, { n = 300, columnas = 20, curva = 0.03 / 8000 } = {}) {
+  const azar = crearAzar(7), suelto = d => (azar() - 0.5) * 2 * d;
+  const V = Array.from({ length: n }, (_, k) => {
+    const fila = Math.floor(k / columnas), x = fila % 2 ? columnas - 1 - (k % columnas) : k % columnas;
+    return { x: x * 420, y: fila * 420, g: giro(k, n) };
+  });
+  const fotos = V.map(({ x, y, g }, k) => ({
+    id: k + 1, isla: 1, gx: x - curva * x * y + suelto(3), gy: y + (curva * x * x) / 2 + suelto(3),
+    ang: g + curva * x, esc: -curva * y, forma: [0, 0, 0],
+  }));
+  const enFoto = (v, X, Y) => {
+    const c = Math.cos(-v.g), s = Math.sin(-v.g), x = X - v.x, y = Y - v.y;
+    return [c * x - s * y + suelto(1.2), s * x + c * y + suelto(1.2)];
+  };
+  const medir = async pares => Float64Array.from(pares.flatMap(([i, j], k) => Array.from({ length: 14 }, () => {
+    const X = (V[i].x + V[j].x) / 2 + suelto(100), Y = (V[i].y + V[j].y) / 2 + suelto(100);
+    return [k, ...enFoto(V[i], X, Y), ...enFoto(V[j], X, Y), 0.9];
+  }).flat()));
+  const geo = await union.geometria(fotos, { medir, afinar: union.afinar });
+  const otra = await union.quitarCurva(geo, union.afinar);
+  const contra = ms => globalThis.contraLaVerdad(ms.map((m, k) => ({ x: m.x, y: m.y, u: V[k].x, v: V[k].y }))).peor;
+  return { V, fotos, geo, otra, siempre: contra(geo.ms), derecha: contra(otra.ms) };
+}
+
+test('una lámina enorme se endereza si el teléfono estuvo fijo o tembló un poco', async () => {
+  const azar = crearAzar(3), temblor = Array.from({ length: 300 }, () => (azar() - 0.5) * 0.004);
+  for (const [que, giro] of [['fijo', () => 0], ['con temblor', k => temblor[k]]]) {
+    const { otra, siempre, derecha } = await unirDoblada(giro);
+    assert.ok(siempre > 15, `${que}: tenía que llegar curvada, y la peor queda a ${siempre}`);
+    assert.ok(otra.encaja, `${que}: tenía que encajar`);
+    assert.ok(derecha < 3, `${que}: la peor pasó de ${siempre} a ${derecha}`);
+  }
+});
+
+test('si el teléfono se volvió a montar a la mitad, la lámina enderezada no encaja', async () => {
+  const { otra } = await unirDoblada((k, n) => (k > n / 2 ? 0.06 : 0));
+  assert.ok(!otra.encaja, 'no debía ofrecerla');
+});
+
+test('lo que se anotó sigue señalando el mismo lugar cuando la lámina cambia de forma', async () => {
+  const { V, fotos, geo, otra } = await unirDoblada(() => 0), azar = crearAzar(5);
+  const lugares = ms => ms.map((m, k) => [fotos[k].id, m.x, m.y]);
+  const ida = union.mudanza(lugares(geo.ms), lugares(otra.ms)), vuelta = union.mudanza(lugares(otra.ms), lugares(geo.ms));
+  let corrida = 0;
+  for (let q = 0; q < 200; q++) { // un punto cualquiera de una foto cualquiera, visto en las dos formas
+    const k = Math.floor(azar() * V.length), [px, py] = [azar(), azar()].map(v => (v - 0.5) * 400);
+    const en = m => [m.x + m.a * px + m.b * py, m.y + m.c * px + m.d * py], [x, y] = en(geo.ms[k]), [u, v] = en(otra.ms[k]);
+    const [a, b] = ida(x, y), [c, d] = vuelta(a, b);
+    assert.ok(Math.hypot(a - u, b - v) < 4, `en la foto ${k + 1} se apartó ${Math.hypot(a - u, b - v).toFixed(1)} píxeles`);
+    assert.ok(Math.hypot(c - x, d - y) < 1, `ida y vuelta: ${Math.hypot(c - x, d - y).toFixed(2)}`);
+    corrida = Math.max(corrida, Math.hypot(u - x, v - y));
+  }
+  assert.ok(corrida > 15, `la prueba no movió nada: ${corrida}`);
 });
 
 test('un color quemado se deduce igual que comparando con todas las fotos cada vez', () => {

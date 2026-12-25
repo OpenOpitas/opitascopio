@@ -11,7 +11,8 @@
   unión. Las huellas cambian si cambia un solo píxel, así que sirven para comparar dos versiones: posiciones de las
   fotos, fotos guardadas y lámina final leída otra vez del almacenamiento. Funciona también con las versiones anteriores.
   Opciones: <code>?fotos=50&amp;semilla=7</code>, <code>&amp;sinunir</code>, <code>&amp;perdido</code>,
-  <code>&amp;reabrir</code>, <code>&amp;sinobreros</code>.</p>
+  <code>&amp;reabrir</code>, <code>&amp;sinobreros</code>, <code>&amp;derecha</code>: con más de 200 fotos, además la
+  endereza y vuelve a dejarla como estaba.</p>
 <pre id="salida" role="status"></pre>
 <div id="app" hidden></div>
 <div id="aviso" hidden></div>
@@ -195,6 +196,11 @@ async function unirYGuardar({ l, motor, mos, leer }, salida) {
   salida.teselas = claves.length;
   salida.desajuste = +mos.union.despues.mitad.toFixed(3);
   salida.lienzoMB = +((escrito - antes) / 1e6).toFixed(1);
+  salida.huellaUnion = await huellaLienzo(claves, traer);
+}
+
+/** Una huella de todos los píxeles del lienzo, leídos otra vez del almacenamiento. */
+async function huellaLienzo(claves, traer) {
   let h = 2166136261;
   const cv = document.createElement('canvas'), c = cv.getContext('2d', { willReadFrequently: true });
   cv.width = cv.height = 512;
@@ -206,7 +212,24 @@ async function unirYGuardar({ l, motor, mos, leer }, salida) {
     h = huella(new TextEncoder().encode(k), h);
     h = huella(c.getImageData(0, 0, 512, 512).data, h);
   }
-  salida.huellaUnion = enHex(h);
+  return enHex(h);
+}
+
+/** Endereza la lámina ya unida y la vuelve a dejar como estaba: tiene que quedar idéntica. */
+async function enderezarYVolver({ l, motor, mos }, salida, aparte) {
+  const con = async (gen, derecha) => {
+    const nombre = (nivel, k) => Se.claveCuadro(gen, nivel, k), a = performance.now();
+    const T = await mos.unir(motor.fotos, {
+      derecha, medido: mos.medido, guardar: (nivel, k, b) => Al.guardarTesela(l.id, nombre(nivel, k), b),
+      leerCuadro: (nivel, k) => Al.leerTesela(l.id, nombre(nivel, k)),
+    });
+    return { ms: Math.round(performance.now() - a), traer: k => Al.leerTesela(l.id, nombre(0, k)), claves: T.claves };
+  };
+  const si = await con(2, true);
+  Object.assign(salida, { enderezarMs: si.ms, encaja: mos.union.derecha, alEnderezar: aparte(mos.union.fotos) });
+  salida.despuesDeEnderezar = +mos.union.despues.mitad.toFixed(3);
+  const no = await con(3, false);
+  salida.huellaAlVolver = await huellaLienzo(no.claves, no.traer);
 }
 
 /** Lo que ocupa la app, sin la lámina inventada, que con miles de fotos pesa más que todo lo demás. */
@@ -245,6 +268,7 @@ const tramo = (a, desde, hasta) => +mitad(a.slice(desde, hasta)).toFixed(2);
       await unirYGuardar(S, salida);
       salida.memoriaTrasUnirMB = memoria(lamina);
       salida.alUnir = aparte(mos.union.fotos);
+      if (p.has('derecha') && mos.medido) await enderezarYVolver(S, salida, aparte);
     }
     if (p.has('perdido')) { // cuánto cuesta cada cuadro mientras busca dónde está
       motor.perderse('perdido');

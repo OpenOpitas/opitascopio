@@ -58,6 +58,7 @@ const FICHEROS = [
   'app/entregar.js',
   'app/pantallas.js',
   'app/organizar.js',
+  'app/curva.js',
   'app/copias.js',
   'app/lamina-html.js',
   'app/exportar.js',

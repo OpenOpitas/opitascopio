@@ -147,9 +147,12 @@ Opitascopio.copias = (() => {
     const punto = q => Number.isFinite(q?.x) && Number.isFinite(q.y);
     const notas = (Array.isArray(l.notas) ? l.notas : []).filter(q => typeof q?.n === 'string' && punto(q));
     const medidas = (Array.isArray(l.medidas) ? l.medidas : []).filter(m => punto(m?.[0]) && punto(m[1]));
-    const { rev, gen, niveles, borrada, notasBorradas, ...resto } = l;
+    const { rev, gen, niveles, borrada, notasBorradas, derecha, lugares, ...resto } = l;
+    const cuantas = lugares?.ids instanceof Int32Array ? lugares.ids.length : 0; // sin esto no se puede volver atrás
+    const conLugares = derecha === true && cuantas > 0 && lugares.pos instanceof Float32Array
+      && lugares.pos.length === cuantas * 2 && lugares.pos.every(Number.isFinite);
     return {
-      ...resto, teselas, detalles, notas, medidas, padre: ID.test(l.padre ?? '') ? l.padre : undefined,
+      ...resto, ...(conLugares ? { derecha, lugares } : {}), teselas, detalles, notas, medidas, padre: ID.test(l.padre ?? '') ? l.padre : undefined,
       nombre: String(l.nombre ?? 'Lámina').slice(0, 60), tin: String(l.tin ?? 'Otra').slice(0, 30),
       apuntes: String(l.apuntes ?? '').slice(0, 2000),
       n: numero(l.n), fecha: numero(l.fecha, Date.now()), toca: numero(l.toca, Date.now()), demo: false,
@@ -246,6 +249,8 @@ Opitascopio.copias = (() => {
     const mias = new Map((mia?.motorD?.fotos ?? []).map(f => [f.id, f]));
     if (!mia || mias.size !== l.motorD.fotos.length) return false;
     if (l.lista && !mia.lista && l.toca > (mia.toca || 0)) return false; // la copia trae además el lienzo unido
+    // si solo una está enderezada, lo anotado en la otra caería en un lugar distinto
+    if (Boolean(l.derecha) !== Boolean(mia.derecha)) return false;
     const fotos = await fichasDe(l, dentro);
     return fotos.length === mias.size && fotos.every(f => {
       const m = mias.get(f.id);
