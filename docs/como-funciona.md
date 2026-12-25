@@ -61,7 +61,7 @@ La regla: **lo que cuesta una foto no puede depender de cuántas hay**. Así se 
 
 Todo eso cambió **cómo** se calcula, no **qué**: con las mismas imágenes, cada posición y cada píxel salen iguales a los de la versión 1.1.2. [rendimiento.md](rendimiento.md) explica cómo se comprueba.
 
-**Un límite conocido:** en láminas enormes la forma general se curva un poco. Cada foto encaja bien con sus vecinas, pero el error de cada una se va sumando de punta a punta: con mil fotos, alrededor del 0,6 %. Ver la idea «Enderezar láminas enormes» en [ideas.md](ideas.md).
+**Un límite conocido:** en láminas enormes la forma general se deforma un poco. Donde dos fotos se enciman coinciden bien, pero el error de cada una se va sumando de punta a punta: con mil fotos, alrededor del 0,6 %. Ver [rendimiento.md](rendimiento.md#contra-la-verdad) y la idea «Enderezar láminas enormes» en [ideas.md](ideas.md).
 
 Los «obreros» (`app/obrero.js`) son otros hilos del navegador. Si no los permite, por ejemplo al abrir la app con doble clic desde una carpeta, el mismo trabajo se hace en la página, de a poco, con el mismo resultado.
 

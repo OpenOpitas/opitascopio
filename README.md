@@ -112,7 +112,7 @@ La versión sin computador ya se ha usado en un iPhone y en un Android. Lo nuevo
 - **Las medidas en micras son aproximadas.** Todavía no se puede calibrar con una regla de microscopio.
 - Muchos navegadores, como Safari, no dejan controlar el foco de la cámara; por eso a veces pide mover la perilla pequeña.
 - Se ha probado con pocos microscopios. El tuyo puede comportarse distinto: [cuéntanoslo](CONTRIBUTING.md).
-- Con cientos de fotos, la forma general de la lámina se curva un poco: con mil, alrededor del 0,6 %. Cada foto sigue encajando con las de al lado.
+- Con cientos de fotos, la forma general de la lámina se deforma un poco: con mil, alrededor del 0,6 %. No se ven costuras.
 - No cubre fluorescencia, contraste de fases, polarización ni estereoscopios.
 
 ## Participar

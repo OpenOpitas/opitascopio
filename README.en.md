@@ -106,7 +106,7 @@ Details, and what is **not** proven, are in [docs/pruebas.md](docs/pruebas.md) (
 - **Measurements in microns are approximate.** Calibrating with a stage micrometer is not possible yet.
 - Many browsers, such as Safari, do not allow focus control, so the app sometimes asks you to turn the fine focus knob.
 - It has been tested with few microscopes. Yours may behave differently: [tell us](CONTRIBUTING.en.md).
-- With hundreds of photos, the overall shape of the slide bends slightly: about 0.6% with a thousand. Each photo still matches the ones next to it.
+- With hundreds of photos, the overall shape of the slide is slightly distorted: about 0.6% with a thousand. No seams are visible.
 - Fluorescence, phase contrast, polarisation and stereo microscopes are out of scope.
 
 ## Taking part

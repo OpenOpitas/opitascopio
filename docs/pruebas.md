@@ -99,9 +99,14 @@ La diferencia del video incluye el error de saber en qué instante exacto se tom
 
 | Láminas grandes inventadas, ya unidas | Error habitual | La peor foto | La peor, respecto de sus vecinas |
 |---|---|---|---|
-{{filas}}
+| 50 | 0,3 | 1,2 | 0,7 |
+| 100 | 3,5 | 10,1 | 3,6 |
+| 200 | 1,3 | 5,3 | 1,6 |
+| 500 | 22,9 | 65,9 | 10,4 |
+| 1 000 | 36,4 | 109 | 12,6 |
+| 2 500 | 41,1 | 402 | 47,5 |
 
-Con cientos de fotos la forma general se curva un poco, aunque cada foto encaja con las de al lado. Ver [rendimiento.md](rendimiento.md#contra-la-verdad).
+Con cientos de fotos la forma general se deforma un poco, aunque no se ven costuras. Ver [rendimiento.md](rendimiento.md#contra-la-verdad).
 
 El orden en que se corren las situaciones cambia algo los resultados: para comparar dos versiones hay que usar el mismo reparto en las dos.
 

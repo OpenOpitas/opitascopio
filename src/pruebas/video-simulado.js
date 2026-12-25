@@ -5,7 +5,8 @@
      await salirDelVideo({ columnas: 3, filas: 2 })
    Devuelve cuántas fotos colocó y cuánto se aparta cada una de su lugar verdadero. */
 
-/** Recorre una cuadrícula ida y vuelta. pausa y viaje: segundos quieto y en movimiento en cada paso. */
+/** Recorre una cuadrícula ida y vuelta. pausa y viaje: segundos quieto y en movimiento en cada paso. La mano avanza
+    con cada cuadro que se dibuja: en un equipo ocupado el video sale más largo, no a saltos. */
 window.grabarVideo = async ({ columnas = 4, filas = 3, paso = 250, pausa = 0.6, viaje = 1.2 } = {}) => {
   const { sim, mano, falso } = Opitascopio.camaraSimulada;
   const lugares = [];
@@ -19,19 +20,23 @@ window.grabarVideo = async ({ columnas = 4, filas = 3, paso = 250, pausa = 0.6, 
   const grabador = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 16e6 });
   const trozos = [];
   grabador.ondataavailable = e => trozos.push(e.data);
-  const inicio = performance.now(), total = 2 + lugares.length * (pausa + viaje);
-  mano.mover = () => {
-    const t = (performance.now() - inicio) / 1000, u = Math.max(0, t - 2) / (pausa + viaje);
+  const inicio = performance.now(), ahora = () => (performance.now() - inicio) / 1000;
+  const total = 2 + lugares.length * (pausa + viaje);
+  let reloj = 0;
+  mano.mover = (_, dt) => {
+    reloj += Math.min(dt, 0.045);
+    const u = Math.max(0, reloj - 2) / (pausa + viaje);
     const n = Math.min(lugares.length - 1, Math.floor(u)), sig = Math.min(lugares.length - 1, n + 1);
     const parte = Math.max(0, Math.min(1, ((u - n) * (pausa + viaje) - pausa) / viaje));
     const x = x0 + lugares[n][0] + (lugares[sig][0] - lugares[n][0]) * parte;
     const y = y0 + lugares[n][1] + (lugares[sig][1] - lugares[n][1]) * parte;
     sim.mover(x - sim.x, y - sim.y);
     sim.z = sim.plano(sim.x, sim.y);
-    verdad.push([t, sim.x, sim.y]);
+    verdad.push([ahora(), sim.x, sim.y]);
   };
   grabador.start(1000);
-  await new Promise(r => setTimeout(r, total * 1000));
+  while (reloj < total && ahora() < total * 8) await new Promise(r => setTimeout(r, 100));
+  const dura = ahora();
   const fin = new Promise(r => { grabador.onstop = r; });
   grabador.stop();
   await fin;
@@ -39,7 +44,7 @@ window.grabarVideo = async ({ columnas = 4, filas = 3, paso = 250, pausa = 0.6, 
   flujo.getTracks().forEach(p => p.stop());
   const nombre = `simulado.${tipo.includes('mp4') ? 'mp4' : 'webm'}`;
   const fichero = new File(trozos, nombre, { type: tipo.split(';')[0] });
-  return { fichero, verdad, total };
+  return { fichero, verdad, total: dura };
 };
 
 /** Empieza a armar la lámina, sale de la pantalla a la mitad y el video deja de responder: lo que ya estaba no se
