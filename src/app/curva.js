@@ -122,9 +122,13 @@ Opitascopio.curva = (() => {
     const caja = document.createElement('div');
     caja.id = 'curva';
     caja.setAttribute('role', 'status');
-    $('.cu', raiz).append(caja);
+    const cuerpo = $('.cu', raiz);
+    cuerpo.append(caja);
     E.salir = () => mos.soltarMedido();
-    const decir = (texto, boton = '') => { caja.innerHTML = `<div class="caja">${texto}${boton}</div>`; };
+    const decir = (texto, boton = '') => {
+      caja.innerHTML = `<div class="caja">${texto}${boton}</div>`;
+      cuerpo.scrollTo({ top: cuerpo.scrollHeight, behavior: quieto ? 'auto' : 'smooth' }); // en un teléfono queda abajo
+    };
     const hacer = (a, t) => `<button class="b s" data-a="${a}" style="width:100%;margin-top:12px">${t}</button>`;
 
     const derecha = () => {

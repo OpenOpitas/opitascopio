@@ -84,6 +84,8 @@ window.probarCurva = async () => {
     A.ir('unir');
     await hasta(() => $('[data-a=curvaVer]'), 'la oferta de enderezar');
     cierto(!l.derecha && !l.lugares, 'sin pedirlo, no debía cambiar nada');
+    const borde = (s, lado) => $(s).getBoundingClientRect()[lado];
+    await hasta(() => borde('[data-a=curvaVer]', 'bottom') <= borde('.pie', 'top'), 'el botón, sin tener que buscarlo', 5000);
     const primera = await cuadros(l), sinTocar = structuredClone(await enDisco(l.id));
     cierto(!('derecha' in sinTocar) && !('lugares' in sinTocar), 'la ficha debía quedar como en las demás láminas');
     paso('unida como siempre');
