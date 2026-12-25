@@ -88,7 +88,7 @@ Opitascopio.microscopioReal = (() => {
       m.imageSmoothingQuality = 'medium';
       m.drawImage(this.medio, 0, 0, N, N);
       const d = m.getImageData(0, 0, N, N).data;
-      const g = new Float32Array(N * N);
+      const g = (this.gris ??= new Float32Array(N * N));
       for (let i = 0; i < g.length; i++) g[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
       return g;
     }

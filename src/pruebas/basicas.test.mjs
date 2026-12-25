@@ -50,7 +50,9 @@ test('sin internet se guarda exactamente lo que pide la app', () => {
   const guardados = [...lista.matchAll(/'([^']+)'/g)].map(m => m[1]).filter(f => f !== './');
   const pedidos = [...leer('src/index.html').matchAll(/<(?:script src|link[^>]* href)="([^":#]+)"/g)].map(m => m[1]);
   const iconos = JSON.parse(leer('src/app.webmanifest')).icons.map(i => i.src);
-  assert.deepEqual([...new Set(guardados)].sort(), [...new Set([...pedidos, ...iconos])].sort());
+  // no los pide la página, sino app/obreros.js y app/sesion.js
+  const aparte = ['app/obrero.js', ...TODOS.filter(r => r.startsWith('src/app/ejemplos/')).map(r => r.slice(4))];
+  assert.deepEqual([...new Set(guardados)].sort(), [...new Set([...pedidos, ...iconos, ...aparte])].sort());
 });
 
 test('nada cierra una etiqueta script antes de tiempo al juntar la app en un solo HTML', () => {
@@ -77,7 +79,7 @@ test('la versión es la misma en todas partes', () => {
 
 test('no hay rutas de un computador, correos ni direcciones de red privadas', () => {
   const privado = /[A-Z]:\\+Users\\|\/(?:Users|home)\/[a-z]|[\w.+-]+@[\w-]+\.(?:com|org|net|co|es)\b|\b192\.168\.\d+\.\d+/i;
-  for (const ruta of TODOS.filter(r => !/\.png$/.test(r) && r !== 'LICENSE' && r !== 'src/pruebas/basicas.test.mjs')) {
+  for (const ruta of TODOS.filter(r => !/\.(png|jpg)$/.test(r) && r !== 'LICENSE' && r !== 'src/pruebas/basicas.test.mjs')) {
     assert.doesNotMatch(leer(ruta), privado, ruta);
   }
 });

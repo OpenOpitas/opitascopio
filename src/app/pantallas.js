@@ -20,26 +20,178 @@
       const T = [['Muchas fotos, una sola lámina', 'Mueve la muestra en tu microscopio. La app toma las fotos y las une en un lienzo que crece hacia donde tú vayas.'], ['Tu teléfono, un adaptador y tu microscopio', 'Sirve casi cualquier microscopio, con perillas o moviendo la lámina con el dedo. Funciona en iPhone y Android. Recomendamos iPhone: es donde más se ha probado.'], ['¿Ya sabes enfocar un microscopio?', 'Así decido cuánto ayudarte. Puedes cambiarlo en Ajustes. Esta app es para estudiar y enseñar, no para diagnosticar.']][i];
       raiz.innerHTML = `<section class="bv"><div class="cuadro">${i ? MICRO : '<canvas id="bvc"></canvas>'}</div><div class="tx"><h1>${T[0]}</h1><p class="dim">${T[1]}</p>${i ? '' : `<p class="dim pq" style="margin-top:10px">${Cr.nombre}, un proyecto de ${Cr.comunidad}</p>`}</div><div class="pts" aria-label="Paso ${i + 1} de 3">${[0, 1, 2].map(k => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div><div class="pie sin">${i < 2 ? '<button class="b" data-a="sig">Continuar</button><button class="b t" data-a="salta">Saltar</button>' : '<button class="b" data-a="modo" data-v="principiante">Todavía no, enséñame</button><button class="b s" data-a="modo" data-v="experto">Sí, ya sé</button>'}</div></section>`;
       E.acc.sig = () => ir('bienvenida', i + 1); E.acc.salta = () => ir('bienvenida', 2); E.acc.modo = b => { aj.modo = b.dataset.v; if (aj.modo === 'principiante') aj.voz = aj.voz || false; guardarAj(); ir('laminas'); }; const cv = $('#bvc'); if (!cv) return;
-      const im = Mu.miniatura('colon', 20, 1080), r = Tejido.azar(4), q = []; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) q.push({ x: 560 + x * 400, y: 230 + y * 400, dx: (r() - .5) * 2600, dy: (r() - .5) * 2600, g: (r() - .5) * 1.6 }); let t = 0;
-      animar(dt => { t += dt; const { c, w, h } = lienzo(cv), e = Math.max(w / 1560, h / 1640); c.fillStyle = '#fde7ef'; c.fillRect(0, 0, w, h); const u = t % 9; c.translate(w / 2, h / 2); c.scale(e, e); c.translate(-1360, -1030); q.forEach((f, k) => { let a = quieto ? 1 : lim((u - .3 - k * .16) / .9, 0, 1); if (!quieto && u > 8.2) a = lim(1 - (u - 8.2) / .7, 0, 1); a = 1 - (1 - a) ** 3; c.save(); c.translate(f.x + 200 + f.dx * (1 - a), f.y + 200 + f.dy * (1 - a)); c.rotate(f.g * (1 - a)); c.globalAlpha = .25 + .75 * a; c.drawImage(im, f.x * .3, f.y * .3, 120, 120, -200, -200, 401, 401); if (a < 1) { c.strokeStyle = '#fff'; c.lineWidth = 9; c.strokeRect(-200, -200, 400, 400); } c.restore(); }); });
+      let im = null; Se.ejemplo('colon', 20, 1080).then(q => { im = q; }); const r = Tejido.azar(4), q = []; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) q.push({ x: 560 + x * 400, y: 230 + y * 400, dx: (r() - .5) * 2600, dy: (r() - .5) * 2600, g: (r() - .5) * 1.6 }); let t = 0;
+      animar(dt => { t += dt; const { c, w, h } = lienzo(cv), e = Math.max(w / 1560, h / 1640); c.fillStyle = '#fde7ef'; c.fillRect(0, 0, w, h); if (!im) return; const u = t % 9; c.translate(w / 2, h / 2); c.scale(e, e); c.translate(-1360, -1030); q.forEach((f, k) => { let a = quieto ? 1 : lim((u - .3 - k * .16) / .9, 0, 1); if (!quieto && u > 8.2) a = lim(1 - (u - 8.2) / .7, 0, 1); a = 1 - (1 - a) ** 3; c.save(); c.translate(f.x + 200 + f.dx * (1 - a), f.y + 200 + f.dy * (1 - a)); c.rotate(f.g * (1 - a)); c.globalAlpha = .25 + .75 * a; c.drawImage(im, f.x * .3, f.y * .3, 120, 120, -200, -200, 401, 401); if (a < 1) { c.strokeStyle = '#fff'; c.lineWidth = 9; c.strokeRect(-200, -200, 400, 400); } c.restore(); }); });
     },
   };
 
   /* ---------- mis láminas ---------- */
+  /** Un detalle se abre desde su lámina. Si ella ya no está, o era un ejemplo, tiene que aparecer en la lista. */
+  const tieneMadre = l => Boolean(l.padre) && Se.visibles().some(p => p.id === l.padre);
+  const nuevasSinUnir = l => (l.lista && l.conf ? Math.max(0, l.n - l.conf.fotos) : 0);
+
+  function estado(l) {
+    const fotos = `<b>${plural(l.n, 'foto', 'fotos')}</b>`;
+    if (!l.lista) return `${fotos}${l.padre ? ', detalle a medias' : l.sinFuente ? ', sin unir' : ', lienzo abierto'}`;
+    const sueltas = nuevasSinUnir(l), detalles = l.detalles?.length;
+    if (sueltas) return `${fotos}, <b>${sueltas} sin unir</b>`;
+    return `${fotos} unidas${detalles ? `, ${plural(detalles, 'detalle', 'detalles')}` : ''}`;
+  }
+
+  function filaLamina(l) {
+    const accion = l.lista ? 'ver' : l.sinFuente ? 'unirla' : 'seguir';
+    const pie = l.demo ? '<span>Con etiquetas para estudiar</span><span class="va">Abrir</span>' : `<span>${estado(l)}</span>`;
+    const menu = l.demo ? '' : `<button class="ib mb" data-a="menu" data-id="${l.id}"
+      aria-label="Opciones de ${esc(l.nombre)}">${ic('puntos')}</button>`;
+    return `<div class="lam-f"><button class="lam" data-a="${accion}" data-id="${l.id}">${tarjeta(l)}
+      <span class="est">${pie}</span></button>${menu}</div>`;
+  }
+
+  /** Lo que coincide con la búsqueda: nombre, tinción, objetivo, apuntes o el nombre de una etiqueta. */
+  const sinTildes = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function coincide(l, texto) {
+    const donde = [l.nombre, l.tin, `${l.M}x`, l.apuntes, ...(l.notas ?? []).map(n => n.n)].map(sinTildes).join(' ');
+    return sinTildes(texto).split(/\s+/).every(p => donde.includes(p));
+  }
+
   P.laminas = {
-    n: 'Mis láminas', notas: [['Cada tarjeta es un portaobjetos', 'Etiqueta esmerilada y tejido en el vidrio. El color indica la tinción.'], ['Se guarda de verdad', 'Cada foto queda en el teléfono antes de darse por buena. Recarga la página y tu lienzo sigue ahí.'], ['Nada se esconde', 'Todos los lienzos a medias aparecen, también los detalles, con renombrar y borrar.']],
+    n: 'Mis láminas',
+    notas: [
+      ['Cada tarjeta es un portaobjetos', 'Etiqueta esmerilada y tejido en el vidrio. El color indica la tinción.'],
+      ['Se guarda sola', 'Cada foto queda en el teléfono, con su lugar, antes de darse por buena. Si algo se corta, sigues donde ibas.'],
+      ['Nada se esconde', 'Todos los lienzos a medias aparecen, también los detalles. Lo que borras espera 30 días en la papelera.']],
+    ver(buscado = '') {
+      const todas = Se.visibles(), buscar = todas.length > 5 || buscado;
+      const L = todas.filter(l => coincide(l, buscado)), cur = L.filter(l => !l.lista), ok = L.filter(l => l.lista && !tieneMadre(l));
+      const fav = [...ok.filter(l => l.favorita), ...ok.filter(l => !l.favorita)];
+      const vacia = `<div class="caja" style="margin-bottom:22px">${buscado
+        ? '<b>Ninguna lámina coincide.</b><br>Busca por nombre, tinción, objetivo o etiqueta.'
+        : '<b>Aún no tienes láminas propias.</b><br>Toca «Escanear» para hacer la primera, o abre un ejemplo.'}</div>`;
+      const enlace = (a, icono, titulo, nota) => `<button class="enl" ${a}>${ic(icono)}
+        <span><b>${titulo}</b><small>${nota}</small></span>${ic('ir')}</button>`;
+      const lista = () => `${cur.length ? `<div class="cont"><h2>Sigue donde quedaste</h2>${cur.map(filaLamina)
+        .join('<div style="height:16px"></div>')}</div>` : ''}
+        ${fav.length ? `<h2 class="t2">Terminadas</h2>${fav.map(filaLamina).join('')}` : ''}
+        ${!L.length && !Se.falla ? vacia : ''}`;
+      const borradas = Se.papelera().length;
+      raiz.innerHTML = `${noGuarda()}<header class="cab"><h1>Mis láminas<small class="version">Versión ${Cr.version}</small></h1>
+        ${aAjustes()}</header><div id="novedad"></div><div class="cu">
+        ${Se.falla ? `<p class="caja ojo" role="alert" style="margin-bottom:18px"><b>No pude leer tus láminas.</b><br>Siguen en el
+          teléfono: es un tropiezo al abrirlas.<br><button class="b s" data-a="relee" style="margin-top:10px">Volver a intentar</button></p>` : ''}
+        ${buscar ? `<input type="search" id="busca" value="${esc(buscado)}" placeholder="Buscar por nombre o etiqueta"
+          aria-label="Buscar láminas" style="margin-bottom:16px">` : ''}
+        <div id="lista">${lista()}</div>
+        ${enlace('data-a="ir" data-ir="video" style="border-top:1px solid var(--linea)"', 'cam', 'Escanear desde un video',
+    'Grábalo con la cámara normal y arma la lámina después')}
+        ${enlace('data-a="ir" data-ir="importar"', 'foto', 'Organizar fotos que ya tengo',
+    'En cualquier orden: la app encuentra dónde va cada una')}
+        ${borradas ? enlace('data-a="ir" data-ir="papelera"', 'basura', 'Papelera',
+    `${plural(borradas, 'lámina', 'láminas')}. Se pueden recuperar`) : ''}
+        <h2 class="t2" style="margin-top:26px">Ejemplos</h2>${Se.DEMOS.map(filaLamina).join('')}</div>${tabs('b')}`;
+      const de = b => [...Se.L, ...Se.DEMOS].find(l => l.id === b.dataset.id);
+      minis([...todas, ...Se.DEMOS]);
+      Opitascopio.instalar.pintar();
+      Opitascopio.bolsillo.recordar?.();
+      const campo = $('#busca');
+      if (campo) campo.oninput = () => {
+        clearTimeout(this.espera);
+        this.espera = setTimeout(() => {
+          if (!campo.isConnected) return;
+          this.ver(campo.value.trim());
+          const otro = $('#busca');
+          otro?.focus();
+          otro?.setSelectionRange(otro.value.length, otro.value.length);
+        }, 250);
+      };
+      E.acc.relee = async () => { await Se.cargar(); ir('laminas'); };
+      E.acc.seguir = b => { const l = de(b); ir(l.real && Se.S?.l !== l ? 'preparar' : 'escanear', l); };
+      E.acc.ver = b => ir('visor', de(b));
+      E.acc.unirla = b => unirSinMicroscopio(de(b));
+      E.acc.menu = b => menuLamina(de(b), b);
+    },
+  };
+
+  /** Une sin cámara ni microscopio: basta con las fotos guardadas. */
+  async function unirSinMicroscopio(l) {
+    cargando('Abriendo las fotos');
+    await Se.abrir(l, Se.fuenteQuieta(l));
+    ir('revisar');
+  }
+
+  function menuLamina(l, b) {
+    const antes = $('.men', raiz);
+    antes?.remove();
+    if (antes?.dataset.id === l.id) return;
+    const m = document.createElement('div'), boton = (a, icono, t) => `<button data-a="${a}">${ic(icono)}${t}</button>`;
+    m.className = 'men';
+    m.dataset.id = l.id;
+    m.innerHTML = [
+      l.n > 0 && (!l.lista || nuevasSinUnir(l)) ? boton('unirla2', 'capas', 'Unir ahora, sin microscopio') : '',
+      l.lista && !l.sinFuente ? boton('mas', 'cam', 'Seguir escaneando') : '',
+      boton('datos', 'lapiz', 'Nombre y apuntes'),
+      l.lista ? boton('favorita', 'si', l.favorita ? 'Quitar de favoritas' : 'Poner de primera') : '',
+      l.n > 0 && !l.padre ? boton('copiaUna', 'comp', 'Copia de esta lámina') : '',
+      boton('borra', 'basura', 'Borrar'),
+    ].join('');
+    b.parentElement.append(m);
+    $('button', m).focus();
+    const mal = e => avisar(`No se pudo guardar: ${e.message}`), cerrar = () => $('.velo', raiz)?.remove();
+    Object.assign(E.acc, {
+      unirla2: () => unirSinMicroscopio(l),
+      mas: () => ir(l.real ? 'preparar' : 'escanear', l),
+      favorita: () => Al.cambiar(l, { favorita: !l.favorita }).then(() => ir('laminas'), mal),
+      copiaUna: () => { m.remove(); Opitascopio.bolsillo.copiarUna(l); },
+      datos: () => {
+        m.remove();
+        hoja('Nombre y apuntes', `<input type="text" id="nn" value="${esc(l.nombre)}" maxlength="60" aria-label="Nombre">
+          <textarea id="na" rows="4" maxlength="2000" style="margin-top:10px" aria-label="Apuntes"
+            placeholder="Qué mirar, de dónde viene, quién la preparó…">${esc(l.apuntes ?? '')}</textarea>
+          <p class="dim pq">No escribas nombres ni códigos de pacientes.</p>
+          <button class="b" data-a="datosOk" style="width:100%;margin-top:14px">Guardar</button>`, { donde: raiz });
+        $('#nn').focus();
+        E.acc.datosOk = () => {
+          const campos = { nombre: $('#nn').value.trim() || l.nombre, apuntes: $('#na').value.trim() };
+          Al.cambiar(l, campos).then(() => ir('laminas'), mal);
+        };
+      },
+      borra: () => {
+        m.remove();
+        const detalles = Se.L.filter(q => q.padre === l.id).length;
+        hoja('¿Borrar esta lámina?', `<p style="margin-bottom:14px"><b>${esc(l.nombre)}</b>, con sus
+          ${plural(l.n, 'foto', 'fotos')}${detalles ? ` y ${plural(detalles, 'detalle', 'detalles')}` : ''}, pasa a la papelera.
+          Allí se queda 30 días por si cambias de opinión.</p><div style="display:grid;gap:8px">
+          <button class="b" data-a="cierraH">Conservar</button><button class="b s" data-a="borraOk">Borrar</button></div>`,
+        { donde: raiz });
+        E.acc.cierraH = cerrar;
+        E.acc.borraOk = () => Se.borrar(l).then(() => { ir('laminas'); avisar('Está en la papelera'); }, mal);
+      },
+    });
+  }
+
+  /* ---------- papelera ---------- */
+  P.papelera = {
+    n: 'Papelera',
+    notas: [['Un borrado se puede arreglar', 'Lo que borras espera 30 días aquí. Ocupa el mismo espacio hasta que se va del todo.']],
     ver() {
-      const cur = Se.L.filter(l => !l.lista), ok = Se.L.filter(l => l.lista && !l.padre), est = l => l.lista ? `<b>${plural(l.n, 'foto', 'fotos')}</b> unidas${l.detalles?.length ? `, ${plural(l.detalles.length, 'detalle', 'detalles')}` : ''}` : `<b>${plural(l.n, 'foto', 'fotos')}</b>${l.padre ? ', detalle a medias' : ', lienzo abierto'}`;
-      const fila = l => `<div class="lam-f"><button class="lam" data-a="${l.lista || l.sinFuente ? 'ver' : 'seguir'}" data-id="${l.id}">${tarjeta(l)}<span class="est"><span>${l.demo ? 'Con etiquetas para estudiar' : est(l)}</span>${l.demo ? '<span class="va">Abrir</span>' : ''}</span></button>${l.demo ? '' : `<button class="ib mb" data-a="menu" data-id="${l.id}" aria-label="Opciones de ${esc(l.nombre)}">${ic('puntos')}</button>`}</div>`;
-      raiz.innerHTML = `${noGuarda()}<header class="cab"><h1>Mis láminas<small class="version">Versión ${Cr.version}</small></h1>${aAjustes()}</header><div id="novedad"></div><div class="cu">
-        ${cur.length ? `<div class="cont"><h2>Sigue donde quedaste</h2>${cur.map(fila).join('<div style="height:16px"></div>')}</div>` : ''}${ok.length ? `<h2 class="t2">Terminadas</h2>${ok.map(fila).join('')}` : ''}${!cur.length && !ok.length ? '<div class="caja" style="margin-bottom:22px"><b>Aún no tienes láminas propias.</b><br>Toca «Escanear» para hacer la primera, o abre un ejemplo.</div>' : ''}
-        <button class="enl" data-a="ir" data-ir="video" style="border-top:1px solid var(--linea)">${ic('cam')}<span><b>Escanear desde un video</b><small>Grábalo con la cámara normal y arma la lámina después</small></span>${ic('ir')}</button><button class="enl" data-a="ir" data-ir="importar">${ic('foto')}<span><b>Organizar fotos que ya tengo</b><small>En cualquier orden: la app encuentra dónde va cada una</small></span>${ic('ir')}</button><h2 class="t2" style="margin-top:26px">Ejemplos</h2>${Se.DEMOS.map(fila).join('')}</div>${tabs('b')}`;
-      const de = b => [...Se.L, ...Se.DEMOS].find(l => l.id === b.dataset.id); minis([...Se.L, ...Se.DEMOS]); Opitascopio.instalar.pintar();
-      E.acc.seguir = b => { const l = de(b); ir(l.real && Se.S?.l !== l ? 'preparar' : 'escanear', l); }; E.acc.ver = b => ir('visor', de(b));
-      E.acc.menu = b => { const l = de(b), v = $('.men', raiz); v?.remove(); if (v?.dataset.id === l.id) return; const m = document.createElement('div'); m.className = 'men'; m.dataset.id = l.id; m.innerHTML = `${l.lista && !l.sinFuente ? `<button data-a="mas">${ic('cam')}Seguir escaneando</button>` : ''}<button data-a="nombre">${ic('lapiz')}Cambiar nombre</button><button data-a="borra">${ic('basura')}Borrar</button>`; b.parentElement.append(m); $('button', m).focus();
-        E.acc.mas = () => { l.lista = false; ir('escanear', l); };
-        E.acc.nombre = () => { m.remove(); hoja('Cambiar nombre', `<input type="text" id="nn" value="${esc(l.nombre)}" maxlength="60" aria-label="Nombre"><button class="b" data-a="nombreOk" style="width:100%;margin-top:14px">Guardar</button>`, { donde: raiz }); $('#nn').focus(); E.acc.nombreOk = async () => { l.nombre = $('#nn').value.trim() || l.nombre; await Al.guardarLamina(l).catch(() => { }); ir('laminas'); }; };
-        E.acc.borra = () => { m.remove(); hoja('¿Borrar esta lámina?', `<p style="margin-bottom:14px"><b>${esc(l.nombre)}</b> y sus ${plural(l.n, 'foto', 'fotos')} se borran de este teléfono. No se puede deshacer.</p><div style="display:grid;gap:8px"><button class="b" data-a="cierraH">Conservar</button><button class="b s" data-a="borraOk">Borrar</button></div>`, { donde: raiz }); E.acc.cierraH = () => $('.velo', raiz)?.remove(); E.acc.borraOk = async () => { await Se.borrar(l); ir('laminas'); avisar('Lámina borrada'); }; }; };
+      const L = Se.papelera(), dias = l => Math.max(1, 30 - Math.floor((Date.now() - l.borrada) / 864e5));
+      const fila = l => `<div class="lam-f"><div class="lam">${tarjeta(l)}<span class="est">
+        <span>${plural(l.n, 'foto', 'fotos')}. Se va en ${plural(dias(l), 'día', 'días')}</span></span></div>
+        <div class="fila" style="margin:8px 0 20px"><button class="b s" data-a="vuelve" data-id="${l.id}">Recuperar</button>
+        <button class="b t" data-a="fuera" data-id="${l.id}">Borrar del todo</button></div></div>`;
+      raiz.innerHTML = `${cab('Papelera', 'laminas')}<div class="cu">${L.map(fila).join('')
+        || '<div class="caja"><b>La papelera está vacía.</b></div>'}</div>`;
+      minis(L);
+      const de = b => Se.L.find(l => l.id === b.dataset.id), mal = e => avisar(`No se pudo: ${e.message}`);
+      E.acc.vuelve = b => Se.recuperar(de(b)).then(() => { ir('laminas'); avisar('Recuperada'); }, mal);
+      E.acc.fuera = b => {
+        const l = de(b);
+        hoja('¿Borrarla del todo?', `<p style="margin-bottom:14px"><b>${esc(l.nombre)}</b> y sus
+          ${plural(l.n, 'foto', 'fotos')} se van de este teléfono. Esto no se puede deshacer.</p>
+          <div style="display:grid;gap:8px"><button class="b" data-a="cierraH">Conservar</button>
+          <button class="b s" data-a="fueraOk">Borrar del todo</button></div>`, { donde: raiz });
+        E.acc.cierraH = () => $('.velo', raiz)?.remove();
+        E.acc.fueraOk = () => Se.quitarDelTodo(l).then(() => ir('papelera'), mal);
+      };
     },
   };
 
@@ -89,24 +241,25 @@
     n: 'Revisar', notas: [['Tres miradas', 'El lienzo, qué tan nítido quedó y qué tan segura es la posición de cada foto.'], ['No dice «todo en orden» si no lo está', 'Los huecos que dejaste siguen en la lista y se pueden recuperar.'], ['Sin depender del color', 'Lo borroso lleva trama y cruz; lo nítido queda limpio.'], ['La muestra sigue puesta', 'Por eso se revisa aquí: volver a montarla cuesta mucho más.']],
     ver(modo = 'lienzo') {
       const S = Se.S; if (!S || !S.motor.fotos.length) { raiz.innerHTML = `${cab('Revisar', 'laminas')}<div class="cu"><div class="caja"><b>No hay un escaneo abierto.</b><br>Empieza uno o continúa el que tengas a medias.</div></div><div class="pie"><button class="b" data-a="ir" data-ir="laminas">Ir a mis láminas</button></div>`; return; }
-      const m = S.motor, suelta = S.l.sinFuente, L = m.fotos, z = lazos(m), malas = L.filter(f => f.mala), ab = suelta ? [] : m.plan.abiertos, om = m.omitidos, dud = L.filter(f => !f.mala && f.nd?.length), flojas = L.filter(f => L.length > 1 && (z.get(f.id) || 0) < 2), nIs = Object.keys(m.islas).filter(i => L.some(f => f.isla == i)).length, limpio = !malas.length && !dud.length && !ab.length && !om.length && !m.plan.dejados;
+      Opitascopio.obreros.preparar(); const sigue = S.sim.quieta && S.l.real ? 'preparar' : 'escanear'; const m = S.motor, suelta = S.l.sinFuente, L = m.fotos, z = lazos(m), malas = L.filter(f => f.mala), ab = suelta ? [] : m.plan.abiertos, om = m.omitidos, dud = L.filter(f => !f.mala && f.nd?.length), flojas = L.filter(f => L.length > 1 && (z.get(f.id) || 0) < 2), nIs = Object.keys(m.islas).filter(i => L.some(f => f.isla == i)).length, limpio = !malas.length && !dud.length && !ab.length && !om.length && !m.plan.dejados;
       raiz.innerHTML = `${cab('Revisar el lienzo', suelta ? 'laminas' : 'escanear')}<div class="cu"><div class="seg" style="margin-bottom:12px">${[['lienzo', 'Lienzo'], ['nitidez', 'Nitidez'], ['seguridad', 'Posición']].map(q => `<button data-a="vm" data-v="${q[0]}" aria-pressed="${q[0] === modo}">${q[1]}</button>`).join('')}</div><div class="liz"><canvas id="rv"></canvas>${malas.map((f, i) => `<button class="pin" data-a="rep" data-i="${i}" aria-label="Foto borrosa ${i + 1}, repetir"></button>`).join('')}</div>
         ${modo === 'nitidez' ? '<div class="ley"><span><i class="va"></i>Nítido</span><span><i class="ra"></i>Regular</span><span><i class="tr"></i>Borroso ×</span><span><i class="nd">?</i>Sin medir</span></div>' : modo === 'seguridad' ? '<div class="ley"><span><i class="va"></i>Confirmada por 2 o más vecinas</span><span><i class="ra"></i>Solo una</span></div>' : ''}
         ${limpio ? `<p class="caja bien" style="margin-bottom:14px"><b>${plural(L.length, 'foto nítida', 'fotos nítidas')}, sin huecos en lo que recorriste.</b> Solo tú sabes si queda más tejido en la lámina.</p>` : ''}
-        ${malas.map((f, i) => `<button class="enl" data-a="rep" data-i="${i}">${ic('foco')}<span><b>Foto ${f.id} con zonas borrosas</b><small>${suelta ? 'Si tienes otra de este lugar, vuelve a organizar con ella' : f.aceptada ? 'La aceptaste así' : 'Repetirla toma unos segundos'}</small></span>${suelta ? '' : ic('ir')}</button>`).join('')}
+        ${malas.slice(0, 40).map((f, i) => `<button class="enl" data-a="rep" data-i="${i}">${ic('foco')}<span><b>Foto ${f.id} con zonas borrosas</b><small>${suelta ? 'Si tienes otra de este lugar, vuelve a organizar con ella' : f.aceptada ? 'La aceptaste así' : 'Repetirla toma unos segundos'}</small></span>${suelta ? '' : ic('ir')}</button>`).join('')}${malas.length > 40 ? `<p class="dim pq">Y ${malas.length - 40} más, marcadas en el lienzo.</p>` : ''}
         ${dud.length ? `<button class="enl" data-a="vm" data-v="nitidez">${ic('ayuda')}<span><b>${plural(dud.reduce((a, f) => a + f.nd.length, 0), 'zona que no pude medir', 'zonas que no pude medir')}</b><small>Tejido muy liso, o un pliegue fuera de foco. Míralas tú: llevan un «?»</small></span>${ic('ir')}</button>` : ''}
         ${ab.length ? `<button class="enl" data-a="llena">${ic('mano')}<span><b>${plural(ab.length, 'hueco por llenar', 'huecos por llenar')}</b><small>El tejido sigue más allá de lo capturado</small></span>${ic('ir')}</button>` : ''}
         ${om.length ? `<button class="enl" data-a="recu">${ic('rep')}<span><b>${plural(om.length, 'hueco que dejaste', 'huecos que dejaste')}</b><small>Volver a incluirlos para intentarlo otra vez</small></span>${ic('ir')}</button>` : ''}
         ${flojas.length ? `<div class="enl">${ic('capas')}<span><b>${plural(flojas.length, 'foto con posición por confirmar', 'fotos con posición por confirmar')}</b><small>Encajan con una sola vecina. Una foto más entre ellas lo asegura</small></span></div>` : ''}
         ${nIs > 1 ? `<div class="enl">${ic('cambio')}<span><b>${nIs} fragmentos separados</b><small>Su posición entre sí es aproximada</small></span></div>` : ''}</div>
-        <div class="pie"><button class="b" data-a="ir" data-ir="unir">${limpio ? 'Unir el lienzo' : 'Unir así como está'}</button>${suelta ? '' : '<button class="b t" data-a="ir" data-ir="escanear">Buscar más tejido</button>'}</div>`;
-      const b = Pl.marco(L), mw = b[2] - b[0] + 120, mh = b[3] - b[1] + 120, cv = $('#rv'); cv.style.aspectRatio = `${mw}/${Math.max(mh, mw * .45)}`; const { c, w, h } = lienzo(cv), e = Math.min(w / mw, h / mh), X = x => (x - b[0] + 60) * e + (w - mw * e) / 2, Y = y => (y - b[1] + 60) * e + (h - mh * e) / 2; c.imageSmoothingQuality = 'high'; S.mos.vivo.dibujar(c, X, Y, e, w, h);
+        <div class="pie"><button class="b" data-a="ir" data-ir="unir">${limpio ? 'Unir el lienzo' : 'Unir así como está'}</button>${suelta ? '' : '<button class="b t" data-a="llena">Buscar más tejido</button>'}</div>`;
+      const b = Pl.marco(L), mw = b[2] - b[0] + 120, mh = b[3] - b[1] + 120, cv = $('#rv'); cv.style.aspectRatio = `${mw}/${Math.max(mh, mw * .45)}`; const { c, w, h } = lienzo(cv), e = Math.min(w / mw, h / mh), X = x => (x - b[0] + 60) * e + (w - mw * e) / 2, Y = y => (y - b[1] + 60) * e + (h - mh * e) / 2; c.imageSmoothingQuality = 'high';
       const trama = (x, y, q, t) => { c.save(); c.beginPath(); c.rect(x, y, q, q); c.clip(); c.lineWidth = t === 'x' ? 2.4 : 2; c.strokeStyle = t === 'x' ? '#d92f6c' : '#e79a1c'; c.beginPath(); if (t === 'x') { c.fillStyle = 'rgba(217,47,108,.28)'; c.fillRect(x, y, q, q); c.moveTo(x, y); c.lineTo(x + q, y + q); c.moveTo(x + q, y); c.lineTo(x, y + q); } else for (let i = 3; i < q; i += 6) { c.moveTo(x + i, y); c.lineTo(x + i, y + q); } c.stroke(); c.restore(); };
+      const pinta = () => { if (!cv.isConnected) return; c.clearRect(0, 0, w, h); S.mos.vivo.dibujar(c, X, Y, e, w, h); encima(); }, encima = () => {
       if (modo === 'nitidez') L.forEach(f => f.nz.forEach((n, i) => { if (n == null || n >= .5) return; const t = F / 3 * e; trama(X(f.gx - F / 2 + (i % 3) * F / 3), Y(f.gy - F / 2 + (i / 3 | 0) * F / 3), t, n < .36 ? 'x' : 'r'); }));
       if (modo === 'nitidez') { c.textAlign = 'center'; c.textBaseline = 'middle'; L.forEach(f => f.nd?.forEach(i => { const t = F / 3 * e, x = X(f.gx - F / 2 + (i % 3 + .5) * F / 3), y = Y(f.gy - F / 2 + ((i / 3 | 0) + .5) * F / 3), r = Math.max(9, t * .3); c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#1b1433'; c.stroke(); c.fillStyle = '#1b1433'; c.font = `700 ${r * 1.3}px system-ui,sans-serif`; c.fillText('?', x, y + 1); })); }
       if (modo !== 'lienzo') L.forEach(f => { const s = modo === 'seguridad' && (z.get(f.id) || 0) < 2 && L.length > 1; if (s) trama(X(f.gx - F / 2), Y(f.gy - F / 2), F * e, 'r'); c.strokeStyle = s ? '#b46a00' : '#0b7350'; c.lineWidth = 1.6; c.strokeRect(X(f.gx - F / 2), Y(f.gy - F / 2), F * e, F * e); });
-      malas.forEach(f => { c.strokeStyle = '#3d1f00'; c.lineWidth = 5; c.strokeRect(X(f.gx - F / 2), Y(f.gy - F / 2), F * e, F * e); c.strokeStyle = '#ffb545'; c.lineWidth = 3; c.strokeRect(X(f.gx - F / 2), Y(f.gy - F / 2), F * e, F * e); }); $$('.pin', raiz).forEach((n, i) => { n.style.left = X(malas[i].gx) / w * 100 + '%'; n.style.top = Y(malas[i].gy) / h * 100 + '%'; });
-      Object.assign(E.acc, { vm: n => this.ver(n.dataset.v), rep: n => { const f = malas[+n.dataset.i]; ir('escanear', S.l, { repetir: { x: f.gx, y: f.gy, isla: f.isla } }); }, llena: () => ir('escanear', S.l), recu: () => { while (m.omitidos.length) m.incluir(0); m.fallidas = []; Se.guardar().catch(() => { }); ir('escanear', S.l); avisar('Los huecos vuelven a la lista'); } }); if (S.l.sinFuente) $$('.enl[data-a],.pin', raiz).forEach(q => q.disabled = true);
+      malas.forEach(f => { c.strokeStyle = '#3d1f00'; c.lineWidth = 5; c.strokeRect(X(f.gx - F / 2), Y(f.gy - F / 2), F * e, F * e); c.strokeStyle = '#ffb545'; c.lineWidth = 3; c.strokeRect(X(f.gx - F / 2), Y(f.gy - F / 2), F * e, F * e); }); }; S.mos.vivo.alCambiar = pinta; pinta(); $$('.pin', raiz).forEach((n, i) => { n.style.left = X(malas[i].gx) / w * 100 + '%'; n.style.top = Y(malas[i].gy) / h * 100 + '%'; });
+      Object.assign(E.acc, { vm: n => this.ver(n.dataset.v), rep: n => { const f = malas[+n.dataset.i]; ir(sigue, S.l, { repetir: { x: f.gx, y: f.gy, isla: f.isla } }); }, llena: () => ir(sigue, S.l), recu: () => { m.incluirTodos(); m.fallidas = []; Se.guardar().catch(() => { }); ir(sigue, S.l); avisar('Los huecos vuelven a la lista'); } }); if (S.l.sinFuente) $$('.enl[data-a],.pin', raiz).forEach(q => q.disabled = true);
     },
   };
 
@@ -114,47 +267,207 @@
   P.unir = {
     n: 'Unir', notas: [['Mide antes de unir', 'Compara cientos de puntos entre fotos vecinas y corrige posición, giro y la deformación del lente. Después iguala la luz y el color.'], ['Sin subir nada', 'Todo ocurre en el teléfono, sin internet.'], ['Conserva los originales', 'Las fotos no se tocan: el lienzo unido siempre se puede rehacer.']],
     async ver() {
-      const S = Se.S, viva = vigente(); if (!S || !S.motor.fotos.length) return ir('revisar'); const { l, motor, mos } = S, L = motor.fotos, T = ['Encajar las fotos con precisión', 'Igualar la luz y el color', 'Armar el lienzo', 'Guardar el lienzo'];
+      const S = Se.S, viva = vigente(); if (!S || !S.motor.fotos.length) return ir('revisar'); const { l, motor, mos } = S, L = motor.fotos, T = ['Encajar las fotos con precisión', 'Igualar la luz y el color', 'Armar y guardar el lienzo'];
       raiz.innerHTML = `${cab('Unir el lienzo', 'revisar')}<div class="cu"><div class="comp"><canvas id="ca"></canvas><canvas id="cb"></canvas><span style="left:10px">Unido</span><span style="right:10px">Sin unir</span><i class="raya" id="ry"></i></div><input type="range" id="cr" min="0" max="100" value="0" aria-label="Comparar antes y después">${l.M >= 100 ? `<p class="caja ojo" style="margin-bottom:8px"><b>Limpia el objetivo 100× ahora</b>, con papel para lentes. ${l.sinCubre ? 'La lámina no tiene cubreobjetos: apoya el papel sin frotar, o arrancarás las células.' : 'Después quita el aceite de la lámina con suavidad.'}</p>` : ''}<div class="barrap"><i id="pb" style="width:0"></i></div><div id="ts">${T.map(t => `<div class="tarea"><i></i>${t}</div>`).join('')}</div></div><div class="pie"><button class="b" id="ab" data-a="abre" disabled>Uniendo ${plural(L.length, 'foto', 'fotos')}…</button></div>`;
       const cr = $('#cr'), pon = v => { cr.value = v; $('#cb').style.clipPath = `inset(0 ${100 - v}% 0 0)`; $('#ry').style.left = v + '%'; }; cr.oninput = () => pon(+cr.value); pon(0);
-      const cen = L.reduce((a, f) => (f.uniones.length > a.uniones.length ? f : a), L[0]), vista = (q, te) => { const { c, w, h } = lienzo($(q)), z = w / 1150; c.fillStyle = '#d9d8dc'; c.fillRect(0, 0, w, h); c.imageSmoothingQuality = 'high'; te.dibujar(c, x => (x - cen.gx) * z + w / 2, y => (y - cen.gy) * z + h / 2, z, w, h); }; vista('#ca', mos.vivo); await espera(60);
-      const tk = $$('.tarea', raiz), pasa = i => tk.forEach((t, k) => { if (k < i && !t.classList.contains('ya')) { t.className = 'tarea ya'; $('i', t).innerHTML = ic('si'); } else if (k === i) t.classList.add('va'); }); pasa(0);
-      Opitascopio.grabadora.anotar('por unir', { lamina: l.id, fotos: L.map(f => ({ id: f.id, forma: f.forma, isla: f.isla, gx: f.gx, gy: f.gy, ang: f.ang, esc: f.esc, nz: f.nz, fija: f.fija, tej: Array.from(f.tej || []).join('') })) }); const t0 = performance.now(), fin = await mos.unir(L, S.leer, { sigue: viva, avance: (parte, p) => { if (!viva()) return; $('#pb').style.width = ([0, 45, 50][parte] + p * [45, 5, 42][parte]) + '%'; pasa(parte); } }); if (!fin || !viva()) return; vista('#cb', fin); pasa(3); Opitascopio.grabadora.union(mos, performance.now() - t0); let guardado = true;
-      try { await Al.borrarTeselas(l.id); l.teselas = []; for (const [k, cv] of fin.t) { const b = await new Promise(r => cv.toBlob(r, 'image/png')); await Al.guardarTesela(l.id, k, b); l.teselas.push(k); } } catch { guardado = false; l.teselas = null; }
-      if (!viva()) return; l.marco = mos.union.marco; l.lente = mos.union.forma; l.lista = true; l.upp = motor.upp; l.conf = { fotos: L.length, malas: L.filter(f => f.mala).length, fragmentos: new Set(L.map(f => f.isla)).size, dejados: motor.plan.dejados + motor.omitidos.length }; await Se.guardar().catch(() => { guardado = false; }); if (l.padre) await incrustar(l, fin); if (!viva()) return; pasa(4); $('#pb').style.width = '100%'; pon(50); const ab = $('#ab'); ab.disabled = false; ab.textContent = l.padre ? 'Ver en su lugar' : 'Abrir la lámina'; tono(784, 1046); if (!guardado) avisar('No hubo espacio para guardar el lienzo unido. Las fotos sí están');
+      const cen = L.reduce((a, f) => (f.uniones.length > a.uniones.length ? f : a), L[0]);
+      const vista = (q, te) => { // con te == null solo limpia
+        const { c, w, h } = lienzo($(q)), z = w / 1150;
+        c.fillStyle = '#d9d8dc';
+        c.fillRect(0, 0, w, h);
+        c.imageSmoothingQuality = 'high';
+        return te.pintar(c, x => (x - cen.gx) * z + w / 2, y => (y - cen.gy) * z + h / 2, z, w, h);
+      };
+      vista('#ca', mos.vivo).catch(() => {});
+      await espera(60);
+      const tk = $$('.tarea', raiz);
+      const pasa = n => tk.forEach((t, k) => {
+        if (k < n && !t.classList.contains('ya')) {
+          t.className = 'tarea ya';
+          $('i', t).innerHTML = ic('si');
+        } else if (k === n) t.classList.add('va');
+      });
+      pasa(0);
+      let encendida = null; // que la pantalla no se apague a la mitad
+      navigator.wakeLock?.request('screen').then(q => { encendida = q; }, () => {});
+      anotarUnion(l, L);
+      const t0 = performance.now();
+      const avance = (parte, p) => {
+        if (!viva()) return;
+        $('#pb').style.width = `${[0, 45, 50][parte] + p * [45, 5, 48][parte]}%`;
+        pasa(parte);
+      };
+      const r = await unirYGuardar(S, { sigue: viva, avance }).catch(e => ({ mal: e }));
+      encendida?.release().catch(() => {});
+      if (r?.mal && viva()) return noSeUnio(S, r.mal);
+      if (!r || !viva()) return undefined;
+      const { fin, guardado } = r;
+      Opitascopio.grabadora.union(mos, performance.now() - t0);
+      await vista('#cb', fin);
+      if (!viva()) return undefined;
+      if (l.padre) await incrustar(l, fin);
+      if (!viva()) return undefined;
+      pasa(4);
+      $('#pb').style.width = '100%';
+      pon(50);
+      const ab = $('#ab');
+      ab.disabled = false;
+      ab.textContent = l.padre ? 'Ver en su lugar' : 'Abrir la lámina';
+      tono(784, 1046);
+      if (!guardado) avisar('No hubo espacio para guardar el lienzo unido. Las fotos sí están');
+      else if (mos.union.faltan) avisar(`${plural(mos.union.faltan, 'foto no se pudo leer', 'fotos no se pudieron leer')}`);
       if (l.serie) { const n = document.createElement('button'); n.className = 'b s'; n.dataset.a = 'otraS'; n.textContent = 'Siguiente lámina de la serie'; $('.pie', raiz).append(n); } E.acc.otraS = () => ir('nuevo'); E.acc.abre = () => { const p = Se.L.find(q => q.id === l.padre) || Se.DEMOS.find(q => q.id === l.padre); ir('visor', p || l, p ? l.id : null); };
     },
   };
+  /** Con qué se unió, para poder repetirlo si alguien manda la grabación. */
+  function anotarUnion(l, L) {
+    if (!Opitascopio.grabadora.activa) return;
+    const fotos = L.map(({ id, forma, isla, gx, gy, ang, esc: e, nz, fija, tej }) => (
+      { id, forma, isla, gx, gy, ang, esc: e, nz, fija, tej: Array.from(tej || []).join('') }
+    ));
+    Opitascopio.grabadora.anotar('por unir', { lamina: l.id, fotos });
+  }
+
+  /** Une y va guardando cada cuadro. El lienzo anterior no se toca hasta que el nuevo está completo: si algo falla
+      a la mitad, la lámina sigue como estaba. */
+  async function unirYGuardar(S, { sigue, avance }) {
+    const { l, motor, mos } = S, L = motor.fotos, gen = (l.gen ?? 0) + 1;
+    const nombre = (nivel, k) => Se.claveCuadro(gen, nivel, k), mia = k => k.startsWith(`${gen}/`);
+    const hay = await Al.fotosGuardadas(l.id).catch(() => null), op = { sigue, avance, hay };
+    const guardar = (nivel, k, b) => Al.guardarTesela(l.id, nombre(nivel, k), b);
+    const leerCuadro = (nivel, k) => Al.leerTesela(l.id, nombre(nivel, k));
+    const limpiar = () => Al.borrarTeselas(l.id, mia).catch(() => {});
+    let fin = null, guardado = true;
+    try {
+      fin = await mos.unir(L, { ...op, guardar, leerCuadro });
+    } catch (e) {
+      await limpiar();
+      if (e?.name !== 'QuotaExceededError') throw e;
+      if (l.teselas?.length) throw Object.assign(new Error('No hay espacio'), { sinEspacio: true });
+      guardado = false; // no cabe: al menos se puede ver ahora
+      fin = await mos.unir(L, op);
+    }
+    if (!fin) {
+      await limpiar();
+      return null;
+    }
+    const u = mos.union, fragmentos = new Set(L.map(f => f.isla)).size;
+    const conf = {
+      fotos: L.length, malas: L.filter(f => f.mala).length, fragmentos,
+      dejados: motor.plan.dejados + motor.omitidos.length,
+    };
+    const campos = { marco: u.marco, lente: u.forma, lista: true, upp: motor.upp, conf };
+    if (guardado) Object.assign(campos, { teselas: fin.claves, niveles: fin.hay.length, gen });
+    Se.resumir(S);
+    try {
+      await Al.cambiarLienzo(l, campos);
+    } catch (e) {
+      if (e instanceof Al.OtraVentana) throw e;
+      Object.assign(l, campos);
+      return { fin, guardado: false };
+    }
+    if (guardado) await Al.borrarTeselas(l.id, k => !mia(k)).catch(() => {});
+    Se.guardarMini(S).catch(() => {});
+    return { fin, guardado };
+  }
+
+  function noSeUnio(S, e) {
+    const { l } = S;
+    console.warn('Unir', e?.message);
+    if (!e.sinEspacio) {
+      raiz.innerHTML = `${cab('Unir el lienzo', 'revisar')}<div class="cu"><p class="caja ojo" role="alert">
+        <b>No pude unir el lienzo.</b><br>${esc(e.message)}. Tus fotos siguen guardadas.</p></div>
+        <div class="pie"><button class="b" data-a="ir" data-ir="unir">Volver a intentar</button></div>`;
+      return;
+    }
+    raiz.innerHTML = `${cab('Unir el lienzo', 'revisar')}<div class="cu"><p class="caja ojo" role="alert">
+      <b>No cabe un segundo lienzo en el teléfono.</b><br>El que ya tenías sigue ahí. Puedes liberar espacio, o quitar
+      primero el anterior. Las fotos no se tocan.</p></div><div class="pie">
+      <button class="b" data-a="ir" data-ir="unir">Ya liberé espacio</button>
+      <button class="b s" data-a="reemplaza">Quitar el anterior y unir</button></div>`;
+    E.acc.reemplaza = async () => {
+      await Al.cambiarLienzo(l, { teselas: null, lista: false });
+      await Al.borrarTeselas(l.id);
+      ir('unir');
+    };
+  }
+
   /** Iguala el color del detalle al del lienzo que lo rodea: se ven juntos y cada objetivo deja pasar distinta luz. */
-  async function igualar(l, fin, G) { if (G.every(q => Math.abs(q - 1) < .02)) return; for (const [k, cv] of fin.t) { const c = cv.getContext('2d', { willReadFrequently: true }), d = c.getImageData(0, 0, cv.width, cv.height), p = d.data; for (let i = 0; i < p.length; i += 4) { p[i] = Math.min(255, p[i] * G[0]); p[i + 1] = Math.min(255, p[i + 1] * G[1]); p[i + 2] = Math.min(255, p[i + 2] * G[2]); } c.putImageData(d, 0, 0); const b = await new Promise(r => cv.toBlob(r, 'image/png')); if (l.teselas) await Al.guardarTesela(l.id, k, b).catch(() => { }); } }
+  async function igualar(l, fin, G) {
+    if (G.every(q => Math.abs(q - 1) < .02)) return;
+    const cv = lz(512), c = cv.getContext('2d', { willReadFrequently: true });
+    for (let nivel = 0; nivel < fin.hay.length; nivel++) {
+      for (const k of fin.hay[nivel]) {
+        const im = await fin.abrir(nivel, k);
+        if (!im) continue;
+        c.globalCompositeOperation = 'copy';
+        c.drawImage(im, 0, 0);
+        im.close();
+        const d = c.getImageData(0, 0, 512, 512), p = d.data;
+        for (let i = 0; i < p.length; i += 4) for (let q = 0; q < 3; q++) p[i + q] = Math.min(255, p[i + q] * G[q]);
+        c.putImageData(d, 0, 0);
+        const b = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+        if (l.teselas) await Al.guardarTesela(l.id, Se.claveCuadro(l.gen, nivel, k), b).catch(() => {});
+      }
+    }
+    cv.width = 0;
+    fin.olvidar();
+    await fin.preparar();
+  }
   /** Coloca el detalle dentro de su lámina comparando imágenes. Si no hay parecido suficiente, queda como aproximado. */
   async function incrustar(l, fin) {
     const p = Se.L.find(q => q.id === l.padre) || Se.DEMOS.find(q => q.id === l.padre); if (!p) return; const r = p.M / l.M, b = l.marco, an = (b[2] - b[0]) * r, al = (b[3] - b[1]) * r, o = l.punto; let x = o.x + (b[0] + b[2]) / 2 * r, y = o.y + (b[1] + b[3]) / 2 * r, conf = 0;
     try {
       const f = await Opitascopio.visor.fuente(p), lado = Math.max(an, al) * 1.7, k = 128 / lado, z = 256 / lado, zd = z * r, N = 128;
       // gris reducido a 128 x 128 y dónde hay imagen de verdad
-      const g = (fn, vacio) => { const c = lz(256), q = c.getContext('2d'); if (!vacio) { q.fillStyle = '#f6f6f6'; q.fillRect(0, 0, 256, 256); } q.imageSmoothingQuality = 'high'; fn(q); const e = lz(N), s = e.getContext('2d', { willReadFrequently: true }); s.imageSmoothingQuality = 'high'; s.drawImage(c, 0, 0, N, N); const d = s.getImageData(0, 0, N, N).data, o = new Float32Array(N * N), sin = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { o[i] = .3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2]; sin[i] = d[i * 4 + 3] < 250 ? 1 : 0; } return { o, sin, d }; };
-      const base = g(c => f.dibujar(c, q => (q - x) * z + 128, q => (q - y) * z + 128, z, 256, 256)), det = g(c => fin.dibujar(c, q => (q - (b[0] + b[2]) / 2) * zd + 128, q => (q - (b[1] + b[3]) / 2) * zd + 128, zd, 256, 256), true), tapa = new Uint8Array(N * N);
+      const g = async (fn, vacio) => { const c = lz(256), q = c.getContext('2d'); if (!vacio) { q.fillStyle = '#f6f6f6'; q.fillRect(0, 0, 256, 256); } q.imageSmoothingQuality = 'high'; await fn(q); const e = lz(N), s = e.getContext('2d', { willReadFrequently: true }); s.imageSmoothingQuality = 'high'; s.drawImage(c, 0, 0, N, N); const d = s.getImageData(0, 0, N, N).data, o = new Float32Array(N * N), sin = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { o[i] = .3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2]; sin[i] = d[i * 4 + 3] < 250 ? 1 : 0; } return { o, sin, d }; };
+      const base = await g(c => f.pintar(c, q => (q - x) * z + 128, q => (q - y) * z + 128, z, 256, 256)), det = await g(c => fin.pintar(c, q => (q - (b[0] + b[2]) / 2) * zd + 128, q => (q - (b[1] + b[3]) / 2) * zd + 128, zd, 256, 256), true), tapa = new Uint8Array(N * N);
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (det.sin[lim(j + v, 0, N - 1) * N + lim(i + u, 0, N - 1)]) tapa[j * N + i] = 1;
       const C = Opitascopio.registro.c128, q = C.comparar(C.preparar(base.o), C.preparar(det.o, tapa), { radio: 26, min: .3 }), dx = Math.round(q.dx), dy = Math.round(q.dy);
       // parecido solo donde el detalle tiene imagen
       let n = 0, sa = 0, sb = 0, aa = 0, bb = 0, ab = 0; const ca = [0, 0, 0], cb = [0, 0, 0]; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = i + dx, v = j + dy; if (tapa[j * N + i] || u < 0 || v < 0 || u >= N || v >= N) continue; const m = det.o[j * N + i], h = base.o[v * N + u]; for (let q = 0; q < 3; q++) { ca[q] += det.d[(j * N + i) * 4 + q]; cb[q] += base.d[(v * N + u) * 4 + q]; } n++; sa += m; sb += h; aa += m * m; bb += h * h; ab += m * h; }
       const pr = n > 60 ? (ab - sa * sb / n) / Math.sqrt((aa - sa * sa / n) * (bb - sb * sb / n) + 1e-6) : 0; if (pr > .5 && q.unico > .15) { x += q.dx / k; y += q.dy / k; conf = +pr.toFixed(2); await igualar(l, fin, ca.map((q, i) => lim(cb[i] / Math.max(1, q), .7, 1.5))); } f.soltar?.(); } catch (e) { console.warn('Detalle sin afinar', e?.message); }
-    (p.detalles ||= []); p.detalles = p.detalles.filter(d => d.lam !== l.id); p.detalles.push({ lam: l.id, M: l.M, x: x - an / 2, y: y - al / 2, w: an, h: al, conf }); if (!p.demo) await Al.guardarLamina(p).catch(() => { });
+    const detalles = [...(p.detalles || []).filter(d => d.lam !== l.id), { lam: l.id, M: l.M, x: x - an / 2, y: y - al / 2, w: an, h: al, conf }]; if (p.demo) p.detalles = detalles; else await Al.cambiar(p, { detalles }).catch(() => avisar('No pude guardar el lugar del detalle'));
   }
 
   /* ---------- compartir ---------- */
   const { entregar: entrega, escala } = Opitascopio.entregar;
   /** TIFF sin comprimir con la resolución en píxeles por centímetro, para que los programas de imagen lean la escala. */
   function tiff(cv, upp) { const w = cv.width, h = cv.height, n = w * h * 3, B = new ArrayBuffer(260 + n), v = new DataView(B), u = new Uint8Array(B), c = cv.getContext('2d', { willReadFrequently: true }); v.setUint16(0, 0x4949, false); v.setUint16(2, 42, true); v.setUint32(4, 8, true); const firma = new TextEncoder().encode(Cr.firma.replace('Hecho con ', '') + '\0'), T = [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 3, 200], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, 260], [277, 3, 1, 3], [278, 4, 1, h], [279, 4, 1, n], [282, 5, 1, 208], [283, 5, 1, 216], [296, 3, 1, 3], [305, 2, firma.length, 224]]; u.set(firma, 224); v.setUint16(8, T.length, true); T.forEach(([t, ty, q, x], i) => { const o = 10 + i * 12; v.setUint16(o, t, true); v.setUint16(o + 2, ty, true); v.setUint32(o + 4, q, true); if (ty === 3 && q === 1) v.setUint16(o + 8, x, true); else v.setUint32(o + 8, x, true); }); v.setUint32(10 + T.length * 12, 0, true); [200, 202, 204].forEach(o => v.setUint16(o, 8, true)); const ppc = Math.round(1e4 / upp * 100); for (const o of [208, 216]) { v.setUint32(o, ppc, true); v.setUint32(o + 4, 100, true); } let o = 260; for (let y = 0; y < h; y += 256) { const d = c.getImageData(0, y, w, Math.min(256, h - y)).data; for (let i = 0; i < d.length; i += 4) { u[o++] = d[i]; u[o++] = d[i + 1]; u[o++] = d[i + 2]; } } return new Blob([B], { type: 'image/tiff' }); }
+  /** La lámina entera a tamaño real. Con cientos de fotos toma su tiempo: se ve cuánto falta y se puede cancelar. */
+  async function exportarEntera(l, f, tipo, nombre, viva) {
+    let sigue = true;
+    const parar = () => { sigue = false; };
+    hoja('Preparando la lámina completa', `<div class="barrap"><i id="pe" style="width:0"></i></div>
+      <p class="dim pq" style="margin:10px 0 14px">Deja la app abierta hasta que termine.</p>
+      <button class="b t" data-a="pararE" style="width:100%">Cancelar</button>`, { donde: raiz, alCerrar: parar });
+    E.acc.pararE = () => {
+      parar();
+      $('.velo', raiz)?.remove();
+    };
+    const op = {
+      marco: f.marco, upp: f.upp, sigue: () => sigue && viva(),
+      firma: `${l.nombre}. ${l.tin}, ${l.M}x. Uso docente. ${Cr.firma}`.normalize('NFD').replace(/[^\x20-\x7e]/g, ''),
+      avance: p => { if ($('#pe')) $('#pe').style.width = `${Math.round(p * 100)}%`; },
+    };
+    try {
+      const b = await Opitascopio.exportar[tipo](f.lienzo, op);
+      if (sigue && viva()) entrega(b, `${nombre}-completa.${tipo === 'png' ? 'png' : 'tif'}`, 'Lámina completa creada');
+    } catch (e) {
+      if (e.cancelada) return;
+      $('.velo', raiz)?.remove();
+      avisar(`No se pudo crear: ${e.message}`);
+    }
+  }
+
   P.compartir = {
     n: 'Compartir', notas: [['Nada sale sin que lo mires', 'Antes de exportar muestra la imagen y pregunta si se ve una etiqueta o un nombre.'], ['Archivos de verdad', 'PNG con franja de uso docente, TIFF con la escala incluida y un archivo de datos con el origen de cada foto.'], ['Sin enlaces todavía', 'Un enlace para la clase exige un servidor. Prefiero no simularlo.']],
     async ver(l) {
-      const viva = vigente(); l = l || Se.L.find(q => q.lista) || Se.DEMOS[0]; cargando('Preparando la imagen'); await espera(30); const f = await Opitascopio.visor.fuente(l); if (!viva()) return f.soltar?.(); const b = f.marco, W = b[2] - b[0], H = b[3] - b[1], med = !l.demo && Se.escalaMedida(l); const saca = (mx, franja) => { const e = escala(W, H, mx), w = Math.round(W * e), h = Math.round(H * e), fr = franja ? Math.max(26, Math.round(w * .022)) : 0, cv = lz(w, h + fr), c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, w, h + fr); c.imageSmoothingQuality = 'high'; f.dibujar(c, x => (x - b[0]) * e, y => (y - b[1]) * e, e, w, h); if (fr) { c.fillStyle = '#fff'; c.fillRect(0, h, w, fr); const u = f.upp / e, p = [10, 20, 50, 100, 200, 500, 1000, 2000].filter(q => q / u < w * .25).pop() || 10; c.fillStyle = '#1b1433'; c.font = `600 ${fr * .52}px system-ui,sans-serif`; c.textBaseline = 'middle'; c.fillText(`${l.nombre}. ${l.tin}, ${l.M}×. Uso docente, no diagnóstico. ${Cr.firma}`, fr * .4, h + fr / 2, w * .68); c.textAlign = 'right'; c.fillText(`${med ? '' : '≈ '}${p >= 1000 ? p / 1000 + ' mm' : p + ' µm'}`, w - p / u - fr * .8, h + fr / 2); c.fillRect(w - p / u - fr * .4, h + fr * .42, p / u, fr * .16); } cv.upp = f.upp / e; return cv; };
+      const viva = vigente(); l = l || Se.L.find(q => q.lista) || Se.DEMOS[0]; cargando('Preparando la imagen'); await espera(30); const f = await Opitascopio.visor.fuente(l); if (!viva()) return f.soltar?.(); const b = f.marco, W = b[2] - b[0], H = b[3] - b[1], med = !l.demo && Se.escalaMedida(l); const saca = async (mx, franja) => { const e = escala(W, H, mx), w = Math.round(W * e), h = Math.round(H * e), fr = franja ? Math.max(26, Math.round(w * .022)) : 0, cv = lz(w, h + fr), c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, w, h + fr); c.imageSmoothingQuality = 'high'; await f.pintar(c, x => (x - b[0]) * e, y => (y - b[1]) * e, e, w, h); if (fr) { c.fillStyle = '#fff'; c.fillRect(0, h, w, fr); const u = f.upp / e, p = [10, 20, 50, 100, 200, 500, 1000, 2000].filter(q => q / u < w * .25).pop() || 10; c.fillStyle = '#1b1433'; c.font = `600 ${fr * .52}px system-ui,sans-serif`; c.textBaseline = 'middle'; c.fillText(`${l.nombre}. ${l.tin}, ${l.M}×. Uso docente, no diagnóstico. ${Cr.firma}`, fr * .4, h + fr / 2, w * .68); c.textAlign = 'right'; c.fillText(`${med ? '' : '≈ '}${p >= 1000 ? p / 1000 + ' mm' : p + ' µm'}`, w - p / u - fr * .8, h + fr / 2); c.fillRect(w - p / u - fr * .4, h + fr * .42, p / u, fr * .16); } cv.upp = f.upp / e; return cv; };
       E.salir = () => f.soltar?.(); let visto = false; const limpioN = l.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').toLowerCase().slice(0, 40) || 'lamina';
-      raiz.innerHTML = `${cab('Compartir', 'laminas')}<div class="cu"><div class="prev"><canvas id="pr"></canvas></div><p style="margin-bottom:6px"><b>Mira bien la imagen.</b></p>${inter('visto', 'No se ve ninguna etiqueta, nombre ni código', 'Si se ve algo, vuelve y repite esa foto', false, 'v')}<h2 class="t2" style="margin-top:24px">Guardar un archivo</h2><button class="enl" data-a="png" disabled>${ic('foto')}<span><b>Imagen PNG</b><small>Para una clase o un documento</small></span>${ic('ir')}</button><button class="enl" data-a="unHtml" disabled>${ic('lam')}<span><b>Lámina en un solo HTML</b><small>Se abre sin internet, con zoom y etiquetas</small></span>${ic('ir')}</button><button class="enl" data-a="tif" disabled>${ic('capas')}<span><b>TIFF con escala</b><small>Para programas de análisis de imagen</small></span>${ic('ir')}</button><button class="enl" data-a="dat" disabled>${ic('cod')}<span><b>Datos del lienzo</b><small>De dónde salió cada foto y qué tan segura es</small></span>${ic('ir')}</button><p class="dim pq" style="margin-top:16px">Los archivos no incluyen ubicación ni datos del teléfono. ${med ? '' : 'La escala es aproximada.'}</p></div>`;
-      const p = saca(900); $('#pr').width = p.width; $('#pr').height = p.height; $('#pr').getContext('2d').drawImage(p, 0, 0);
-      Object.assign(E.acc, { ir: () => ir('visor', l), v: q => { visto = !visto; q.setAttribute('aria-checked', visto); $$('.enl', raiz).forEach(n => n.disabled = !visto); }, png: () => { const c = saca(4096, true); c.toBlob(q => { if (!q) return avisar('No hubo memoria para esta imagen'); entrega(q, limpioN + '.png', 'Imagen creada'); }); }, unHtml: async () => { avisar('Preparando la lámina'); await espera(30); try { const q = await Opitascopio.laminaHtml.crear(l, f, [...f.marcas, ...(l.notas || [])]); await entrega(q, limpioN + '.html', 'Lámina creada'); } catch (e) { console.warn('HTML', e?.message); avisar('No hubo memoria para esta lámina'); } }, tif: () => { const c = saca(4096); entrega(tiff(c, c.upp), limpioN + '.tif', 'TIFF creado, con escala aproximada'); }, dat: () => { const m = l.motorD, d = { programa: l.real ? Cr.nombre : Cr.nombre + ', simulación', version: Cr.version, autor: Cr.comunidad, enlace: Cr.enlace, lente: l.lente ?? null, uso: 'docencia, no diagnóstico', lamina: l.nombre, tincion: l.tin, objetivo: l.M, um_por_pixel: f.upp, escala: med ? 'medida' : 'aproximada', fotos: (m?.fotos || []).map(q => ({ id: q.id, fragmento: q.isla, x: +q.gx.toFixed(1), y: +q.gy.toFixed(1), giro: +(q.ang || 0).toFixed(4), nitidez_por_zona: q.nz.map(v => v == null ? null : +v.toFixed(2)), zonas_sin_medir: q.nd || [], planos_fusionados: !!q.planos, aceptada_a_mano: !!q.aceptada, uniones: q.uniones.map(u => ({ con: u.con, parecido: +u.v.toFixed(3) })) })), huecos_dejados: m?.omitidos?.length || 0, etiquetas: l.notas }; entrega(new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' }), limpioN + '.json', 'Datos creados'); } });
+      raiz.innerHTML = `${cab('Compartir', 'laminas')}<div class="cu"><div class="prev"><canvas id="pr"></canvas></div><p style="margin-bottom:6px"><b>Mira bien la imagen.</b></p>${inter('visto', 'No se ve ninguna etiqueta, nombre ni código', 'Si se ve algo, vuelve y repite esa foto', false, 'v')}<h2 class="t2" style="margin-top:24px">Guardar un archivo</h2><button class="enl" data-a="png" disabled>${ic('foto')}<span><b>Imagen PNG</b><small>Para una clase o un documento</small></span>${ic('ir')}</button><button class="enl" data-a="unHtml" disabled>${ic('lam')}<span><b>Lámina en un solo HTML</b><small>Se abre sin internet, con zoom y etiquetas</small></span>${ic('ir')}</button><button class="enl" data-a="tif" disabled>${ic('capas')}<span><b>TIFF con escala</b><small>Para programas de análisis de imagen</small></span>${ic('ir')}</button>${f.lienzo && Opitascopio.exportar.sePuede() ? `<button class="enl" data-a="entera" data-t="tiff" disabled>${ic('micro')}<span><b>Lámina completa, a tamaño real</b><small>${num(Math.ceil(W))} × ${num(Math.ceil(H))} píxeles, sin perder nada. Para QuPath o ImageJ</small></span>${ic('ir')}</button><button class="enl" data-a="entera" data-t="png" disabled>${ic('todo')}<span><b>PNG a tamaño real</b><small>La misma, en una sola imagen. Puede ser muy grande</small></span>${ic('ir')}</button>` : ''}<button class="enl" data-a="dat" disabled>${ic('cod')}<span><b>Datos del lienzo</b><small>De dónde salió cada foto y qué tan segura es</small></span>${ic('ir')}</button><p class="dim pq" style="margin-top:16px">Los archivos no incluyen ubicación ni datos del teléfono. ${med ? '' : 'La escala es aproximada.'}</p></div>`;
+      const p = await saca(900); if (!viva()) return; $('#pr').width = p.width; $('#pr').height = p.height; $('#pr').getContext('2d').drawImage(p, 0, 0);
+      Object.assign(E.acc, { ir: () => ir('visor', l), v: q => { visto = !visto; q.setAttribute('aria-checked', visto); $$('.enl', raiz).forEach(n => n.disabled = !visto); }, png: async () => { avisar('Preparando la imagen'); const c = await saca(4096, true); c.toBlob(q => { c.width = 0; if (!q) return avisar('No hubo memoria para esta imagen'); entrega(q, limpioN + '.png', 'Imagen creada'); }); }, unHtml: async () => { avisar('Preparando la lámina'); await espera(30); try { const q = await Opitascopio.laminaHtml.crear(l, f, [...f.marcas, ...(l.notas || [])]); await entrega(q, limpioN + '.html', 'Lámina creada'); } catch (e) { console.warn('HTML', e?.message); avisar('No hubo memoria para esta lámina'); } }, entera: q => exportarEntera(l, f, q.dataset.t, limpioN, viva), tif: async () => { avisar('Preparando el TIFF'); const c = await saca(4096), q = tiff(c, c.upp); c.width = 0; entrega(q, limpioN + '.tif', 'TIFF creado, con escala aproximada'); }, dat: async () => { const m = l.demo ? null : { fotos: await f.detalles(), omitidos: l.motorD?.omitidos }, d = { programa: l.real ? Cr.nombre : Cr.nombre + ', simulación', version: Cr.version, autor: Cr.comunidad, enlace: Cr.enlace, lente: l.lente ?? null, uso: 'docencia, no diagnóstico', lamina: l.nombre, tincion: l.tin, objetivo: l.M, um_por_pixel: f.upp, escala: med ? 'medida' : 'aproximada', fotos: (m?.fotos || []).map(q => ({ id: q.id, fragmento: q.isla, x: +q.gx.toFixed(1), y: +q.gy.toFixed(1), giro: +(q.ang || 0).toFixed(4), nitidez_por_zona: q.nz.map(v => v == null ? null : +v.toFixed(2)), zonas_sin_medir: q.nd || [], planos_fusionados: !!q.planos, aceptada_a_mano: !!q.aceptada, uniones: q.uniones.map(u => ({ con: u.con, parecido: +u.v.toFixed(3) })) })), huecos_dejados: m?.omitidos?.length || 0, etiquetas: l.notas }; entrega(new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' }), limpioN + '.json', 'Datos creados'); } });
     },
   };
 
@@ -174,7 +487,7 @@
         const lado = mo.clientWidth, bx = [Math.min(...ok.map(q => q.x)) - 320, Math.min(...ok.map(q => q.y)) - 320, Math.max(...ok.map(q => q.x)) + 320, Math.max(...ok.map(q => q.y)) + 320], z = Math.min(lado * .94 / (bx[2] - bx[0]), lado * .84 / (bx[3] - bx[1])); ok.forEach((q, i) => { const s = q.f.el.style; s.transitionDelay = quieto ? '0s' : i * .05 + 's'; s.boxShadow = 'none'; s.transform = `translate(${(q.x - 320 - bx[0]) * z + (lado - (bx[2] - bx[0]) * z) / 2}px,${(q.y - 320 - bx[1]) * z + lado * .03}px) scale(${640 * z / 160})`; }); fuera.forEach((f, i) => { const s = f.el.style; s.zIndex = 2; s.boxShadow = '0 0 0 6px #ffb545'; s.transform = `translate(${lado - 62 - i % 5 * 60}px,${lado * 1.06 - 62}px) scale(.34)`; }); tono(784, 988, 1318);
         const co = ok.filter(q => q.f.x != null), mx = co.reduce((a, q) => a + q.f.x - q.x, 0) / co.length, my = co.reduce((a, q) => a + q.f.y - q.y, 0) / co.length, er = co.map(q => Math.hypot(q.x + mx - q.f.x, q.y + my - q.f.y)), du = res.dudas.filter(i => res.grupo[i] === may).length;
         tx.innerHTML = `<div class="res"><span><b>${ok.length}</b>en su lugar</span><span><b>${fuera.length}</b>sin ubicar</span><span><b>${num(seg, 1)} s</b>en este equipo</span></div>${fuera.length ? `<p class="caja ojo">No encontré con seguridad dónde ${fuera.length === 1 ? 'va la foto marcada' : 'van las fotos marcadas'}. ${fuera.length === 1 ? 'Puede' : 'Pueden'} ser de otra muestra o tener poco solape.</p>` : ''}${du ? `<p class="dim pq" style="margin-top:8px">${plural(du, 'foto encaja', 'fotos encajan')} con una sola vecina: míralas en Revisar.</p>` : ''}${er.length ? `<p class="dim pq" style="margin-top:8px">Ejemplo simulado: diferencia mayor con la posición real, ${num(Math.max(...er), 1)} de 640 píxeles.</p>` : ''}`; bt.disabled = false; bt.textContent = 'Abrir este lienzo'; $('.cu', raiz).scrollTop = 1e4;
-        fin = async () => { cargando('Armando el lienzo'); await Se.cerrar(); const l = Se.nueva({ nombre: 'Fotos organizadas', tin: 'Otra', M: 20, guiado: true, sinFuente: true, sim: { muestra: 'colon', equipo: 'investigacion', telefono: 'fijo' } }), S = await Se.abrir(l), m = S.motor, md = new Opitascopio.nitidez.Medidor(), id = new Map(ok.map((q, i) => [q.i, i + 1])); for (const [n, q] of ok.entries()) { const nz = md.medir(q.f.lec.parches, {}).zonas.map(v => v.v), tej = m.det.tejido(q.f.lec.rgb, 2), f = { id: n + 1, isla: 1, gx: q.x, gy: q.y, ang: 0, esc: 0, nz, mala: nz.filter(v => v != null && v < .3).length >= 3, tej: Uint8Array.from(tej), gan: 1, g128: Uint8Array.from(q.f.g), uniones: res.uniones.filter(u => u.j === q.i && id.has(u.i)).map(u => ({ con: id.get(u.i), dx: u.dx * 5, dy: u.dy * 5, w: u.w, v: u.v })), t: Date.now() }; m.fotos.push(f); m.sig = n + 2; await Al.guardarFoto(l.id, f.id, await S.mos.agregar(f, q.f.cv)).catch(() => { }); } m.replan(); await Se.guardar().catch(() => { }); if (viva()) ir('revisar'); };
+        fin = async () => { let fallas = 0; cargando('Armando el lienzo'); await Se.cerrar(); const l = Se.nueva({ nombre: 'Fotos organizadas', tin: 'Otra', M: 20, guiado: true, sinFuente: true, sim: { muestra: 'colon', equipo: 'investigacion', telefono: 'fijo' } }), S = await Se.abrir(l), m = S.motor, md = new Opitascopio.nitidez.Medidor(), id = new Map(ok.map((q, i) => [q.i, i + 1])); for (const [n, q] of ok.entries()) { const nz = md.medir(q.f.lec.parches, {}).zonas.map(v => v.v), tej = m.det.tejido(q.f.lec.rgb, 2), f = { id: n + 1, isla: 1, gx: q.x, gy: q.y, ang: 0, esc: 0, nz, mala: nz.filter(v => v != null && v < .3).length >= 3, tej: Uint8Array.from(tej), gan: 1, g128: Uint8Array.from(q.f.g), forma: [0, 0, 0], uniones: res.uniones.filter(u => u.j === q.i && id.has(u.i)).map(u => ({ con: id.get(u.i), dx: u.dx * 5, dy: u.dy * 5, w: u.w, v: u.v })), t: Date.now() }; m.fotos.push(f); m.sig = n + 2; const g = await Se.guardarFoto(f, q.f.cv, S); q.f.cv.width = 0; if (!g.ok) fallas++; } m.replan(); await Se.guardar().catch(() => { fallas++; }); if (!viva()) return; ir('revisar'); if (fallas) avisar(`No se pudieron guardar ${plural(fallas, 'foto', 'fotos')}. No cierres la app: libera espacio y toca «Unir»`); };
       };
     },
   };
@@ -217,7 +530,7 @@
     async ver() {
       const v = vigente(); raiz.innerHTML = `${cab('Ajustes', 'laminas')}<div class="cu"><h2 class="t2">Cuánta ayuda</h2>${seg('modo', [['principiante', 'Principiante'], ['experto', 'Experto']], aj.modo || 'principiante')}<h2 class="t2" style="margin-top:28px">Al escanear</h2>${inter('auto', 'Tomar fotos automáticamente', 'Apágalo para usar solo el botón')}${inter('planos', 'Foco por planos', 'Junta lo nítido de varios planos. Hace falta a 40× y 100×')}${inter('voz', 'Voz guía', 'Dice en voz alta qué hacer')}${inter('sonido', 'Sonidos', 'Un tono por foto y otro que sube al enfocar. Apágalo para un laboratorio en silencio')}${inter('grande', 'Letras grandes al escanear', 'Para ver el teléfono de lejos')}${inter('zurdo', 'Controles para zurdos', 'Cambia de lado los botones')}
         <h2 class="t2" style="margin-top:28px">Equipo</h2><button class="enl" data-a="ir" data-ir="equipo">${ic('micro')}<span><b>Mi microscopio: ${esc(Se.perfil().n)}</b><small>Objetivos, platina, luz y escala</small></span>${ic('ir')}</button><h2 class="t2" style="margin-top:28px">Este teléfono</h2><div class="caja" id="esp">${Al.modo === 'disco' ? 'Calculando el espacio…' : '<b>Este navegador no deja guardar.</b> Prueba fuera del modo privado.'}</div><div class="caja" id="instalacion" style="margin-top:12px"></div><div id="bolsillo"></div><button class="enl" data-a="ir" data-ir="bienvenida">${ic('ayuda')}<span><b>Ver la bienvenida otra vez</b></span>${ic('ir')}</button><button class="enl" data-a="ir" data-ir="acerca">${ic('cod')}<span><b>Acerca de ${Cr.nombre}</b><small>Un proyecto de ${Cr.comunidad}. Versión ${Cr.version}</small></span>${ic('ir')}</button><p class="caja ojo" style="margin-top:20px">Hecha para estudiar y enseñar. No está validada para diagnosticar pacientes.</p></div>`;
-      Opitascopio.instalar.pintar(); Opitascopio.bolsillo.pintar(); E.acc.seg = b => { aj.modo = b.dataset.v; guardarAj(); $$('[data-g=modo]', raiz).forEach(q => q.setAttribute('aria-pressed', q === b)); }; const e = await Al.espacio(); if (v() && e && Al.modo === 'disco') $('#esp').innerHTML = `<b>${plural(Se.L.length, 'lámina guardada', 'láminas guardadas')}</b> en ${num(e.usado / 1e6, e.usado < 1e7 ? 1 : 0)} MB. Quedan unos ${num(e.libre / 1e9, 1)} GB para la app.`;
+      Opitascopio.instalar.pintar(); Opitascopio.bolsillo.pintar(); E.acc.seg = b => { aj.modo = b.dataset.v; guardarAj(); $$('[data-g=modo]', raiz).forEach(q => q.setAttribute('aria-pressed', q === b)); }; if (Al.modo === 'disco') Opitascopio.espacio.pintar($('#esp'), v);
     },
   };
 })();

@@ -53,6 +53,9 @@
 <script src="../app/lector.js"></script>
 <script src="../app/medidas-camara.js"></script>
 <script src="../app/base.js"></script>
+<script src="../app/taller.js"></script>
+<script src="../app/obreros.js"></script>
+<script src="../app/teselas.js"></script>
 <script src="../app/mosaico.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -120,9 +123,9 @@ $('#unir').onclick = async () => {
   for (const u of s.uniones) {
     const nombre = id => `f-${u.lamina}-${String(id).padStart(4, '0')}.jpg`;
     const fotos = u.fotos.map(f => ({ ...f, tej: Uint8Array.from(f.tej, Number), forma: f.forma ?? [0, 0, u.curva || 0] }));
-    const mos = new Opitascopio.mosaico.Mosaico(), t0 = performance.now();
     const leer = async id => (s.imagenes.includes(nombre(id)) ? (await fetch(url(nombre(id)))).blob() : null);
-    const S = await mos.unir(fotos, leer, { avance: (parte, p) => {
+    const mos = new Opitascopio.mosaico.Mosaico(leer), t0 = performance.now();
+    const S = await mos.unir(fotos, { avance: (parte, p) => {
       $('#aviso').textContent = `${['Midiendo', 'Igualando la luz', 'Armando'][parte]}, ${Math.round(p * 100)} %`;
     } });
     if (!S) {
@@ -132,7 +135,7 @@ $('#unir').onclick = async () => {
     const m = mos.union.marco, c = document.createElement('canvas');
     c.width = m[2] - m[0];
     c.height = m[3] - m[1];
-    S.dibujar(c.getContext('2d'), x => x - m[0], y => y - m[1], 1, c.width, c.height);
+    await S.pintar(c.getContext('2d'), x => x - m[0], y => y - m[1], 1, c.width, c.height);
     mostrarUnion(`Unido con el código actual, ${mos.union.fotos.length} fotos`, c);
     const { brillos, fotos: lugares, ...resumen } = mos.union;
     $('#motor').textContent = JSON.stringify(resumen, null, 1);

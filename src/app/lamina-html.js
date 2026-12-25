@@ -141,12 +141,12 @@ Opitascopio.laminaHtml = (() => {
     const [x0, y0, x1, y1] = f.marco, W = x1 - x0, H = y1 - y0;
     const e = Math.min(1, MAXIMO / Math.max(W, H)), w = Math.round(W * e), h = Math.round(H * e);
     const cuadros = [];
-    const sacar = (x, y, an, al, escala) => {
+    const sacar = async (x, y, an, al, escala) => {
       const cv = lz(an, al), c = cv.getContext('2d');
       c.fillStyle = '#fff';
       c.fillRect(0, 0, an, al);
       c.imageSmoothingQuality = 'high';
-      f.dibujar(c, p => (p - x0) * escala - x, p => (p - y0) * escala - y, escala, an, al);
+      await f.pintar(c, p => (p - x0) * escala - x, p => (p - y0) * escala - y, escala, an, al);
       const src = cv.toDataURL('image/jpeg', 0.86);
       cv.width = 0;
       return src;
@@ -154,12 +154,12 @@ Opitascopio.laminaHtml = (() => {
     for (let y = 0; y < h; y += LADO) {
       for (let x = 0; x < w; x += LADO) {
         const an = Math.min(LADO, w - x), al = Math.min(LADO, h - y);
-        cuadros.push({ x, y, w: an, h: al, src: sacar(x, y, an, al, e) });
+        cuadros.push({ x, y, w: an, h: al, src: await sacar(x, y, an, al, e) });
         await new Promise(r => setTimeout(r, 0));
       }
     }
     const chica = Math.min(1, 1200 / Math.max(W, H));
-    const fija = sacar(0, 0, Math.round(W * chica), Math.round(H * chica), chica);
+    const fija = await sacar(0, 0, Math.round(W * chica), Math.round(H * chica), chica);
     const datos = {
       w, h, um: f.upp / e, cuadros,
       notas: notas.map(n => ({ n: n.n, x: (n.x - x0) * e, y: (n.y - y0) * e })),

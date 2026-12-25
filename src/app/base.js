@@ -40,7 +40,7 @@ Opitascopio.app = (() => {
   const callar = () => { clearTimeout(tPend); pend = null; window.speechSynthesis?.cancel(); };
 
   /* ---------- pantalla ---------- */
-  function lienzo(cv) { const d = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); } const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); return { c, w, h }; }
+  function lienzo(cv) { const d = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); cv.veces = (cv.veces || 0) + 1; } const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); return { c, w, h, nuevo: cv.veces }; }
   let bucle = null; function animar(fn) { const yo = bucle = {}; let p = performance.now(); const f = t => { if (bucle !== yo) return; fn(lim((t - p) / 1000, .001, .05), t / 1000); p = t; requestAnimationFrame(f); }; requestAnimationFrame(f); }
   let tAv; function avisar(t) { const a = $('#aviso'), z = raiz.getBoundingClientRect(), q = $$('.perilla,.aba,.pie,.tabs,.inf', raiz).map(e => e.getBoundingClientRect()).find(r => r.height); a.style.left = z.left + z.width / 2 + 'px'; a.style.maxWidth = Math.min(420, z.width - 32) + 'px'; a.style.bottom = Math.max(18, innerHeight - (q?.height ? q.top : innerHeight - 8) + 10) + 'px'; a.textContent = t; a.classList.add('on'); clearTimeout(tAv); tAv = setTimeout(() => a.classList.remove('on'), 3400); }
   const cargando = t => { raiz.innerHTML = `<div class="cu" style="display:grid;place-content:center;text-align:center"><b role="status">${esc(t)}…</b></div>`; };
@@ -61,7 +61,7 @@ Opitascopio.app = (() => {
   }
   /** Hoja inferior con foco atrapado; Escape la cierra. */
   function hoja(t, html, { donde = raiz.firstElementChild, alCerrar, cerrable = true } = {}) {
-    $('.velo', raiz)?.remove(); const previo = document.activeElement, v = document.createElement('div'); v.className = 'velo'; v.innerHTML = `<div class="hoja" role="dialog" aria-modal="true" aria-label="${esc(t)}"><h2>${t}</h2>${html}</div>`; donde.append(v);
+    $('.velo', raiz)?.remove(); $('#aviso').classList.remove('on'); const previo = document.activeElement, v = document.createElement('div'); v.className = 'velo'; v.innerHTML = `<div class="hoja" role="dialog" aria-modal="true" aria-label="${esc(t)}"><h2>${t}</h2>${html}</div>`; donde.append(v);
     const cierra = () => { if (!v.isConnected) return; v.remove(); alCerrar?.(); previo?.isConnected && previo.focus?.(); }; v.addEventListener('keydown', e => { if (e.key === 'Escape' && cerrable) cierra(); if (e.key === 'Tab') { const f = $$('button:not(:disabled),input,select', v), a = f[0], z = f.at(-1); if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } });
     $('.b', v)?.focus(); return cierra;
   }

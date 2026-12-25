@@ -80,6 +80,25 @@ Opitascopio.entregar = (() => {
     avisar(aviso);
   }
 
+  /** Entrega uno o varios ficheros. ficheros: [{ blob, nombre }]. Con varios, cada parte tiene su propio botón. */
+  async function varios(ficheros, aviso) {
+    if (ficheros.length === 1) return entregar(ficheros[0].blob, ficheros[0].nombre, aviso);
+    const L = ficheros.map(f => ({ ...f, url: URL.createObjectURL(f.blob), fichero: new File([f.blob], f.nombre, { type: f.blob.type }) }));
+    const puede = sePuedeCompartir(L[0].fichero);
+    const fila = (f, i) => `<div class="enl"><span><b>Parte ${i + 1} de ${L.length}</b><small>${peso(f.blob)}</small></span>
+      ${puede ? `<button class="ib" data-a="parte" data-i="${i}" aria-label="Compartir la parte ${i + 1}">${ic('comp')}</button>` : ''}
+      <a class="b s" href="${f.url}" download="${esc(f.nombre)}" style="flex:none">Descargar</a></div>`;
+    hoja('Ya está lista, en varias partes', `<p class="pq" style="margin-bottom:8px">Es grande. Guarda todas: cada una se
+      recupera por separado.</p>${L.map(fila).join('')}<p id="entregado" role="status" style="margin:10px 0"></p>
+      <button class="b t" data-a="cierraE" style="width:100%">Cerrar</button>`, { donde: raiz });
+    E.acc.parte = b => compartir(L[+b.dataset.i].fichero);
+    E.acc.cierraE = () => {
+      $('.velo', raiz)?.remove();
+      setTimeout(() => L.forEach(f => URL.revokeObjectURL(f.url)), 60000);
+    };
+    return undefined;
+  }
+
   A.entrega = async (...datos) => entregar(...datos);
-  return { entregar, escala };
+  return { entregar, varios, escala };
 })();

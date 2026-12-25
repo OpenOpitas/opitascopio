@@ -31,6 +31,7 @@ Opitascopio.registro = (() => {
       this.cuadrado = new Float64Array(N * N);
       this.acumulado = new Float64Array((N + 1) * (N + 1));
       this.valores = new Float32Array((2 * N + 1) ** 2);
+      this.exactos = new Float64Array(2 * N + 1);
     }
 
     /* ---------- transformada de Fourier ---------- */
@@ -230,6 +231,39 @@ Opitascopio.registro = (() => {
       }
     }
 
+    /** Una fila de parecidos: el mismo dy y todos los dx de x0 a x1. Es lo mismo que llamar a valor() muchas veces,
+        pero sin repetir lo que no cambia. Los que se enciman menos de mn quedan en -1. Escribe en V desde o. */
+    fila(a, b, dy, x0, x1, mn, V, o) {
+      const { N, P, tr } = this, M = N + 1, h = N - Math.abs(dy), menos = Math.max(4, Math.ceil(mn / h));
+      for (let k = o + x1 - x0; k >= o; k--) V[k] = -1;
+      if (h < 4 || menos > N) return;
+      const { s, ss } = a, t = b.s, tt = b.ss, fila = (dy < 0 ? dy + P : dy) * P, PP = P * P;
+      const a0 = (dy > 0 ? dy : 0) * M, a1 = a0 + h * M, b0 = (dy < 0 ? -dy : 0) * M, b1 = b0 + h * M;
+      for (let dx = Math.max(x0, menos - N), fin = Math.min(x1, N - menos); dx <= fin; dx++) {
+        const w = N - (dx < 0 ? -dx : dx), n = w * h;
+        if (n < mn) continue;
+        const ax = dx > 0 ? dx : 0, bx = dx < 0 ? -dx : 0, aw = ax + w, bw = bx + w;
+        const sa = s[a1 + aw] - s[a0 + aw] - s[a1 + ax] + s[a0 + ax];
+        const sb = t[b1 + bw] - t[b0 + bw] - t[b1 + bx] + t[b0 + bx];
+        const va = ss[a1 + aw] - ss[a0 + aw] - ss[a1 + ax] + ss[a0 + ax] - sa * sa / n;
+        const vb = tt[b1 + bw] - tt[b0 + bw] - tt[b1 + bx] + tt[b0 + bx] - sb * sb / n;
+        if (va < n * .02 || vb < n * .02) continue;
+        V[o + dx - x0] = (tr[fila + (dx < 0 ? dx + P : dx)] / PP - sa * sb / n) / Math.sqrt(va * vb);
+      }
+    }
+
+    /** Solo el mayor parecido, en cualquier desplazamiento. Sirve para elegir a cuáles vale la pena mirar bien. */
+    pico(a, b, min) {
+      const N = this.N, L = Math.floor(N * .88), mn = min * N * N, V = this.exactos;
+      let m = -1;
+      this.correlacion(a, b, -L, L);
+      for (let dy = -L; dy <= L; dy++) {
+        this.fila(a, b, dy, -L, L, mn, V, 0);
+        for (let k = 0; k <= 2 * L; k++) if (V[k] > m) m = V[k];
+      }
+      return m;
+    }
+
     /** Mejor desplazamiento de b respecto de a, en píxeles de esta escala. {x, y, radio}: dónde buscar. */
     comparar(a, b, { x = 0, y = 0, radio = 1e9, min = .13, lejos = 5 } = {}) {
       const N = this.N, L = Math.floor(N * .88), mn = min * N * N, V = this.valores;
@@ -239,13 +273,14 @@ Opitascopio.registro = (() => {
       if (w < 1 || h < 1) return { v: -1, dx: x, dy: y, v2: -1 };
       this.correlacion(a, b, x0 - 1, x1 + 1);
       let m = -1, mx = Math.round(x), my = Math.round(y), v2 = -1;
+      const U = this.exactos;
       for (let dy = y0, k = 0; dy <= y1; dy++) {
-        for (let dx = x0; dx <= x1; dx++, k++) {
-          const v = this.valor(a, b, dx, dy, mn);
-          V[k] = v;
+        this.fila(a, b, dy, x0, x1, mn, U, 0);
+        for (let i = 0; i < w; i++, k++) {
+          const v = V[k] = U[i];
           if (v > m) {
             m = v;
-            mx = dx;
+            mx = x0 + i;
             my = dy;
           }
         }
@@ -333,7 +368,7 @@ Opitascopio.registro = (() => {
     const o = [...med].sort((a, b) => a - b), c = o[o.length >> 1], u = Math.max(.16, 4 * (c - o[Math.floor(o.length * .2)])), t = new Uint8Array(N * N); let k = 0; for (let y = 3; y < N - 3; y++) for (let x = 3; x < N - 3; x++) if (med[y * N + x] < c - u) { k++; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) t[(y + b) * N + x + a] = 1; }
     return k > 6 && k < N * N * .3 ? t : null;
   }
-  const c128 = new Correlador(128), c64 = new Correlador(64);
+  const c128 = new Correlador(128), c64 = new Correlador(64), c32 = new Correlador(32);
   const fuerza = e => Math.atanh(Math.min(.999, Math.max(0, e.v))) * Math.sqrt(c128.solape(e.dx, e.dy));
 
   /** Reparte el error entre todas las uniones. pos: arreglo de [x, y]; uniones: {i, j, dx, dy, w}.
@@ -403,5 +438,5 @@ Opitascopio.registro = (() => {
     }
     avance(total, total, U.length); return resolver(prep, U);
   }
-  return { Correlador, c128, c64, mascaraFija, transformar, relajar, resolver, organizar, fuerza };
+  return { Correlador, c128, c64, c32, mascaraFija, transformar, relajar, resolver, organizar, fuerza };
 })();

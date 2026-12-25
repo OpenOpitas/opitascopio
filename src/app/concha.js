@@ -36,12 +36,12 @@
   Opitascopio.concha = id => { const p = P[id]; $('#tiraNombre').textContent = p.n; $('#notaTitulo').textContent = `Ideas en «${p.n}»`; $('#notaLista').innerHTML = p.notas.map(n => `<li><b>${n[0]}</b>${n[1]}</li>`).join(''); lista(); };
   $('#flujo').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { document.body.dataset.hoja = ''; const k = b.dataset.p; if (['preparar', 'escanear', 'revisar', 'unir'].includes(k) && !Se.S) { const l = Se.L.find(q => !q.lista && !q.sinFuente); if (!l && k !== 'preparar' && k !== 'escanear') { avisar('Primero escanea algo: te llevo a empezar'); return ir('nuevo'); } if (!l) { const q = Se.nueva({ nombre: Opitascopio.muestras.MUESTRAS[aj.sim.muestra].n, tin: Opitascopio.muestras.MUESTRAS[aj.sim.muestra].tin, M: 10, guiado: true, dedo: Se.perfil().platina === 'dedo', sim: { ...aj.sim } }); return ir(k, q); } return Se.abrir(l).then(() => ir(k)); } ir(k); } };
   document.addEventListener('click', e => { const b = e.target.closest('[data-hoja]'); if (b && b !== document.body) document.body.dataset.hoja = b.dataset.hoja; });
-  addEventListener('pagehide', () => { if (Se.S?.motor.fotos.length) Se.guardar().catch(() => { }); });
+  addEventListener('pagehide', () => { if (Se.S?.motor.fotos.length && !Se.S.sim.quieta) Se.guardar().catch(() => { }); });
   /* Con ?simulada, el microscopio simulado hace de cámara: prueba el camino de la cámara real sin teléfono. */
   const camaraDePrueba = () => new Promise(ok => { if (!new URLSearchParams(location.search).has('simulada')) return ok(); const s = document.createElement('script'); s.src = 'pruebas/camara-simulada.js'; s.onload = s.onerror = ok; document.head.append(s); });
   console.info(`${Opitascopio.creditos.nombre} ${Opitascopio.creditos.version}, un proyecto de ${Opitascopio.creditos.comunidad}: ${Opitascopio.creditos.enlace}`);
   /* En un teléfono con cámara solo se ve la app: el laboratorio simulado es para el computador. */
   const enTelefono = matchMedia('(pointer: coarse) and (max-width: 759px)').matches;
   if (enTelefono && !Opitascopio.microscopioReal.impedimento()) document.body.classList.add('produccion');
-  banco(); A.cargando('Abriendo Opitascopio'); camaraDePrueba().then(Se.cargar).then(() => { const h = location.hash.slice(1); ir(Opitascopio.grabadora.pidePermiso ? 'permiso' : Object.hasOwn(P, h) ? h : Opitascopio.guiaInstalar.toca() ? 'instalar' : aj.modo ? 'laminas' : 'bienvenida'); });
+  banco(); A.cargando('Abriendo Opitascopio'); camaraDePrueba().then(() => Se.cargar({ alTardar: () => A.cargando('Abriendo tus láminas. Está tardando un poco') })).then(() => { const h = location.hash.slice(1); ir(Opitascopio.grabadora.pidePermiso ? 'permiso' : Object.hasOwn(P, h) ? h : Opitascopio.guiaInstalar.toca() ? 'instalar' : aj.modo ? 'laminas' : 'bienvenida'); });
 })();

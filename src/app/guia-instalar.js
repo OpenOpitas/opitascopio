@@ -131,6 +131,9 @@ Opitascopio.guiaInstalar = (() => {
           aj.sinInstalar = true;
           guardarAj();
           ir(aj.modo ? 'laminas' : 'bienvenida');
+          if (Opitascopio.espacio?.enSafariSinInstalar()) {
+            avisar('Safari borra lo guardado si pasas una semana sin abrirla. Instálala cuando puedas');
+          }
         },
       });
     },

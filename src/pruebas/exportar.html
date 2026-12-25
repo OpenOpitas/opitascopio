@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<!-- Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Que lo exportado sea exacto</title>
+</head>
+<body>
+<h1>Que lo exportado sea exacto</h1>
+<p>Exporta un lienzo inventado a TIFF y a PNG, los vuelve a leer y compara cada píxel con el original.</p>
+<pre id="salida" role="status"></pre>
+<div id="app" hidden></div>
+<div id="aviso" hidden></div>
+<script src="../nucleo/optica.js"></script>
+<script src="../nucleo/registro.js"></script>
+<script src="../nucleo/lente.js"></script>
+<script src="../nucleo/union.js"></script>
+<script src="../app/taller.js"></script>
+<script src="../app/base.js"></script>
+<script src="../app/zip.js"></script>
+<script src="../app/obreros.js"></script>
+<script src="../app/teselas.js"></script>
+<script src="../app/mosaico.js"></script>
+<script src="../app/exportar.js"></script>
+<script>
+const T = 512, COLS = 5, FILAS = 4, FALTA = ['3,-1', '-2,2'], MARCO = [-1000.4, -480.2, 1500.7, 1400.9];
+const decir = t => { document.getElementById('salida').textContent += `${t}\n`; };
+let s = 11;
+const azar = () => {
+  s = (s * 1664525 + 1013904223) % 4294967296;
+  return s / 4294967296;
+};
+
+/** Un lienzo con de todo: tejido, ruido, zonas sin fotografiar y cuadros que no existen. */
+async function crearLienzo() {
+  const pngs = new Map(), cv = document.createElement('canvas');
+  cv.width = cv.height = T;
+  const c = cv.getContext('2d', { willReadFrequently: true }), claves = [];
+  for (let j = -1; j < FILAS - 1; j++) {
+    for (let i = -2; i < COLS - 2; i++) {
+      const k = `${i},${j}`;
+      if (FALTA.includes(k)) continue;
+      const d = c.createImageData(T, T), p = d.data, r = azar() * 200;
+      for (let y = 0, q = 0; y < T; y++) {
+        for (let x = 0; x < T; x++, q += 4) {
+          if (x + y < 90 && i === -2) continue; // esquina transparente
+          p[q] = r + 40 * Math.sin((x + i * T) / 30);
+          p[q + 1] = 120 + 90 * Math.sin((y + j * T) / 40);
+          p[q + 2] = azar() * 255;
+          p[q + 3] = 255;
+        }
+      }
+      c.putImageData(d, 0, 0);
+      claves.push(k);
+      pngs.set(k, await new Promise(ok => cv.toBlob(ok, 'image/png')));
+    }
+  }
+  return new Opitascopio.teselas.Piramide({ claves, niveles: 1, leer: async (_, k) => pngs.get(k) });
+}
+
+const soltar = async b => new Uint8Array(await new Response(
+  new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+
+/** Lector mínimo: lo justo para comprobar lo que escribe exportar.js. Devuelve cada tamaño en RGB. */
+async function leerTiff(blob) {
+  const b = await blob.arrayBuffer(), v = new DataView(b), L = [];
+  if (v.getUint16(0) !== 0x4949 || v.getUint16(2, true) !== 42) throw new Error('No es un TIFF');
+  for (let o = v.getUint32(4, true); o;) {
+    const n = v.getUint16(o, true), f = {};
+    for (let i = 0; i < n; i++) {
+      const e = o + 2 + i * 12, tipo = v.getUint16(e + 2, true), cuantos = v.getUint32(e + 4, true), cada = tipo === 3 ? 2 : 4;
+      if (![3, 4].includes(tipo)) continue;
+      const donde = cuantos * cada > 4 ? v.getUint32(e + 8, true) : e + 8;
+      f[v.getUint16(e, true)] = Array.from({ length: cuantos }, (_, q) => (
+        tipo === 3 ? v.getUint16(donde + q * 2, true) : v.getUint32(donde + q * 4, true)));
+    }
+    o = v.getUint32(o + 2 + n * 12, true);
+    const [w] = f[256], [h] = f[257], [t] = f[322], cols = Math.ceil(w / t), rgb = new Uint8Array(w * h * 3);
+    for (const [q, donde] of f[324].entries()) {
+      const p = await soltar(new Uint8Array(b, donde, f[325][q])), X = (q % cols) * t, Y = Math.floor(q / cols) * t;
+      for (let y = 0; y < t; y++) for (let d = y * t * 3 + 3; d < (y + 1) * t * 3; d++) p[d] += p[d - 3];
+      for (let y = 0; y < Math.min(t, h - Y); y++) {
+        rgb.set(p.subarray(y * t * 3, (y * t + Math.min(t, w - X)) * 3), ((Y + y) * w + X) * 3);
+      }
+    }
+    L.push({ w, h, rgb, reducida: f[254][0] });
+  }
+  return L;
+}
+
+async function pixeles(w, h, pintar) {
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  c.imageSmoothingEnabled = false;
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, w, h);
+  await pintar(c);
+  return c.getImageData(0, 0, w, h).data;
+}
+/** Cuántos valores no coinciden. Cuando no hay fotografía, un cuadro puede tener el borde a medias: aquí no. */
+function distintos(rgba, rgb) {
+  let n = 0;
+  for (let i = 0, d = 0; i < rgba.length; i += 4, d += 3) {
+    if (rgba[i] !== rgb[d] || rgba[i + 1] !== rgb[d + 1] || rgba[i + 2] !== rgb[d + 2]) n++;
+  }
+  return n;
+}
+/** Todo el lienzo, dibujado cuadro por cuadro sin agrandar ni mezclar. */
+const original = (lienzo, X0, Y0, w, h) => pixeles(w, h, async c => {
+  for (const k of lienzo.claves) {
+    const [i, j] = k.split(',').map(Number), im = await lienzo.abrir(0, k);
+    c.drawImage(im, i * T - X0, j * T - Y0);
+  }
+});
+
+(async () => {
+  const lienzo = await crearLienzo(), op = { marco: MARCO, upp: 0.5, firma: 'Prueba' }, R = {};
+  let fallas = 0;
+  const ver = (bien, que) => {
+    if (!bien) fallas++;
+    decir(`${bien ? '✔' : '✖'} ${que}`);
+  };
+  const tif = await Opitascopio.exportar.tiff(lienzo, op), L = await leerTiff(tif);
+  const X0 = Math.floor(MARCO[0] / T) * T, Y0 = Math.floor(MARCO[1] / T) * T, [g] = L;
+  ver(L.length === 4 && L.slice(1).every(q => q.reducida === 1), `el TIFF trae ${L.length} tamaños: ${L.map(q => `${q.w} × ${q.h}`).join(', ')}`);
+  const n = distintos(await original(lienzo, X0, Y0, g.w, g.h), g.rgb);
+  ver(n === 0, `TIFF idéntico al lienzo, ${g.w * g.h} píxeles, ${n} distintos`);
+
+  const png = await Opitascopio.exportar.png(lienzo, op), im = await createImageBitmap(png);
+  const PX = Math.floor(MARCO[0]), PY = Math.floor(MARCO[1]);
+  const leido = await pixeles(im.width, im.height, c => c.drawImage(im, 0, 0)), rgb = new Uint8Array(im.width * im.height * 3);
+  for (let i = 0, d = 0; i < leido.length; i += 4, d += 3) rgb.set(leido.subarray(i, i + 3), d);
+  const m = distintos(await original(lienzo, PX, PY, im.width, im.height), rgb);
+  ver(m === 0, `PNG idéntico al lienzo, ${im.width} × ${im.height}, ${m} distintos`);
+
+  let cancelado = false;
+  await Opitascopio.exportar.png(lienzo, { ...op, sigue: () => false }).catch(e => { cancelado = e.cancelada; });
+  ver(cancelado, 'se puede cancelar');
+  globalThis.TIF = tif;
+  globalThis.RESULTADO = { ...R, texto: document.getElementById('salida').textContent, fallas };
+})().catch(e => { globalThis.RESULTADO = { error: String(e.stack), fallas: 1 }; });
+</script>
+</body>
+</html>

@@ -8,14 +8,17 @@
 <body>
 <h1>Rendimiento con muchas fotos</h1>
 <p>Escanea una lámina inventada y mide cuánto cuesta cada foto, cuánto se escribe en el almacenamiento y cuánto tarda la
-  unión. La huella del final cambia si cambia un solo píxel: sirve para comparar dos versiones.
-  Opciones: <code>?fotos=50&amp;semilla=7</code>, <code>&amp;sinunir</code>.</p>
+  unión. Las huellas cambian si cambia un solo píxel, así que sirven para comparar dos versiones: posiciones de las
+  fotos, fotos guardadas y lámina final leída otra vez del almacenamiento. Funciona también con las versiones anteriores.
+  Opciones: <code>?fotos=50&amp;semilla=7</code>, <code>&amp;sinunir</code>, <code>&amp;perdido</code>,
+  <code>&amp;reabrir</code>, <code>&amp;sinobreros</code>.</p>
 <pre id="salida" role="status"></pre>
 <div id="app" hidden></div>
 <div id="aviso" hidden></div>
 <div id="grabando" hidden><b id="grabandoTexto"></b><button id="malo"></button></div>
 <script src="../nucleo/optica.js"></script>
 <script src="../app/creditos.js"></script>
+<script>Opitascopio.baseDePrueba = 'opitascopio-pruebas';</script>
 <script src="../nucleo/nitidez.js"></script>
 <script src="../nucleo/registro.js"></script>
 <script src="../nucleo/lente.js"></script>
@@ -25,6 +28,7 @@
 <script src="../nucleo/foco.js"></script>
 <script src="../nucleo/motor.js"></script>
 <script src="../nucleo/union.js"></script>
+<script src="../app/taller.js"></script>
 <script src="../simulador/tejido.js"></script>
 <script src="../simulador/muestras.js"></script>
 <script src="../simulador/microscopio.js"></script>
@@ -37,6 +41,8 @@
 <script src="../app/grabaciones.js"></script>
 <script src="../app/grabadora.js"></script>
 <script src="../app/almacen.js"></script>
+<script src="../app/obreros.js"></script>
+<script src="../app/teselas.js"></script>
 <script src="../app/mosaico.js"></script>
 <script src="../app/sesion.js"></script>
 <script src="lamina-grande.js"></script>
@@ -74,16 +80,6 @@ function huella(bytes, h = 2166136261) {
 }
 const enHex = h => h.toString(16).padStart(8, '0');
 
-function huellaTeselas(T) {
-  let h = 2166136261;
-  for (const k of [...T.t.keys()].sort()) {
-    const cv = T.t.get(k), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
-    h = huella(new TextEncoder().encode(k), h);
-    h = huella(d, h);
-  }
-  return enHex(h);
-}
-
 /** Una cámara de mentira que solo sirve para que la sesión se abra como con un teléfono. */
 const fuente = {
   M: 10, upp: 2, real: true, capacidades: { enfoque: 'sistema' },
@@ -99,13 +95,14 @@ async function escanear(lamina, lugares) {
   motor.foco.evaluar = () => enfocado;
   motor.f = enfocado;
 
-  // cada vez que se repinta el lienzo, se anota cuánto tarda y si se tiró a medias
-  const pintadas = [];
+  // cada vez que se repinta algo del lienzo, se anota cuánto tarda y si se tiró a medias
+  const pintadas = [], donde = mos.vivo.rehacer ? mos.vivo : mos, que = mos.vivo.rehacer ? 'rehacer' : 'repintar';
   let pendiente = Promise.resolve();
-  const repintar = mos.repintar;
-  mos.repintar = function (...a) {
-    const t = performance.now(), q = repintar.apply(this, a);
-    pendiente = Promise.allSettled([pendiente, q.then(bien => pintadas.push({ ms: performance.now() - t, bien }))]);
+  const pintar = donde[que];
+  donde[que] = function (...a) {
+    const t = performance.now(), q = pintar.apply(this, a);
+    pendiente = Promise.allSettled([pendiente, q.then(bien => (
+      pintadas.push({ ms: performance.now() - t, bien: bien !== false })))]);
     return q;
   };
 
@@ -159,11 +156,65 @@ async function escanear(lamina, lugares) {
   return { S, R, pintadas, fallidas };
 }
 
+/** Las fotos tal como quedaron guardadas: si algo se perdiera por el camino, esta huella cambiaría. */
+async function huellaFotos(l, fotos) {
+  let h = 2166136261;
+  for (const f of [...fotos].sort((a, b) => a.id - b.id)) {
+    const b = await Al.leerFoto(l.id, f.id);
+    h = huella(new Uint8Array(await b.arrayBuffer()), h);
+  }
+  return enHex(h);
+}
+
+/** Une, guarda y vuelve a leer del almacenamiento lo que verá la persona. */
+async function unirYGuardar({ l, motor, mos, leer }, salida) {
+  const antes = escrito, a = performance.now(), nueva = Boolean(Se.claveCuadro);
+  const llego = [0, 0, 0], avance = parte => { llego[parte] = Math.round(performance.now() - a); };
+  let claves, traer;
+  if (nueva) {
+    const nombre = (nivel, k) => Se.claveCuadro(1, nivel, k);
+    traer = k => Al.leerTesela(l.id, nombre(0, k));
+    const T = await mos.unir(motor.fotos, {
+      avance,
+      guardar: (nivel, k, b) => Al.guardarTesela(l.id, nombre(nivel, k), b),
+      leerCuadro: (nivel, k) => Al.leerTesela(l.id, nombre(nivel, k)),
+    });
+    claves = T.claves;
+    salida.niveles = T.hay.length;
+  } else {
+    const T = await mos.unir(motor.fotos, leer, { avance });
+    salida.soloUnirMs = Math.round(performance.now() - a);
+    traer = k => Al.leerTesela(l.id, k);
+    claves = [...T.t.keys()];
+    for (const [k, cv] of T.t) await Al.guardarTesela(l.id, k, await new Promise(ok => cv.toBlob(ok, 'image/png')));
+  }
+  salida.unirMs = Math.round(performance.now() - a);
+  salida.unirPartes = `medir ${llego[0]}, luz ${llego[1] - llego[0]}, armar ${llego[2] - llego[1]}`;
+  salida.memoriaTrasUnirMB = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null;
+  salida.teselas = claves.length;
+  salida.desajuste = +mos.union.despues.mitad.toFixed(3);
+  salida.lienzoMB = +((escrito - antes) / 1e6).toFixed(1);
+  let h = 2166136261;
+  const cv = document.createElement('canvas'), c = cv.getContext('2d', { willReadFrequently: true });
+  cv.width = cv.height = 512;
+  for (const k of [...claves].sort()) {
+    const im = await createImageBitmap(await traer(k));
+    c.globalCompositeOperation = 'copy';
+    c.drawImage(im, 0, 0);
+    im.close();
+    h = huella(new TextEncoder().encode(k), h);
+    h = huella(c.getImageData(0, 0, 512, 512).data, h);
+  }
+  salida.huellaUnion = enHex(h);
+}
+
+const posiciones = L => new Uint8Array(Float64Array.from(L.flatMap(f => [f.gx, f.gy, f.ang, f.esc])).buffer);
 const tramo = (a, desde, hasta) => +mitad(a.slice(desde, hasta)).toFixed(2);
 
 (async () => {
   const salida = { fotos: FOTOS, version: Opitascopio.creditos.version };
   try {
+    if (p.has('sinobreros')) Opitascopio.obreros?.sinObreros();
     const t0 = performance.now();
     const lamina = crearLaminaGrande({ semilla: SEMILLA, ...medidasPara(FOTOS) });
     decir(`lámina lista en ${Math.round(performance.now() - t0)} ms`);
@@ -180,19 +231,11 @@ const tramo = (a, desde, hasta) => +mitad(a.slice(desde, hasta)).toFixed(2);
       repintadaPeor: Math.round(Math.max(0, ...pintadas.map(q => q.ms))),
       repintarTotal: Math.round(suma(pintadas.map(q => q.ms))), colaAlFinal: Math.round(R.cola),
       memoriaMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null,
-      teselasVivas: mos.vivo.t.size,
+      teselasVivas: mos.vivo.cuantas ?? mos.vivo.t.size,
     });
-    const pos = Float64Array.from(motor.fotos.flatMap(f => [f.gx, f.gy, f.ang, f.esc]));
-    salida.huellaPosiciones = enHex(huella(new Uint8Array(pos.buffer)));
-    salida.huellaVivo = huellaTeselas(mos.vivo);
-    if (!p.has('sinunir')) {
-      const a = performance.now(), T = await mos.unir(motor.fotos, S.leer);
-      salida.unirMs = Math.round(performance.now() - a);
-      salida.teselas = T.t.size;
-      salida.huellaUnion = huellaTeselas(T);
-      salida.desajuste = +mos.union.despues.mitad.toFixed(3);
-      salida.memoriaTrasUnirMB = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null;
-    }
+    salida.huellaPosiciones = enHex(huella(posiciones(motor.fotos)));
+    salida.huellaFotos = await huellaFotos(l, motor.fotos);
+    if (!p.has('sinunir')) await unirYGuardar(S, salida);
     if (p.has('perdido')) { // cuánto cuesta cada cuadro mientras busca dónde está
       motor.perderse('perdido');
       const L = [];
@@ -213,9 +256,11 @@ const tramo = (a, desde, hasta) => +mitad(a.slice(desde, hasta)).toFixed(2);
       salida.leerLista = Math.round(performance.now() - a);
       const guardada = todas.find(q => q.id === id), b = performance.now();
       const otra = await Se.abrir({ ...guardada }, fuente);
-      await otra.mos.listo?.();
       salida.reabrir = Math.round(performance.now() - b);
+      await otra.mos.listo?.();
+      salida.reabrirTodo = Math.round(performance.now() - b);
       salida.fotosAlReabrir = otra.motor.fotos.length;
+      salida.huellaAlReabrir = enHex(huella(posiciones(otra.motor.fotos)));
     }
     await Se.borrar(l).catch(() => {});
   } catch (e) {

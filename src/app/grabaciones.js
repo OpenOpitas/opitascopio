@@ -3,6 +3,7 @@
    microscopio. Nada se envía solo: la persona las comparte o las borra desde Ajustes. */
 Opitascopio.grabaciones = (() => {
   const TOPE = 120e6; // más que esto cuesta mandarlo por un chat
+  const TODAS = 400e6; // entre todas: al empezar otra se quitan las más viejas, para no dejar sin sitio a las láminas
   const DE_CAMARA = /^[ac]-\d+\.jpg$/; // lo único que se descarta: ocupa casi todo
   let base = null;
   const pesos = new Map(); // de la sesión en curso: nombre de cada pieza y cuánto ocupa
@@ -73,5 +74,14 @@ Opitascopio.grabaciones = (() => {
     await operar('sesiones', 'readwrite', s => s.delete(id));
   }
 
-  return { guardar, lista, empaquetar, borrar };
+  /** Hace sitio para una grabación nueva. */
+  async function hacerSitio() {
+    let suma = 0;
+    for (const g of await lista()) { // de la más nueva a la más vieja
+      suma += g.bytes;
+      if (suma > TODAS) await borrar(g.id);
+    }
+  }
+
+  return { guardar, lista, empaquetar, borrar, hacerSitio };
 })();

@@ -6,11 +6,34 @@ Opitascopio.ocular = (() => {
   const N = 128; // lado de la imagen gris que recibe
   const RAYOS = 120;
 
+  /** El valor que quedaría en el lugar k si se ordenara la lista. Mucho más rápido que ordenarla. o se desordena. */
+  function enLugar(o, k, desde, hasta) {
+    let a = desde, b = hasta;
+    while (b > a) {
+      const v = o[(a + b) >> 1];
+      let i = a, j = b;
+      while (i <= j) {
+        while (o[i] < v) i++;
+        while (o[j] > v) j--;
+        if (i > j) break;
+        const t = o[i];
+        o[i++] = o[j];
+        o[j--] = t;
+      }
+      if (k <= j) b = j;
+      else if (k >= i) a = i;
+      else return o[k];
+    }
+    return o[k];
+  }
+
+  const copia = new Float32Array(N * N);
+
   /** Brillo que separa la luz del ocular de la oscuridad que lo rodea, o null si no hay contraste. */
   function umbral(gris) {
-    const o = Float32Array.from(gris).sort();
-    const claro = o[Math.floor(o.length * 0.85)];
-    const oscuro = o[Math.floor(o.length * 0.01)];
+    copia.set(gris);
+    const n = copia.length, alto = Math.floor(n * 0.85), bajo = Math.floor(n * 0.01);
+    const claro = enLugar(copia, alto, 0, n - 1), oscuro = enLugar(copia, bajo, 0, alto);
     if (oscuro > 75 || claro - oscuro < 45) return null;
     return oscuro + (claro - oscuro) * 0.38;
   }

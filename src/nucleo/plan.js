@@ -11,15 +11,16 @@ Opitascopio.plan = (() => {
   const VECINAS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
   /** Mapa de celdas cubiertas. Valor: 0 nada, 1 vidrio, 2 tejido.
-      Es una cuadrícula que crece hacia donde haga falta. Agregar una foto cuesta lo mismo con diez que con mil:
-      solo se rehace si alguna de las anteriores cambió de celda, de fragmento o de tejido. */
+      Es una cuadrícula que crece hacia donde haga falta. Agregar una foto cuesta lo mismo con diez que con mil, y si
+      alguna se movió de celda solo se rehace lo que la rodea. */
   class Mapa {
     constructor() {
       this.x0 = this.y0 = this.w = this.h = 0;
       this.v = new Uint8Array(0);
-      this.de = new Int32Array(0); // a qué fragmento pertenece cada celda
+      this.de = new Int32Array(0); // a qué fragmento pertenece cada celda: al de la última foto que la cubre
       this.puestas = [];
-      this.orilla = []; // celdas que todavía pueden tener algo sin cubrir al lado, en el orden en que llegaron
+      this.cuantas = 0;
+      this.orilla = []; // celdas que todavía pueden tener algo sin cubrir al lado: [x, y, turno en que se cubrió]
       this.tejido = 0;
       this.sumas = null;
     }
@@ -32,7 +33,8 @@ Opitascopio.plan = (() => {
     has(k) { return this.en(...deClave(k)) > 0; }
 
     crecer(cx, cy) {
-      if (this.w && cx >= this.x0 && cy >= this.y0 && cx + LADO <= this.x0 + this.w && cy + LADO <= this.y0 + this.h) return;
+      const cabe = cx >= this.x0 && cy >= this.y0 && cx + LADO <= this.x0 + this.w && cy + LADO <= this.y0 + this.h;
+      if (this.w && cabe) return;
       const aire = 24, vacio = !this.w;
       const x0 = vacio ? cx - aire : Math.min(this.x0, cx - aire), y0 = vacio ? cy - aire : Math.min(this.y0, cy - aire);
       const x1 = Math.max(vacio ? -Infinity : this.x0 + this.w, cx + LADO + aire);
@@ -47,12 +49,12 @@ Opitascopio.plan = (() => {
     }
 
     poner(f) {
-      const cx = esquina(f.gx), cy = esquina(f.gy);
+      const cx = esquina(f.gx), cy = esquina(f.gy), turno = this.cuantas++;
       this.crecer(cx, cy);
       for (let j = 0; j < LADO; j++) {
         for (let i = 0; i < LADO; i++) {
           const k = (cy + j - this.y0) * this.w + cx + i - this.x0, t = f.tej[j * LADO + i] ? 2 : 1, habia = this.v[k];
-          if (!habia) this.orilla.push([cx + i, cy + j]);
+          if (!habia) this.orilla.push([cx + i, cy + j, turno * 256 + j * LADO + i]);
           if (habia < t) {
             this.v[k] = t;
             if (t === 2) this.tejido++;
@@ -60,17 +62,85 @@ Opitascopio.plan = (() => {
           this.de[k] = f.isla;
         }
       }
-      this.puestas.push({ f, cx, cy, tej: f.tej, isla: f.isla });
+      this.puestas.push({ f, cx, cy, tej: f.tej, isla: f.isla, turno });
       this.sumas = null;
     }
 
-    /** ¿Las fotos ya puestas siguen exactamente igual, y las nuevas van al final? */
-    sirve(fotos) {
-      if (this.puestas.length > fotos.length) return false;
-      return this.puestas.every((p, i) => {
-        const f = fotos[i];
-        return p.f === f && p.tej === f.tej && p.isla === f.isla && p.cx === esquina(f.gx) && p.cy === esquina(f.gy);
-      });
+    /** Pone el mapa al día con estas fotos. Devuelve false si cambió tanto que sale mejor empezar de nuevo. */
+    alDia(fotos) {
+      const quedan = [], zonas = [], tope = Math.max(12, fotos.length >> 3);
+      let j = 0;
+      for (const p of this.puestas) {
+        if (fotos[j] !== p.f) { // se quitó
+          zonas.push([p.cx, p.cy]);
+          continue;
+        }
+        const f = fotos[j++], cx = esquina(f.gx), cy = esquina(f.gy);
+        quedan.push(p);
+        if (p.tej === f.tej && p.isla === f.isla && p.cx === cx && p.cy === cy) continue;
+        zonas.push([p.cx, p.cy]);
+        if (p.cx !== cx || p.cy !== cy) zonas.push([cx, cy]);
+        Object.assign(p, { cx, cy, tej: f.tej, isla: f.isla });
+        if (zonas.length > tope) return false;
+      }
+      if (zonas.length > tope) return false;
+      this.puestas = quedan;
+      if (zonas.length) this.rehacer(zonas);
+      for (; j < fotos.length; j++) this.poner(fotos[j]);
+      return true;
+    }
+
+    /** Vuelve a calcular las celdas de unos recuadros de 16 x 16, mirando solo las fotos que los tocan. */
+    rehacer(zonas) {
+      const turno = new Map(); // de cada celda rehecha: cuándo se cubrió por primera vez
+      const cerca = (p, [x, y]) => Math.abs(p.cx - x) < LADO && Math.abs(p.cy - y) < LADO;
+      for (const z of zonas) this.crecer(...z);
+      for (const [x, y] of zonas) {
+        for (let j = 0; j < LADO; j++) {
+          for (let i = 0; i < LADO; i++) {
+            const k = (y + j - this.y0) * this.w + x + i - this.x0;
+            if (this.v[k] === 2) this.tejido--;
+            this.v[k] = this.de[k] = 0;
+            turno.set(k, -1);
+          }
+        }
+      }
+      for (const p of this.puestas) {
+        if (!zonas.some(z => cerca(p, z))) continue;
+        for (let j = 0; j < LADO; j++) {
+          for (let i = 0; i < LADO; i++) {
+            const k = (p.cy + j - this.y0) * this.w + p.cx + i - this.x0, antes = turno.get(k);
+            if (antes === undefined) continue;
+            const t = p.tej[j * LADO + i] ? 2 : 1;
+            if (antes < 0) turno.set(k, p.turno * 256 + j * LADO + i);
+            if (this.v[k] < t) {
+              this.v[k] = t;
+              if (t === 2) this.tejido++;
+            }
+            this.de[k] = p.isla;
+          }
+        }
+      }
+      this.rehacerOrilla(turno);
+      this.sumas = null;
+    }
+
+    /** Las celdas rehechas, y las que las rodean, pueden volver a ser orilla. El orden es el de siempre. */
+    rehacerOrilla(turno) {
+      const tocadas = new Set(turno.keys()), w = this.w;
+      for (const k of turno.keys()) for (const d of [1, -1, w, -w]) tocadas.add(k + d);
+      const indice = ([x, y]) => (y - this.y0) * w + x - this.x0;
+      this.orilla = this.orilla.filter(c => !tocadas.has(indice(c)));
+      for (const k of tocadas) {
+        if (!this.v[k]) continue;
+        const x = k % w + this.x0, y = Math.floor(k / w) + this.y0;
+        this.orilla.push([x, y, turno.get(k) ?? this.primerTurno(x, y)]);
+      }
+      this.orilla.sort((a, b) => a[2] - b[2]);
+    }
+    primerTurno(x, y) {
+      const p = this.puestas.find(q => x >= q.cx && y >= q.cy && x < q.cx + LADO && y < q.cy + LADO);
+      return p.turno * 256 + (y - p.cy) * LADO + x - p.cx;
     }
 
     /** Cuántas celdas de tejido conocido se verían desde un lugar. */
@@ -111,10 +181,11 @@ Opitascopio.plan = (() => {
     }
   }
 
-  /** El mapa de estas fotos. previo: el de la vez anterior, para seguir desde ahí si se puede. */
+  /** El mapa de estas fotos. previo: el de la vez anterior, para seguir desde ahí. */
   function cubrir(fotos, previo = null) {
-    const m = previo?.sirve(fotos) ? previo : new Mapa();
-    for (let i = m.puestas.length; i < fotos.length; i++) m.poner(fotos[i]);
+    if (previo?.alDia(fotos)) return previo;
+    const m = new Mapa();
+    for (const f of fotos) m.poner(f);
     return m;
   }
 
@@ -280,7 +351,17 @@ Opitascopio.plan = (() => {
     return { x: p[0], y: p[1], cruza: dist[f] > 60 };
   }
 
-  const marco = fotos => fotos.reduce((b, f) => [Math.min(b[0], f.gx - F / 2), Math.min(b[1], f.gy - F / 2), Math.max(b[2], f.gx + F / 2), Math.max(b[3], f.gy + F / 2)], [1e9, 1e9, -1e9, -1e9]);
+  /** El recuadro que ocupan estas fotos: [izquierda, arriba, derecha, abajo]. */
+  function marco(fotos) {
+    const b = [1e9, 1e9, -1e9, -1e9], m = F / 2;
+    for (const { gx, gy } of fotos) {
+      if (gx - m < b[0]) b[0] = gx - m;
+      if (gy - m < b[1]) b[1] = gy - m;
+      if (gx + m > b[2]) b[2] = gx + m;
+      if (gy + m > b[3]) b[3] = gy + m;
+    }
+    return b;
+  }
   /** Fotos y tiempo para cubrir una muestra. lado en µm; upp: µm por píxel. */
   const SEG = { 4: 1.5, 10: 1.7, 20: 2, 40: 4, 100: 6 };
   function estimar(M, ancho, alto, upp = 20 / M) { const p = PASO * upp, n = Math.max(1, Math.ceil(ancho / p) * Math.ceil(alto / p)), k = Object.keys(SEG).map(Number).reduce((a, b) => Math.abs(b - M) < Math.abs(a - M) ? b : a); return { fotos: n, seg: n * SEG[k] }; }

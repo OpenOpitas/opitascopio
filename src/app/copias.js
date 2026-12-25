@@ -1,9 +1,16 @@
 /* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
-/* Copia de seguridad de todas las láminas en un solo .zip, y cómo recuperarla en este teléfono o en otro.
-   Importa porque el navegador puede borrar lo guardado si falta espacio o si se borra su historial. */
+/* Copias de seguridad en .zip, y cómo recuperarlas en este teléfono o en otro.
+   Importa porque el navegador puede borrar lo guardado si falta espacio o si se borra su historial.
+
+   Dos promesas:
+   - Recuperar nunca pisa ni borra lo que ya está en el teléfono.
+   - Una lámina dañada o incompleta no impide recuperar las demás, y siempre se dice qué pasó con cada una. */
 Opitascopio.copias = (() => {
-  const Se = Opitascopio.sesion, Al = Opitascopio.almacen, Z = Opitascopio.zip;
-  const FORMATO = 1, DATOS = 'opitascopio.json';
+  const Se = Opitascopio.sesion, Al = Opitascopio.almacen, Z = Opitascopio.zip, { aj, guardarAj } = Opitascopio.app;
+  const FORMATO = 2; // el 1 traía todas las fichas en un solo texto: se sigue pudiendo abrir
+  const DATOS = 'opitascopio.json';
+  const FICHAS = 40; // fotos por cada texto: así una lámina de mil fotos no llena la memoria
+  const PARTE = 1.5e9; // cuánto pesa como mucho cada .zip; más que esto no lo maneja un teléfono
   const LISTAS = {
     Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array,
     Float32Array, Float64Array,
@@ -38,97 +45,245 @@ Opitascopio.copias = (() => {
   const fotosDe = l => (l.motorD?.fotos ?? []).map(f => f.id);
   const rutaFoto = (l, n) => `fotos/${l.id}/${n}.jpg`;
   const rutaTesela = (l, k) => `lienzo/${l.id}/${k.replace(',', '_')}.png`;
+  const rutaFichas = (l, n) => `fichas/${l.id}/${n}.json`;
 
   /* ---------- guardar ---------- */
 
-  async function crear() {
+  const tieneFotos = l => !l.demo && l.n > 0;
+  /** Ya está en una copia anterior y no ha cambiado desde entonces. */
+  const copiada = l => aj.copiadas?.[l.id] === l.toca;
+  const conDetalles = L => {
+    const ids = new Set(L.map(l => l.id));
+    return Se.visibles().filter(l => tieneFotos(l) && (ids.has(l.id) || ids.has(l.padre)));
+  };
+  const pendientes = () => Se.visibles().filter(l => tieneFotos(l) && !copiada(l));
+
+  /** cuales: láminas que se quieren copiar, con sus detalles; sin decirlo, todas. Devuelve una o varias partes, y
+      cada parte se puede recuperar por separado. */
+  async function crear({ cuales = null, avance = () => {} } = {}) {
     if (Se.S?.motor.fotos.length) await Se.guardar();
-    const laminas = Se.L.filter(l => !l.demo).map(Al.limpia);
-    if (!laminas.length) throw new Error('Todavía no tienes láminas propias');
-    const datos = { formato: FORMATO, version: Opitascopio.creditos.version, cuando: Date.now(), laminas };
-    async function* piezas() {
-      yield { nombre: DATOS, cuerpo: JSON.stringify(datos, empacar) };
-      for (const l of laminas) {
-        for (const n of fotosDe(l)) {
-          const cuerpo = await Al.leerFoto(l.id, n);
-          if (cuerpo) yield { nombre: rutaFoto(l, n), cuerpo };
-        }
-        for (const k of l.teselas ?? []) {
-          const cuerpo = await Al.leerTesela(l.id, k);
-          if (cuerpo) yield { nombre: rutaTesela(l, k), cuerpo };
-        }
-      }
+    const L = conDetalles(cuales ?? Se.visibles());
+    if (!L.length) throw new Error('Todavía no tienes láminas propias');
+    const partes = [], sinImagen = [];
+    let z = null, dentro = [], hechas = 0;
+    const cerrar = async () => {
+      if (!z) return;
+      const datos = {
+        formato: FORMATO, version: Opitascopio.creditos.version, cuando: Date.now(), laminas: dentro,
+        ajustes: { perfil: aj.perfil, perfiles: aj.perfiles ?? null },
+      };
+      await z.agregar(DATOS, JSON.stringify(datos, empacar));
+      partes.push(z.terminar());
+      z = null;
+      dentro = [];
+    };
+    for (const l of L) {
+      if (z && z.bytes + (l.n || 0) * 5e5 > PARTE) await cerrar(); // unos 0,5 MB por foto, con su parte del lienzo
+      z ??= new Z.Escritor();
+      const { ficha, faltan } = await meter(z, l);
+      dentro.push(ficha);
+      if (faltan) sinImagen.push({ nombre: l.nombre, faltan });
+      avance(++hechas / L.length);
     }
-    return { zip: await Z.crear(piezas()), laminas: laminas.length };
+    await cerrar();
+    return { partes, laminas: L.length, sinImagen, copiadas: L.map(l => [l.id, l.toca]) };
   }
 
-  /* ---------- recuperar ---------- */
+  /** Mete una lámina: sus fotos, lo que se sabe de cada una y su lienzo unido. */
+  async function meter(z, l) {
+    const abierta = Se.S?.l === l, copia = { ...Al.limpia(l) };
+    await Al.completar(copia);
+    const fotos = copia.motorD.fotos, ids = fotos.map(f => f.id);
+    let faltan = 0;
+    for (const n of ids) {
+      const cuerpo = await Al.leerFoto(l.id, n);
+      if (cuerpo) await z.agregar(rutaFoto(l, n), cuerpo);
+      else faltan++;
+    }
+    for (let i = 0; i * FICHAS < fotos.length; i++) {
+      await z.agregar(rutaFichas(l, i), JSON.stringify(fotos.slice(i * FICHAS, (i + 1) * FICHAS), empacar));
+    }
+    const teselas = [];
+    for (const k of l.teselas ?? []) {
+      const cuerpo = await Al.leerTesela(l.id, Se.claveCuadro(l.gen, 0, k));
+      if (!cuerpo) continue;
+      await z.agregar(rutaTesela(l, k), cuerpo);
+      teselas.push(k);
+    }
+    const { gen, niveles, rev, ...resto } = copia; // cómo se guarda aquí dentro no le sirve a otro teléfono
+    const ficha = {
+      ...resto, teselas: teselas.length ? teselas : null,
+      motorD: { ...copia.motorD, fotos: ids, grupos: Math.ceil(fotos.length / FICHAS) },
+    };
+    if (!abierta) Al.aligerar(copia);
+    return { ficha, faltan };
+  }
+
+  /** Se llama cuando la copia ya se entregó. La app sabe que la preparó, no dónde quedó guardada. */
+  function anotar(copiadas) {
+    aj.copiadas = { ...aj.copiadas, ...Object.fromEntries(copiadas) };
+    aj.ultimaCopia = Date.now();
+    guardarAj();
+  }
+
+  /* ---------- abrir una copia ---------- */
 
   const numero = (v, si = 0) => (Number.isFinite(v) ? v : si);
+  const ID = /^[\w-]{1,40}$/;
 
   /** El fichero pudo venir de cualquier parte: solo se acepta lo que tiene la forma esperada. */
   function sanear(l) {
-    const bien = l && /^[\w-]{1,40}$/.test(l.id) && Number.isFinite(l.M) && Array.isArray(l.motorD?.fotos);
-    if (!bien || !fotosDe(l).every(Number.isInteger)) throw new Error('La copia está dañada');
+    const ids = l?.motorD?.fotos;
+    const bien = l && ID.test(l.id) && Number.isFinite(l.M) && Array.isArray(ids);
+    if (!bien || !ids.every(f => Number.isInteger(f?.id ?? f))) throw new Error('Tiene datos que no reconozco');
+    if (!ids.length) throw new Error('No tiene fotos');
     const teselas = Array.isArray(l.teselas) ? l.teselas.filter(k => /^-?\d{1,5},-?\d{1,5}$/.test(k)) : null;
-    const detalles = (Array.isArray(l.detalles) ? l.detalles : []).filter(d => /^[\w-]{1,40}$/.test(d?.lam)
+    const detalles = (Array.isArray(l.detalles) ? l.detalles : []).filter(d => ID.test(d?.lam)
       && [d.M, d.x, d.y, d.w, d.h].every(Number.isFinite));
     const notas = (Array.isArray(l.notas) ? l.notas : []).filter(q => typeof q?.n === 'string'
       && Number.isFinite(q.x) && Number.isFinite(q.y));
+    const { rev, gen, niveles, borrada, ...resto } = l;
     return {
-      ...l, teselas, detalles, notas,
+      ...resto, teselas, detalles, notas, padre: ID.test(l.padre ?? '') ? l.padre : undefined,
       nombre: String(l.nombre ?? 'Lámina').slice(0, 60), tin: String(l.tin ?? 'Otra').slice(0, 30),
+      apuntes: String(l.apuntes ?? '').slice(0, 2000),
       n: numero(l.n), fecha: numero(l.fecha, Date.now()), toca: numero(l.toca, Date.now()), demo: false,
     };
   }
 
-  async function traer(l, dentro) {
-    const sacar = async (ruta, tipo) => {
-      const leer = dentro.get(ruta);
-      return leer ? new Blob([await leer()], { type: tipo }) : null;
-    };
-    let fotos = 0;
-    for (const n of fotosDe(l)) {
-      const b = await sacar(rutaFoto(l, n), 'image/jpeg');
-      if (!b) continue;
-      await Al.guardarFoto(l.id, n, b);
-      fotos++;
-    }
-    for (const k of l.teselas ?? []) {
-      const b = await sacar(rutaTesela(l, k), 'image/png');
-      if (b) await Al.guardarTesela(l.id, k, b);
-    }
-    if (!fotos) throw new Error(`Faltan las fotos de «${l.nombre}»`);
-    await Al.guardarLamina(l); // al final: solo existe si llegó completa
-  }
-
-  /** Nunca pisa lo que ya está en el teléfono: una lámina con el mismo origen se deja como está. */
-  async function recuperar(fichero, avance = () => {}) {
+  async function abrir(fichero) {
     const dentro = await Z.abrir(fichero);
     if (!dentro.has(DATOS)) throw new Error('Este fichero no es una copia de Opitascopio');
-    const datos = JSON.parse(new TextDecoder().decode(await dentro.get(DATOS)()), desempacar);
+    const datos = await texto(dentro, DATOS);
     if (datos.formato > FORMATO) throw new Error('La copia es de una versión más nueva: actualiza la app');
     if (!Array.isArray(datos.laminas)) throw new Error('La copia está dañada');
-    const laminas = datos.laminas.map(sanear);
-    let nuevas = 0, estaban = 0;
-    for (const [i, l] of laminas.entries()) {
-      avance(i / laminas.length);
-      if (Se.L.some(q => q.id === l.id)) {
-        estaban++;
-        continue;
-      }
-      try {
-        await traer(l, dentro);
-      } catch (e) {
-        await Al.borrarLamina(l.id).catch(() => {});
-        throw e;
-      }
-      Se.L.push(l);
-      nuevas++;
+    return { dentro, datos };
+  }
+  const texto = async (dentro, ruta) => (
+    JSON.parse(new TextDecoder().decode(await dentro.get(ruta)()), desempacar)
+  );
+
+  /** Lo que el motor sabe de cada foto: venía junto en las copias antiguas y por grupos en las nuevas. */
+  async function fichasDe(l, dentro) {
+    if (typeof l.motorD.fotos[0] === 'object') return l.motorD.fotos;
+    const L = [];
+    for (let i = 0; i < numero(l.motorD.grupos); i++) {
+      if (dentro.has(rutaFichas(l, i))) L.push(...await texto(dentro, rutaFichas(l, i)));
     }
-    Se.L.sort((a, b) => (b.toca || 0) - (a.toca || 0));
-    return { nuevas, estaban };
+    return L.filter(f => Number.isInteger(f?.id) && Number.isFinite(f.gx) && Number.isFinite(f.gy));
   }
 
-  return { crear, recuperar, empacar, desempacar };
+  /** Lee toda la copia sin guardar nada: para saber si sirve antes de borrar la app o cambiar de teléfono. */
+  async function comprobar(fichero, avance = () => {}) {
+    const { dentro, datos } = await abrir(fichero), malas = [];
+    let hechos = 0, fotos = 0;
+    for (const [nombre, leer] of dentro) {
+      try {
+        await leer();
+        if (nombre.endsWith('.jpg')) fotos++;
+      } catch {
+        malas.push(nombre);
+      }
+      avance(++hechos / dentro.size);
+    }
+    const nombres = datos.laminas.filter(l => l?.motorD?.fotos?.length).map(l => String(l.nombre).slice(0, 60));
+    return { laminas: nombres, fotos, danados: malas.length, cuando: datos.cuando };
+  }
+
+  /* ---------- recuperar ---------- */
+
+  /** Trae una lámina. destino: con qué nombre interno se guarda. Devuelve cuántas fotos faltaban. */
+  async function traer(l, destino, dentro) {
+    const sacar = async (ruta, type) => {
+      const leer = dentro.get(ruta);
+      return leer ? new Blob([await leer().catch(() => new Uint8Array())], { type }) : null;
+    };
+    const fichas = await fichasDe(l, dentro), buenas = [];
+    for (const f of fichas) {
+      const b = await sacar(rutaFoto(l, f.id), 'image/jpeg');
+      if (!b?.size) continue;
+      await Al.guardarFoto(destino, f.id, b);
+      buenas.push(f);
+    }
+    if (!buenas.length) throw new Error('Faltan todas sus fotos');
+    const teselas = [];
+    for (const k of l.teselas ?? []) {
+      const b = await sacar(rutaTesela(l, k), 'image/png');
+      if (!b?.size) continue;
+      await Al.guardarTesela(destino, k, b);
+      teselas.push(k);
+    }
+    const { grupos, ligera, ...motorD } = l.motorD, completa = teselas.length === (l.teselas?.length ?? 0);
+    const nueva = {
+      ...l, id: destino, n: buenas.length, motorD: { ...motorD, fotos: buenas },
+      teselas: completa && teselas.length ? teselas : null, lista: Boolean(l.lista && completa),
+    };
+    await Al.agregarLamina(nueva); // al final: solo existe si llegó, y nunca encima de otra
+    if (!nueva.teselas && teselas.length) await Al.borrarTeselas(destino);
+    Al.aligerar(nueva);
+    Se.L.push(nueva);
+    return l.motorD.fotos.length - buenas.length;
+  }
+
+  /** ¿Dónde se guarda? null si ya está aquí igual o más reciente. Si la de la copia es más nueva, se conservan
+      las dos: mezclarlas podría poner mal una foto. */
+  async function destinoDe(l) {
+    if (!await Al.existe(l.id)) return l.id;
+    const mia = Se.L.find(q => q.id === l.id);
+    if (mia && (mia.toca || 0) >= l.toca) return null;
+    const otro = `${l.id.slice(0, 30)}-${l.toca.toString(36)}`;
+    return await Al.existe(otro) ? null : otro;
+  }
+
+  async function recuperar(fichero, avance = () => {}) {
+    if (Se.falla) throw new Error('Primero hay que poder leer las láminas de este teléfono');
+    const { dentro, datos } = await abrir(fichero);
+    const r = { nuevas: 0, estaban: 0, incompletas: 0, danadas: [], sinEspacio: false }, cambios = new Map();
+    for (const [i, cruda] of datos.laminas.entries()) {
+      avance(i / datos.laminas.length);
+      let destino = null;
+      try {
+        const l = sanear(cruda);
+        destino = await destinoDe(l);
+        if (!destino) {
+          r.estaban++;
+          continue;
+        }
+        if (destino !== l.id) {
+          cambios.set(l.id, destino);
+          l.nombre = `${l.nombre.slice(0, 46)} (de la copia)`;
+        }
+        if (await traer(l, destino, dentro)) r.incompletas++;
+        r.nuevas++;
+      } catch (e) {
+        const quedo = !destino || await Al.existe(destino).catch(() => true);
+        if (!quedo) await Al.borrarLamina(destino).catch(() => {}); // solo lo que se alcanzó a traer de esta
+        if (e?.name === 'QuotaExceededError') {
+          r.sinEspacio = true;
+          break;
+        }
+        // una lámina que se empezó y quedó sin ninguna foto no es una pérdida: no hay nada que avisar
+        if (cruda?.motorD?.fotos?.length) r.danadas.push(String(cruda.nombre ?? 'Sin nombre').slice(0, 60));
+      }
+    }
+    await reenlazar(cambios);
+    if (datos.ajustes?.perfiles && !aj.perfiles) {
+      aj.perfiles = datos.ajustes.perfiles;
+      aj.perfil = datos.ajustes.perfil ?? aj.perfil;
+      guardarAj();
+    }
+    Se.L.sort((a, b) => (b.toca || 0) - (a.toca || 0));
+    return r;
+  }
+
+  /** Las que entraron con otro nombre interno siguen unidas a sus detalles. */
+  async function reenlazar(cambios) {
+    if (!cambios.size) return;
+    for (const l of Se.L.filter(q => [...cambios.values()].includes(q.id))) {
+      const detalles = (l.detalles ?? []).map(d => ({ ...d, lam: cambios.get(d.lam) ?? d.lam }));
+      await Al.cambiar(l, { detalles, padre: cambios.get(l.padre) ?? l.padre });
+    }
+  }
+
+  return { crear, anotar, pendientes, comprobar, recuperar, empacar, desempacar };
 })();

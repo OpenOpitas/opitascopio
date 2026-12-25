@@ -33,6 +33,9 @@
 <script src="../simulador/muestras.js"></script>
 <script src="../app/lector.js"></script>
 <script src="../app/base.js"></script>
+<script src="../app/taller.js"></script>
+<script src="../app/obreros.js"></script>
+<script src="../app/teselas.js"></script>
 <script src="../app/mosaico.js"></script>
 <script>
 const P = new URLSearchParams(location.search);
@@ -99,10 +102,10 @@ async function tomarFotos(mosaicos) {
 
 const REC = [X0 - 60, Y0 - 60, (COLS - 1) * PASO + 120, (FILAS - 1) * PASO + 120];
 
-function recorte(dibujar) {
+async function recorte(dibujar) {
   const c = document.createElement('canvas');
   [c.width, c.height] = [REC[2], REC[3]];
-  dibujar(c.getContext('2d', { willReadFrequently: true }));
+  await dibujar(c.getContext('2d', { willReadFrequently: true }));
   return c;
 }
 
@@ -142,12 +145,18 @@ function geometria(a, b, w, h) {
     }
   }
   if (L.length < 8) return null;
-  const filas = [];
+  const E = new Opitascopio.union.Ecuaciones();
+  const igualdad = (incognitas, factores, b) => {
+    const o = E.otra(b);
+    E.i.set(incognitas, o);
+    E.v.set(factores, o);
+  };
   for (const [x, y, u, v] of L) {
     const p = (x - w / 2) / 1000, q = (y - h / 2) / 1000;
-    filas.push({ i: [0, 2, 3], v: [1, p, -q], b: u }, { i: [1, 2, 3], v: [1, q, p], b: v });
+    igualdad([0, 2, 3], [1, p, -q], u);
+    igualdad([1, 2, 3], [1, q, p], v);
   }
-  const { x: s } = Opitascopio.union.resolver(4, filas, new Float64Array(4).fill(1e-6), 3);
+  const { x: s } = Opitascopio.union.resolver(4, E, new Float64Array(4).fill(1e-6), 3);
   const e = L.map(([x, y, u, v]) => {
     const p = (x - w / 2) / 1000, q = (y - h / 2) / 1000;
     return Math.hypot(u - s[0] - s[2] * p + s[3] * q, v - s[1] - s[2] * q - s[3] * p);
@@ -212,18 +221,18 @@ function mostrar(id, cv) {
     document.querySelectorAll('.fila').forEach(f => (f.style.gridTemplateColumns = '1fr 1fr'));
   }
   const { fotos, det } = await tomarFotos(viejo ? [nuevo, viejo] : [nuevo]);
-  const verdad = recorte(k => k.drawImage(mundo.cv, -REC[0], -REC[1]));
-  const vista = S => recorte(k => S.dibujar(k, x => x - REC[0], y => y - REC[1], 1, REC[2], REC[3]));
+  const verdad = await recorte(k => k.drawImage(mundo.cv, -REC[0], -REC[1]));
+  const vista = S => recorte(k => S.pintar(k, x => x - REC[0], y => y - REC[1], 1, REC[2], REC[3]));
   const t0 = performance.now();
   const S = await nuevo.unir(fotos);
   const ms = Math.round(performance.now() - t0);
   const R = { caso: P.get('caso') || 'adaptador', muestra, ms, union: { forma: nuevo.union.forma.map(v => +v.toFixed(4)), antes: nuevo.union.antes, despues: nuevo.union.despues } };
-  const cv = vista(S);
+  const cv = await vista(S);
   mostrar('v', verdad);
   mostrar('n', cv);
   R.nueva = comparar(verdad, cv);
   if (viejo) {
-    const w = vista(await viejo.unir(fotos, det.liso && { liso: det.liso, medido: det.medido }));
+    const w = await vista(await viejo.unir(fotos, det.liso && { liso: det.liso, medido: det.medido }));
     mostrar('a', w);
     R.anterior = comparar(verdad, w);
   }

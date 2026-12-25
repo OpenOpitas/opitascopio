@@ -20,6 +20,7 @@ window.apartadas = parejas => { // [[x, y, xVerdad, yVerdad], …]
 
 /** Cuántos colores distintos hay en un lienzo: si son muy pocos, está vacío. */
 window.colores = cv => {
+  if (!cv.width || !cv.height) return 0;
   const c = document.createElement('canvas');
   c.width = c.height = 48;
   const k = c.getContext('2d', { willReadFrequently: true });
@@ -70,7 +71,7 @@ window.terminar = async (R, verdad) => {
       R.lugarAntes = apartadas(mias.map(f => [f.gx, f.gy, ...verdad.get(f.id)]));
       R.lugarDespues = apartadas(unidas.map(f => [f.x, f.y, ...verdad.get(f.id)]));
     }
-    R.union = { forma: u.forma.map(v => +v.toFixed(4)), antes: u.antes, despues: u.despues, teselas: mos.final.t.size };
+    R.union = { forma: u.forma.map(v => +v.toFixed(4)), antes: u.antes, despues: u.despues, teselas: mos.final.claves.length };
 
     $('#ab').click();
     await hasta(() => $('#vc'), 'visor');
@@ -94,13 +95,17 @@ window.terminar = async (R, verdad) => {
     }
 
     $('[data-a=comp]').click();
-    await hasta(() => $('#pr'), 'compartir');
+    await hasta(() => $('#pr') && colores($('#pr')) > 3, 'compartir');
     R.compartir = colores($('#pr'));
     $('[data-a=v]').click();
-    for (const a of ['png', 'tif', 'dat']) {
+    for (const a of ['png', 'tif', 'dat', 'entera][data-t=tiff', 'entera][data-t=png', 'unHtml']) {
       const antes = bajadas.length;
       $(`[data-a=${a}]`).click();
-      await hasta(() => bajadas.length > antes, 'descarga ' + a, 20000);
+      // en un computador se baja solo; en un teléfono aparece un botón para compartirlo
+      await hasta(() => bajadas.length > antes || $('[data-a=cierraE]'), 'descarga ' + a, 20000);
+      if (!$('[data-a=cierraE]')) continue;
+      bajadas.push([$('.velo a[download]').download, ultimo?.type, ultimo?.size]);
+      $('[data-a=cierraE]').click();
     }
 
     // cerrar y volver a abrir desde lo guardado, como al día siguiente
@@ -108,7 +113,7 @@ window.terminar = async (R, verdad) => {
     const f = await Opitascopio.visor.fuente(l), m = f.marco, e = 400 / Math.max(m[2] - m[0], m[3] - m[1]);
     const c = document.createElement('canvas');
     c.width = c.height = 400;
-    f.dibujar(c.getContext('2d'), x => (x - m[0]) * e, y => (y - m[1]) * e, e, 400, 400);
+    await f.pintar(c.getContext('2d'), x => (x - m[0]) * e, y => (y - m[1]) * e, e, 400, 400);
     R.reabierto = colores(c);
     f.soltar?.();
   } finally {

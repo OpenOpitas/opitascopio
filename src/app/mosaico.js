@@ -1,255 +1,349 @@
 /* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
-/* El lienzo en píxeles. Mientras se escanea usa teselas a media escala; al unir, se arma otra vez a tamaño real.
-   Las teselas permiten que el lienzo crezca hacia cualquier lado sin un tamaño máximo fijado de antemano. */
+/* El lienzo de una lámina: lo que se ve mientras se escanea y la unión definitiva a tamaño real.
+   Aquí se decide qué hacer y en qué orden. Las cuentas están en nucleo/union.js y las hacen los obreros. */
 Opitascopio.mosaico = (() => {
-  const { esPlana, enderezarColor } = Opitascopio.lente;
-  const U = Opitascopio.union, F = U.F, T = 512, { lz } = Opitascopio.app;
-  const FOTOS_EN_MEMORIA = 12; // ya descomprimidas; cada una ocupa 1,6 MB
+  const U = Opitascopio.union, F = U.F;
+  const { Vivas, Piramide, padres, nivelesPara, T } = Opitascopio.teselas, Ob = Opitascopio.obreros;
+  const FILA = 460; // alto de una fila de fotos, para recorrerlas en zigzag
+  const POR_TROZO = [3, 14]; // fotos que mide un obrero en cada encargo: mínimo y máximo
+  const CUADROS_POR_TROZO = 8;
+  const ABIERTAS = 12; // fotos enderezadas que se tienen a la mano; cada una ocupa 1,6 MB
+  let cuentas = 0;
 
-  class Teselas {
-    /** esc: píxeles de tesela por píxel del lienzo. */
-    constructor(esc) {
-      this.esc = esc;
-      this.t = new Map();
-      this.lado = T / esc;
-    }
+  const zigzag = (fotos, y0) => fotos.map((f, i) => ({ i, fila: Math.floor((f.gy - y0) / FILA), x: f.gx }))
+    .sort((a, b) => a.fila - b.fila || (a.fila % 2 ? b.x - a.x : a.x - b.x)).map(q => q.i);
 
-    en(x, y, crear) {
-      const k = `${x},${y}`;
-      let c = this.t.get(k);
-      if (!c && crear) {
-        c = lz(T);
-        this.t.set(k, c);
-      }
-      return c;
-    }
-
-    /** Dibuja algo que ocupa el recuadro x, y, w, h del lienzo en todas las teselas que toca. */
-    poner(x, y, w, h, fn) {
-      const L = this.lado;
-      for (let j = Math.floor(y / L); j * L < y + h; j++) {
-        for (let i = Math.floor(x / L); i * L < x + w; i++) {
-          const c = this.en(i, j, true).getContext('2d');
-          c.setTransform(this.esc, 0, 0, this.esc, -i * T, -j * T);
-          fn(c);
-          c.setTransform(1, 0, 0, 1, 0, 0);
-        }
-      }
-    }
-
-    dibujar(c, X, Y, z, w, h) {
-      const L = this.lado, s = L * z;
-      for (const [k, cv] of this.t) {
-        const [i, j] = k.split(',').map(Number), a = X(i * L), b = Y(j * L);
-        if (a > w || b > h || a + s < 0 || b + s < 0) continue;
-        c.drawImage(cv, a, b, s + 0.6, s + 0.6);
-      }
-    }
-
-    vaciar() {
-      for (const c of this.t.values()) c.width = 0;
-      this.t.clear();
-    }
-  }
-
-  /** Coloca una imagen de 640 x 640 con su giro y escala alrededor del centro de la foto. */
-  function colocar(c, im, f) {
-    c.translate(f.gx, f.gy);
-    if (f.ang) c.rotate(f.ang);
-    const e = 1 + (f.esc || 0);
-    c.scale(e, e);
-    c.drawImage(im, -F / 2, -F / 2);
-  }
-
-  const caja = f => [f.gx - F * 0.56, f.gy - F * 0.56, F * 1.12, F * 1.12];
-
-  /** Deja respirar a la pantalla sin depender de los relojes, que se frenan con la app en segundo plano. */
-  const ceder = () => new Promise(ok => {
-    const c = new MessageChannel();
-    c.port1.onmessage = () => ok();
-    c.port2.postMessage(0);
-  });
-
-  /* ---------- lectura de píxeles ---------- */
-
-  let lectura = null;
-  function pixeles(im) {
-    lectura ??= lz(F).getContext('2d', { willReadFrequently: true });
-    lectura.globalCompositeOperation = 'copy';
-    lectura.drawImage(im, 0, 0, F, F);
-    return lectura.getImageData(0, 0, F, F).data;
-  }
-
-  /** Versión gris de 320 y versión de color de 40, promediando de verdad para no inventar detalle. */
-  function reducir(p) {
-    const gris = new Float32Array(U.G * U.G), chica = new Float32Array(U.C * U.C * 3);
-    for (let y = 0; y < F; y++) {
-      for (let x = 0; x < F; x++) {
-        const k = (y * F + x) * 4, r = p[k], g = p[k + 1], b = p[k + 2];
-        gris[(y >> 1) * U.G + (x >> 1)] += (0.3 * r + 0.59 * g + 0.11 * b) / 4;
-        const q = ((y >> 4) * U.C + (x >> 4)) * 3;
-        chica[q] += r / 256;
-        chica[q + 1] += g / 256;
-        chica[q + 2] += b / 256;
-      }
-    }
-    return { gris, chica };
-  }
-
-  /** La foto sin la deformación del lente, para que las vecinas coincidan también mientras se escanea. */
-  let taller = null;
-  function recta(im, f) {
-    if (esPlana(f.forma)) return im;
-    taller ??= lz(F);
-    const p = enderezarColor(pixeles(im), F, f.forma);
-    taller.getContext('2d').putImageData(new ImageData(p, F, F), 0, 0);
-    return taller;
-  }
+  const trozos = (L, n) => Array.from({ length: Math.ceil(L.length / n) }, (_, k) => L.slice(k * n, k * n + n));
 
   class Mosaico {
-    constructor() {
-      this.vivo = new Teselas(0.5);
+    /** leer(número): promesa de la foto comprimida que está en el almacenamiento. */
+    constructor(leer = null) {
+      this.leer = leer;
+      this.nombre = `mosaico${++cuentas}`;
+      this.im = new Map(); // fotos comprimidas que todavía no están a salvo en el disco
+      this.rectas = new Map(); // abiertas y enderezadas: los cuadros vecinos las comparten
+      this.vivo = new Vivas({
+        abrir: (f, lejos) => (lejos ? this.miniatura(f) : this.recta(f)),
+        soltar: (f, lejos, im) => (lejos ? im?.close() : this.usada(f)),
+        aLaVez: Ob.cuantos() * 2,
+      });
+      this.enCamino = new Set(); // recién tomadas, enderezándose
+      this.pintando = null;
       this.final = null;
-      this.im = new Map();
+      this.union = null;
+      Ob.fuente(this.nombre, n => this.comprimida(n));
     }
 
-    /** Foto recién tomada: se pinta ya, y se comprime aparte para guardarla. */
+    /* ---------- fotos ---------- */
+
+    /** Foto recién tomada: se pinta en cuanto está enderezada y, aparte, se comprime para guardarla. */
     async agregar(f, cv) {
-      const derecha = recta(cv, f);
-      this.vivo.poner(...caja(f), c => colocar(c, derecha, f));
-      const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
+      const antes = this.pintando, derecha = this.enderezar(f, cv);
+      this.enCamino.add(f.id);
+      this.pintando = (async () => { // en el orden en que se tomaron
+        await antes;
+        const im = await derecha.catch(() => null);
+        this.enCamino.delete(f.id);
+        if (im) this.vivo.agregar(f, im);
+        im?.close();
+      })();
+      const b = await new Promise((ok, mal) => {
+        cv.toBlob(q => (q ? ok(q) : mal(new Error('No hubo memoria para la foto'))), 'image/jpeg', 0.92);
+      });
       this.im.set(f.id, b);
+      await derecha.catch(() => null); // trae la miniatura, que se guarda con la foto
       return b;
     }
 
-    async comprimida(f, leer) {
-      let b = this.im.get(f.id);
-      if (!b && leer) {
-        b = await leer(f.id);
-        if (b) this.im.set(f.id, b);
+    /** La foto ya está escrita en el teléfono: no hace falta tenerla también en la memoria. */
+    aSalvo(n) {
+      if (this.leer) this.im.delete(n);
+    }
+
+    async comprimida(n) {
+      return this.im.get(n) ?? (await this.leer?.(n)) ?? null;
+    }
+
+    async enderezar(f, cv) {
+      const im = await createImageBitmap(cv), datos = { lam: this.nombre, id: f.id, im, forma: formaDe(f), conMini: true };
+      const q = await Ob.hacer('enderezar', datos, { pasar: [im], pronto: true });
+      ponerMini(f, q.mini);
+      return q.im;
+    }
+
+    /** La foto en muy pequeño, para la vista de lejos. Se guarda con ella: así una lámina de mil fotos se ve entera
+        apenas se abre. Las de versiones anteriores no la traen y se hace la primera vez. */
+    async miniatura(f) {
+      if (!f.mini || f.miniDe !== String(formaDe(f))) {
+        const datos = { lam: this.nombre, id: f.id, forma: formaDe(f), soloMini: true };
+        ponerMini(f, (await Ob.hacer('enderezar', datos)).mini);
       }
-      return b;
+      return f.mini ? createImageBitmap(new Blob([f.mini], { type: 'image/jpeg' })) : null;
     }
 
-    async imagen(f, leer) {
-      const b = await this.comprimida(f, leer);
+    /** La foto sin la deformación del lente, para que las vecinas coincidan también mientras se escanea.
+        Quien la pide avisa con usada() cuando termina: solo entonces se puede soltar. */
+    recta(f) {
+      const k = nombreRecta(f);
+      let q = this.rectas.get(k);
+      if (q) this.rectas.delete(k); // vuelve al final: la que lleva más tiempo sin usarse queda primera
+      else {
+        const datos = { lam: this.nombre, id: f.id, forma: formaDe(f) };
+        q = { usos: 0, im: Ob.hacer('enderezar', datos, { pronto: true }).then(o => o.im) };
+      }
+      q.usos++;
+      this.rectas.set(k, q);
+      return q.im;
+    }
+    usada(f) {
+      const q = this.rectas.get(nombreRecta(f));
+      if (q) q.usos--;
+      for (const [k, v] of this.rectas) {
+        if (this.rectas.size <= ABIERTAS) return;
+        if (v.usos > 0) continue;
+        this.rectas.delete(k);
+        v.im.then(im => im?.close(), () => {});
+      }
+    }
+
+    async imagen(f) {
+      const b = await this.comprimida(f.id);
       return b ? createImageBitmap(b) : null;
     }
 
-    async repintar(fotos, leer) {
-      const v = (this.ver = (this.ver || 0) + 1), n = new Teselas(0.5);
-      for (const f of [...fotos].sort((a, b) => a.id - b.id)) {
-        const im = await this.imagen(f, leer);
-        if (v !== this.ver) { // empezó otra pasada: esta ya no sirve
-          im?.close();
-          n.vaciar();
-          return false;
-        }
-        if (!im) continue;
-        const derecha = recta(im, f);
-        n.poner(...caja(f), c => colocar(c, derecha, f));
-        im.close();
-      }
-      this.vivo.vaciar();
-      this.vivo = n;
-      return true;
+    /** Pone el lienzo al día con las fotos que hay. No hay que esperar: lo que se mira aparece primero. */
+    repintar(fotos) {
+      const listas = this.enCamino.size ? fotos.filter(f => !this.enCamino.has(f.id)) : fotos;
+      return this.vivo.sincronizar(listas);
     }
 
-    /** Unión definitiva. avance(parte, fracción): 0 medir, 1 luz, 2 armar.
-        Devuelve las teselas, o null si se canceló. */
-    async unir(todas, leer, { avance = () => {}, sigue = () => true } = {}) {
-      const fotos = [], grises = [], chicas = [], abiertas = new Map();
-      const abrir = async f => {
-        let p = abiertas.get(f.id);
-        if (p) abiertas.delete(f.id); // se vuelve a poner al final: la menos usada queda primera
-        else {
-          const im = await this.imagen(f, leer);
-          if (!im) return null;
-          p = pixeles(im);
-          im.close();
-        }
-        abiertas.set(f.id, p);
-        if (abiertas.size > FOTOS_EN_MEMORIA) abiertas.delete(abiertas.keys().next().value);
-        return p;
-      };
+    /** Cuando ya no queda nada por pintar. */
+    async listo() {
+      await this.pintando;
+      await this.vivo.listo();
+    }
 
-      for (const [n, f] of todas.entries()) {
-        const p = await abrir(f);
-        if (!sigue()) return null;
-        if (!p) continue;
-        const { gris, chica } = reducir(p);
-        fotos.push(f);
-        grises.push(gris);
-        chicas.push(chica);
-        avance(0, (n + 1) / todas.length / 2);
-      }
+    /* ---------- unión definitiva ---------- */
+
+    /** avance(parte, fracción): 0 medir, 1 luz, 2 armar y guardar. guardar(nivel, clave, png): qué hacer con cada
+        cuadro terminado; sin él se quedan en la memoria. hay: números de las fotos que de verdad están.
+        Devuelve la pirámide del lienzo, o null si se canceló. */
+    async unir(todas, { avance = () => {}, sigue = () => true, guardar = null, leerCuadro = null, hay = null } = {}) {
+      const fotos = hay ? todas.filter(f => hay.has(f.id) || this.im.has(f.id)) : [...todas];
       if (!fotos.length) return null;
+      const orden = zigzag(fotos, fotos.reduce((m, f) => Math.min(m, f.gy), Infinity));
+      // tres encargos por obrero: el que termina antes toma otro, y nadie espera al más lento
+      const justo = Math.ceil(fotos.length / (Ob.cuantos() * 3)), [min, max] = POR_TROZO;
+      const cuantas = Math.max(min, Math.min(max, justo)), encargos = trozos(orden, cuantas);
+      const chicas = new Array(fotos.length).fill(null), ids = fotos.map(f => f.id), duenos = [];
+      let hechos = 0;
 
-      const geo = await U.geometria(fotos, grises, ceder);
-      if (!sigue()) return null;
-      avance(0, 1);
-      await ceder();
-      const canales = U.luz(geo.ms, geo.pares, chicas, fotos);
-      const partes = U.preparar(fotos, geo, canales);
-      avance(1, 1);
-      await ceder();
-
-      const S = await this.armar(fotos, partes, abrir, p => avance(2, p), sigue);
-      if (!S) return null;
-      this.final?.vaciar();
-      this.final = S;
-      const lado = (i, fn) => fn(...partes.map(q => q.caja[i]));
-      this.union = {
-        marco: [lado(0, Math.min), lado(1, Math.min), lado(2, Math.max), lado(3, Math.max)],
-        forma: geo.forma,
-        antes: geo.antes,
-        despues: geo.despues,
-        brillos: canales.map(c => Array.from(c.brillo)),
-        fotos: fotos.map((f, n) => ({ id: f.id, ...geo.ms[n] })),
+      const medir = async (pares, ms, alcance) => {
+        const lugar = new Map(orden.map((i, k) => [i, Math.floor(k / cuantas)])), por = encargos.map(() => []);
+        const primera = alcance === 14, partes = [];
+        pares.forEach(([i, j], n) => por[lugar.get(i)].push([n, i, j]));
+        await this.porTurnos(encargos.length, primera ? null : duenos, async (n, quien) => {
+          const datos = { lam: this.nombre, ids, ms, pares: por[n], alcance, suyas: primera ? encargos[n] : [] };
+          const q = await this.pedir('medir', datos, { quien }, sigue);
+          if (q.ilegibles.length) throw Object.assign(new Error('Hay fotos dañadas'), { danadas: q.ilegibles });
+          if (primera) {
+            encargos[n].forEach((i, k) => { chicas[i] = q.chicas[k]; });
+            duenos[n] = quien;
+          }
+          partes[n] = q.puntos;
+          avance(0, ++hechos / (encargos.length * 2));
+        });
+        return this.enOrden(partes, pares);
       };
-      return S;
+      const afinar = (ms, puntos, pares) => (
+        this.pedir('afinar', { ms, pares, puntos: this.plegar(puntos, pares) }, {}, sigue)
+      );
+
+      try {
+        const geo = await U.geometria(fotos, { medir, afinar });
+        avance(0, 1);
+        const pocas = fotos.map(({ id, tej, nz, fija }) => ({ id, tej, nz, fija }));
+        const luz = { ms: geo.ms, pares: geo.pares, chicas, fotos: pocas };
+        const canales = U.completar(await Promise.all([0, 1, 2].map(canal => (
+          this.pedir('luz', { ...luz, canal }, {}, sigue)))));
+        avance(1, 1);
+        const obra = { lam: this.nombre, fotos: pocas, geo: { ms: geo.ms }, canales };
+        const partes = U.preparar(pocas, geo, canales).map(q => q.caja);
+        const S = await this.armar(partes, obra, { avance: p => avance(2, p), sigue, guardar, leerCuadro });
+        const lado = (i, fn) => partes.reduce((a, c) => fn(a, c[i]), partes[0][i]);
+        this.union = {
+          marco: [lado(0, Math.min), lado(1, Math.min), lado(2, Math.max), lado(3, Math.max)],
+          forma: geo.forma, antes: geo.antes, despues: geo.despues,
+          brillos: canales.map(c => Array.from(c.brillo)),
+          fotos: fotos.map((f, n) => ({ id: f.id, ...geo.ms[n] })),
+          faltan: todas.length - fotos.length,
+        };
+        this.final?.vaciar();
+        return (this.final = S);
+      } catch (e) {
+        if (e.cancelada) return null;
+        if (e.danadas) { // sin las que no se pueden leer: mejor una lámina con un hueco que ninguna
+          const malas = new Set(e.danadas.map(i => fotos[i].id));
+          return this.unir(fotos.filter(f => !malas.has(f.id)), { avance, sigue, guardar, leerCuadro });
+        }
+        throw e;
+      } finally {
+        Ob.todos('acabar', null).catch(() => {});
+      }
     }
 
-    /** Pinta tesela por tesela: así nunca hace falta tener todo el lienzo con decimales en memoria. */
-    async armar(fotos, partes, abrir, avance, sigue) {
-      const S = new Teselas(1), porTesela = new Map();
-      for (const [n, q] of partes.entries()) {
-        for (let j = Math.floor(q.caja[1] / T); j * T < q.caja[3]; j++) {
-          for (let i = Math.floor(q.caja[0] / T); i * T < q.caja[2]; i++) {
+    async pedir(tarea, datos, como, sigue) {
+      if (!sigue()) throw Object.assign(new Error('Cancelada'), { cancelada: true });
+      const q = await Ob.hacer(tarea, datos, como);
+      if (!sigue()) throw Object.assign(new Error('Cancelada'), { cancelada: true });
+      return q;
+    }
+
+    /** Reparte n encargos: cada obrero toma el siguiente cuando termina. duenos: si se da, cada uno empieza por los
+        que ya hizo antes, porque todavía tiene abiertas esas fotos, y después ayuda con los de otros. */
+    async porTurnos(n, duenos, hacer) {
+      const quedan = new Set(Array.from({ length: n }, (_, i) => i));
+      const tomar = quien => {
+        const [primero] = quedan, mio = duenos ? [...quedan].find(i => duenos[i] === quien) : undefined;
+        const i = mio ?? primero;
+        quedan.delete(i);
+        return i;
+      };
+      const turno = async quien => { while (quedan.size) await hacer(tomar(quien), quien); };
+      await Promise.all(Array.from({ length: Ob.cuantos() }, (_, quien) => turno(quien)));
+    }
+
+    /** Los puntos llegan por grupos y en cualquier orden, pero se usan en el orden de las parejas: sumar lo mismo
+        en otro orden daría un resultado apenas distinto. */
+    enOrden(partes, pares) {
+      const por = pares.map(() => []);
+      for (const p of partes) for (const q of trozosDe(p)) por[q[0]].push(q);
+      const L = [];
+      por.forEach((suyos, n) => {
+        const [i, j] = pares[n];
+        for (const q of suyos) L.push({ i, j, px: q[1], py: q[2], qx: q[3], qy: q[4], v: q[5] });
+      });
+      return L;
+    }
+    plegar(puntos, pares) {
+      const n = new Map(pares.map(([i, j], k) => [i * 1e6 + j, k])), o = new Float64Array(puntos.length * 6);
+      puntos.forEach((p, k) => o.set([n.get(p.i * 1e6 + p.j), p.px, p.py, p.qx, p.qy, p.v], k * 6));
+      return o;
+    }
+
+    /** Pinta y guarda cuadro por cuadro: nunca hace falta tener todo el lienzo en memoria. */
+    async armar(cajas, obra, { avance, sigue, guardar, leerCuadro }) {
+      await Ob.todos('empezar', obra);
+      const por = new Map();
+      cajas.forEach((c, n) => {
+        for (let j = Math.floor(c[1] / T); j * T < c[3]; j++) {
+          for (let i = Math.floor(c[0] / T); i * T < c[2]; i++) {
             const k = `${i},${j}`;
-            if (!porTesela.has(k)) porTesela.set(k, { i, j, n: [] });
-            porTesela.get(k).n.push(n);
+            if (!por.has(k)) por.set(k, { i, j, cuales: [] });
+            por.get(k).cuales.push(n);
           }
         }
-      }
+      });
       // en zigzag, para volver a usar las fotos ya abiertas
-      const orden = [...porTesela.values()].sort((a, b) => a.j - b.j || (a.j % 2 ? b.i - a.i : a.i - b.i));
-      const ac = new Float32Array(T * T * 4);
-      for (const [k, { i, j, n }] of orden.entries()) {
-        ac.fill(0);
-        for (const q of n) {
-          const p = await abrir(fotos[q]);
-          if (p) U.sumar(ac, T, i * T, j * T, partes[q], p);
+      const orden = [...por.values()].sort((a, b) => a.j - b.j || (a.j % 2 ? b.i - a.i : a.i - b.i));
+      const claves = orden.map(q => `${q.i},${q.j}`), enMemoria = new Map();
+      const poner = guardar ?? (async (nivel, k, b) => { enMemoria.set(`${nivel}/${k}`, b); });
+      const niveles = new Niveles(claves, poner), grupos = trozos(orden, CUADROS_POR_TROZO);
+      let hechos = 0;
+      await this.porTurnos(grupos.length, null, async (n, quien) => {
+        for (const q of grupos[n]) {
+          const { png, mitad } = await this.cuadro(q, obra, quien, sigue);
+          await niveles.poner(0, q.i, q.j, png, mitad);
+          avance(++hechos / orden.length);
         }
-        const salida = new ImageData(T, T);
-        U.terminar(ac, salida.data);
-        S.en(i, j, true).getContext('2d').putImageData(salida, 0, 0);
-        avance((k + 1) / orden.length);
-        await ceder();
-        if (!sigue()) {
-          S.vaciar();
-          return null;
-        }
+      });
+      const leer = guardar ? leerCuadro : async (nivel, k) => enMemoria.get(`${nivel}/${k}`);
+      return new Piramide({ claves, niveles: niveles.cuantos, leer }).preparar();
+    }
+
+    /** Si un obrero se cayó a la mitad, el que lo reemplaza no conoce esta lámina: se la explica y se repite. */
+    async cuadro(q, obra, quien, sigue) {
+      try {
+        return await this.pedir('cuadro', q, { quien }, sigue);
+      } catch (e) {
+        if (!/sin empezar/.test(e.message)) throw e;
+        await Ob.todos('empezar', obra);
+        return this.pedir('cuadro', q, { quien }, sigue);
       }
-      return S;
     }
 
     vaciar() {
+      Ob.olvidar(this.nombre);
       this.vivo.vaciar();
       this.final?.vaciar();
       this.im.clear();
+      for (const q of this.rectas.values()) q.im.then(im => im?.close(), () => {});
+      this.rectas.clear();
     }
   }
 
-  return { Mosaico, Teselas, F, T };
+  const formaDe = f => f.forma ?? [0, 0, 0];
+  const nombreRecta = f => `${f.id}/${formaDe(f)}`;
+  function ponerMini(f, mini) {
+    if (!mini) return;
+    f.mini = mini;
+    f.miniDe = String(formaDe(f)); // si cambia lo que se sabe del lente, hay que hacerla otra vez
+  }
+
+  const trozosDe = p => Array.from({ length: p.length / 6 }, (_, k) => p.subarray(k * 6, k * 6 + 6));
+
+  /** Los cuadros más pequeños, para ver el lienzo de lejos. Cada uno se arma con cuatro del nivel anterior, a
+      medida que se terminan: en la memoria solo están los que tienen alguno pendiente. */
+  class Niveles {
+    /** guardar(nivel, clave, png) */
+    constructor(claves, guardar) {
+      this.guardar = guardar;
+      this.cuantos = nivelesPara(claves);
+      this.faltan = new Map();
+      let L = new Set(claves);
+      for (let n = 1; n < this.cuantos; n++) {
+        const hijos = new Map();
+        for (const k of L) {
+          const [i, j] = k.split(',').map(Number), p = `${i >> 1},${j >> 1}`;
+          hijos.set(p, (hijos.get(p) ?? 0) + 1);
+        }
+        for (const [p, cuantos] of hijos) this.faltan.set(`${n}/${p}`, { cuantos, pixeles: null });
+        L = padres(L);
+      }
+    }
+
+    /** Terminó un cuadro. png: null si ya estaba guardado. mitad: sus píxeles a la mitad, 256 x 256. */
+    async poner(nivel, i, j, png, mitad) {
+      if (png) await this.guardar(nivel, `${i},${j}`, png);
+      const a = i >> 1, b = j >> 1, k = `${nivel + 1}/${a},${b}`, q = this.faltan.get(k);
+      if (!q) return;
+      q.pixeles ??= new Uint8ClampedArray(T * T * 4);
+      const M = T / 2, ox = (i - a * 2) * M, oy = (j - b * 2) * M;
+      for (let y = 0; y < M; y++) q.pixeles.set(mitad.subarray(y * M * 4, (y + 1) * M * 4), ((oy + y) * T + ox) * 4);
+      if (--q.cuantos) return;
+      this.faltan.delete(k);
+      const { pixeles } = q, como = { pasar: [pixeles.buffer], pronto: true };
+      const hecho = await Ob.hacer('comprimir', { pixeles }, como);
+      await this.poner(nivel + 1, a, b, hecho.png, hecho.mitad);
+    }
+  }
+
+  /** Láminas unidas antes de que existieran los niveles: se crean a partir de los cuadros guardados.
+      Devuelve cuántos niveles quedaron. */
+  async function hacerNiveles(claves, leer, guardar, avance = () => {}) {
+    const N = new Niveles(claves, guardar);
+    let hechos = 0;
+    if (N.cuantos < 2) return N.cuantos;
+    for (const grupo of trozos(claves, Ob.cuantos() * 2)) {
+      await Promise.all(grupo.map(async k => {
+        const png = await leer(0, k), [i, j] = k.split(',').map(Number);
+        const mitad = png ? (await Ob.hacer('reducir', { png })).mitad : new Uint8ClampedArray(T * T);
+        await N.poner(0, i, j, null, mitad);
+        avance(++hechos / claves.length);
+      }));
+    }
+    return N.cuantos;
+  }
+
+  return { Mosaico, hacerNiveles, F, T };
 })();

@@ -47,19 +47,112 @@ Opitascopio.bolsillo = (() => {
 
   /* ---------- copia de seguridad ---------- */
 
-  async function copiar() {
+  const porCiento = que => p => avisar(`${que}, ${Math.round(p * 100)} %`);
+  const seguido = (que, hacer) => { // un aviso por segundo basta: más, parpadea
+    let ultimo = 0;
+    return hacer(p => {
+      if (performance.now() - ultimo < 900) return;
+      ultimo = performance.now();
+      porCiento(que)(p);
+    });
+  };
+
+  async function copiar(cuales = null) {
     avisar('Preparando la copia');
-    const { zip, laminas } = await Co.crear();
-    const dia = new Date().toISOString().slice(0, 10);
-    await A.entrega(zip, `opitascopio-copia-${dia}.zip`, `Copia con ${plural(laminas, 'lámina', 'láminas')}`);
+    const c = await seguido('Preparando la copia', avance => Co.crear({ cuales, avance }));
+    const dia = new Date().toISOString().slice(0, 10), varias = c.partes.length > 1;
+    const ficheros = c.partes.map((blob, i) => (
+      { blob, nombre: `opitascopio-copia-${dia}${varias ? `-parte-${i + 1}-de-${c.partes.length}` : ''}.zip` }
+    ));
+    const nota = c.sinImagen.length
+      ? `Atención: a ${plural(c.sinImagen.length, 'lámina le falta', 'láminas les falta')} alguna foto en el teléfono`
+      : `Copia con ${plural(c.laminas, 'lámina', 'láminas')}`;
+    await Opitascopio.entregar.varios(ficheros, nota);
+    Co.anotar(c.copiadas);
+    pintarCopias();
   }
+
+  const copiarUna = l => copiar([l]).catch(e => avisar(`No se pudo: ${e.message}`));
 
   async function recuperar(fichero) {
     avisar('Recuperando la copia');
-    const { nuevas, estaban } = await Co.recuperar(fichero);
-    const ya = estaban ? ` ${plural(estaban, 'ya estaba', 'ya estaban')}` : '';
+    const r = await seguido('Recuperando la copia', avance => Co.recuperar(fichero, avance));
     A.ir('laminas');
-    avisar(`${plural(nuevas, 'lámina recuperada', 'láminas recuperadas')}.${ya}`);
+    const L = [
+      `<b>${plural(r.nuevas, 'lámina recuperada', 'láminas recuperadas')}.</b>`,
+      r.estaban ? `${plural(r.estaban, 'ya estaba', 'ya estaban')} en este teléfono y no se ${r.estaban === 1 ? 'tocó' : 'tocaron'}.` : '',
+      r.incompletas ? `A ${plural(r.incompletas, 'lámina le faltaban', 'láminas les faltaban')} fotos dentro de la copia: verás el hueco.` : '',
+      r.danadas.length ? `No se ${r.danadas.length === 1 ? 'pudo' : 'pudieron'} leer: ${r.danadas.map(esc).join(', ')}.` : '',
+      r.sinEspacio ? 'Se acabó el espacio. Libera un poco y vuelve a recuperar la misma copia: seguirá donde quedó.' : '',
+    ].filter(Boolean);
+    if (L.length === 1) return avisar(L[0].replace(/<\/?b>/g, ''));
+    return contar('Copia recuperada', L);
+  }
+
+  /** Dice si una copia sirve sin guardar nada. */
+  async function comprobar(fichero) {
+    const r = await seguido('Leyendo la copia', avance => Co.comprobar(fichero, avance));
+    const dia = new Date(r.cuando).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
+    contar(r.danados ? 'La copia tiene daños' : 'La copia está bien', [
+      `Es del ${dia}. Trae ${plural(r.laminas.length, 'lámina', 'láminas')} y ${plural(r.fotos, 'foto', 'fotos')}.`,
+      r.danados ? `<b>${plural(r.danados, 'fichero dañado', 'ficheros dañados')}.</b> Lo demás se puede recuperar.` : '',
+      `<span class="dim pq">${r.laminas.slice(0, 12).map(esc).join(', ')}${r.laminas.length > 12 ? '…' : ''}</span>`,
+    ].filter(Boolean));
+  }
+
+  function contar(titulo, L) {
+    A.hoja(titulo, `${L.map(t => `<p style="margin-bottom:10px">${t}</p>`).join('')}
+      <button class="b" data-a="cierraC" style="width:100%;margin-top:6px">Listo</button>`, { donde: A.raiz });
+    A.E.acc.cierraC = () => $('.velo', A.raiz)?.remove();
+  }
+
+  const DIA = 864e5;
+  /** Si hace tiempo que no hay copia y sí láminas nuevas, se recuerda en la pantalla principal. */
+  function recordar() {
+    const lugar = $('#novedad'), nuevas = Opitascopio.instalar.deBolsillo ? Co.pendientes().length : 0;
+    const { ultimaCopia = 0, avisoCopia = 0 } = A.aj, ahora = Date.now();
+    if (!lugar || nuevas < 3 || ahora - ultimaCopia < 14 * DIA || ahora - avisoCopia < 7 * DIA) return;
+    lugar.insertAdjacentHTML('beforeend', `<div class="novedad" id="recuerdo"><span>
+      <b>${plural(nuevas, 'lámina', 'láminas')} sin copia de seguridad</b><small>Solo están en este teléfono</small></span>
+      <button data-a="copiarYa">Guardar</button><button data-a="luego" class="t">Luego</button></div>`);
+    const quitar = () => {
+      A.aj.avisoCopia = ahora;
+      A.guardarAj();
+      $('#recuerdo')?.remove();
+    };
+    A.E.acc.luego = quitar;
+    A.E.acc.copiarYa = () => {
+      quitar();
+      copiar(Co.pendientes()).catch(e => avisar(`No se pudo: ${e.message}`));
+    };
+  }
+
+  function pintarCopias() {
+    const caja = $('#copias');
+    if (!caja) return;
+    const nuevas = Co.pendientes().length, { ultimaCopia } = A.aj;
+    const boton = (a, icono, titulo, nota) => `<button class="enl" data-a="${a}">${ic(icono)}
+      <span><b>${titulo}</b><small>${nota}</small></span>${ic('ir')}</button>`;
+    caja.innerHTML = `<p class="dim pq" style="margin-bottom:6px">Tus láminas solo están en este teléfono.
+        ${ultimaCopia ? `Preparaste la última copia el ${cuando(ultimaCopia)}.` : 'Todavía no has preparado ninguna copia.'}</p>
+      ${ultimaCopia && nuevas ? boton('copiarNuevas', 'comp', 'Copiar solo lo nuevo',
+    `${plural(nuevas, 'lámina nueva o cambiada', 'láminas nuevas o cambiadas')}`) : ''}
+      ${boton('copiar', 'comp', 'Copiar todo', 'Todas tus láminas, con fotos, etiquetas y apuntes')}
+      <label class="enl" for="copiaF" style="cursor:pointer">${ic('rep')}<span><b>Recuperar una copia</b>
+        <small>No borra ni cambia las láminas que ya tienes</small></span>${ic('ir')}</label>
+      <label class="enl" for="copiaC" style="cursor:pointer">${ic('si')}<span><b>Comprobar una copia</b>
+        <small>Dice si sirve, sin guardar nada. Hazlo antes de borrar la app</small></span>${ic('ir')}</label>
+      <input type="file" id="copiaF" accept=".zip,application/zip" class="oculto">
+      <input type="file" id="copiaC" accept=".zip,application/zip" class="oculto">`;
+    const alElegir = (id, hacer) => {
+      $(id).onchange = e => {
+        const [fichero] = e.target.files;
+        e.target.value = '';
+        if (fichero) hacer(fichero).catch(q => avisar(`No se pudo: ${q.message}`));
+      };
+    };
+    alElegir('#copiaF', recuperar);
+    alElegir('#copiaC', comprobar);
   }
 
   /* ---------- compartir la app ---------- */
@@ -81,18 +174,12 @@ Opitascopio.bolsillo = (() => {
   /* ---------- en Ajustes ---------- */
 
   const NOTA_GRABAR = 'Guarda aquí lo que ve la cámara, para poder repetir un fallo. '
-    + 'No graba sonido ni se envía solo';
+    + 'No graba sonido ni se envía solo. Se conservan las más recientes, hasta 400 MB';
 
   function html() {
     const boton = (a, icono, titulo, nota) => `<button class="enl" data-a="${a}">${ic(icono)}
       <span><b>${titulo}</b><small>${nota}</small></span>${ic('ir')}</button>`;
-    return `<h2 class="t2" style="margin-top:28px">Copia de seguridad</h2>
-      <p class="dim pq" style="margin-bottom:6px">Tus láminas solo están en este teléfono, y el navegador
-        puede borrarlas si falta espacio. Guarda una copia de vez en cuando.</p>
-      ${boton('copiar', 'comp', 'Guardar una copia', 'Todas tus láminas en un solo fichero')}
-      <label class="enl" for="copiaF" style="cursor:pointer">${ic('rep')}<span><b>Recuperar una copia</b>
-        <small>No borra ni cambia las láminas que ya tienes</small></span>${ic('ir')}</label>
-      <input type="file" id="copiaF" accept=".zip,application/zip" class="oculto">
+    return `<h2 class="t2" style="margin-top:28px">Copia de seguridad</h2><div id="copias"></div>
       <h2 class="t2" style="margin-top:28px">Compartir la app</h2>
       ${boton('qr', 'gente', 'Mostrar el código QR', 'Para que otra persona la abra en su teléfono')}
       <h2 class="t2" style="margin-top:28px">Si algo falla</h2>
@@ -108,16 +195,14 @@ Opitascopio.bolsillo = (() => {
     if (!caja || !Opitascopio.instalar.deBolsillo) return;
     caja.innerHTML = html();
     const conAviso = hacer => b => hacer(b.dataset.id).catch(e => avisar(`No se pudo: ${e.message}`));
-    A.E.acc.copiar = conAviso(copiar);
+    A.E.acc.copiar = conAviso(() => copiar());
+    A.E.acc.copiarNuevas = conAviso(() => copiar(Co.pendientes()));
     A.E.acc.qr = mostrarQR;
-    $('#copiaF').onchange = e => {
-      const fichero = e.target.files[0];
-      if (fichero) recuperar(fichero).catch(q => avisar(`No se pudo: ${q.message}`));
-    };
     A.E.acc.mandarG = conAviso(mandar);
     A.E.acc.borrarG = b => borrar(b.dataset.id);
+    pintarCopias();
     pintarGrabaciones();
   }
 
-  return { pintar };
+  return { pintar, copiarUna, recordar };
 })();

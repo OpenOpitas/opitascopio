@@ -22,10 +22,34 @@ Opitascopio.ayudas = (() => {
     return { id: 'micro', tipo: 'ojo', ic: 'foco', b: M >= 40 ? 'Gira un poco la perilla pequeña' : 'Reenfoca con la perilla pequeña', m: falta ? falta + '. Junto lo nítido de cada plano' : `Hacia cualquier lado, te digo si mejora.${lado}`, voz: 'Gira un poco la perilla pequeña.' };
   }
 
+  /** Por qué no se pudo guardar una foto. En todos los casos la app espera: no se toma otra hasta resolverlo. */
+  const SIN_GUARDAR = {
+    lleno: {
+      b: 'No queda espacio en el teléfono',
+      m: 'Libera un poco y toca el botón. La última foto sigue aquí y las demás están guardadas',
+      acc: [['reintenta', 'Ya liberé espacio']],
+    },
+    ventana: {
+      b: 'Esta lámina está abierta en otra ventana',
+      m: 'Allí hay fotos más nuevas. Cierra la otra y abre lo más reciente, para no mezclarlas',
+      acc: [['recarga', 'Abrir lo más reciente']],
+    },
+    memoria: {
+      b: 'El teléfono se quedó sin memoria',
+      m: 'Cierra otras apps. Las fotos anteriores están guardadas: repite solo la última',
+      acc: [['reintenta', 'Seguir']],
+    },
+    fallo: {
+      b: 'No pude guardar la última foto',
+      m: 'Sigue aquí, en la memoria. No cierres la app hasta que se guarde',
+      acc: [['reintenta', 'Guardarla ahora']],
+    },
+  };
+
   /** s: salida del motor. c: contexto {M, cap, guiado, modo, brujula, fotos, seg perdido, sinEspacio, auto, retoma...}. */
   function elegir(s, c) {
     const L = [], pon = (nivel, a) => L.push({ nivel, ...a }), vel = c.vel;
-    if (c.sinEspacio) pon(2, { id: 'espacio', tipo: 'mal', ic: 'alto', b: 'No queda espacio', m: 'La última foto no se pudo guardar. Libera espacio y sigue: no perdiste las anteriores', acc: [['reintenta', 'Ya liberé espacio']] });
+    if (c.sinEspacio) pon(2, { id: 'guardar-' + c.sinEspacio, tipo: 'mal', ic: 'alto', ...SIN_GUARDAR[c.sinEspacio] });
     if (s.pregunta) pon(3, { id: 'pregunta', tipo: 'ojo', ic: 'ayuda', b: '¿Es el mismo corte de antes?', m: 'Se parece mucho, pero dos cortes seguidos casi no se distinguen. Tú sabes si cambiaste', acc: [['mismo', 'Sí, el mismo'], ['otroCorte', 'No, es otro'], ...(c.seriados == null ? [['soloUno', 'Solo hay un corte']] : [])] });
     else if (s.bloqueo === 'telefono') pon(3, { id: 'telefono', tipo: 'mal', ic: 'tel', b: 'El teléfono se movió', m: `Se ve un borde negro. Córrelo ${ladoBorde(s.senales.borde)} hasta que desaparezca` });
     else if (s.estado === 'perdido') {

@@ -157,7 +157,7 @@ Opitascopio.camaraSimulada = (() => {
     // la compresión normal también se frena con la ventana tapada
     HTMLCanvasElement.prototype.toBlob = function (listo, tipo, calidad) {
       const [, base64] = this.toDataURL(tipo, calidad).split(',');
-      listo(new Blob([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], { type: tipo }));
+      listo(new Blob([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], { type: tipo ?? 'image/png' }));
     };
     if (Opitascopio.microscopioReal) {
       Opitascopio.microscopioReal.MicroscopioReal.prototype.dibujarVista = (c, video, x, y, lado, salida) => {

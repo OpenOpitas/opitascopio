@@ -322,20 +322,31 @@ Opitascopio.union = (() => {
     return { mitad: e[e.length >> 1], casiTodos: e[Math.floor(e.length * 0.9)], puntos: e.length };
   }
 
-  /** Corrige posiciones, giros y lente, a partir de lo que ya sabe cada foto. ceder: para no bloquear la pantalla. */
-  async function geometria(fotos, grises, ceder = async () => {}) {
+  /** De seis números corridos por punto (pareja, x, y, x, y, parecido) a fichas, en el orden de las parejas. */
+  function desplegar(n, pares) {
+    const L = [];
+    for (let k = 0; k < n.length; k += 6) {
+      const [i, j] = pares[n[k]];
+      L.push({ i, j, px: n[k + 1], py: n[k + 2], qx: n[k + 3], qy: n[k + 4], v: n[k + 5] });
+    }
+    return L;
+  }
+
+  /** Corrige posiciones, giros y lente, a partir de lo que ya sabe cada foto. Quien llama decide si las cuentas se
+      hacen aquí mismo (dando las fotos en gris) o repartidas: medir(pares, ms, alcance) busca los puntos iguales
+      y afina(ms, puntos, pares) corrige con ellos. El resultado es el mismo. */
+  async function geometria(fotos, como) {
+    const grises = Array.isArray(como) ? como : null;
+    const medir = grises
+      ? (pares, ms, alcance) => pares.flatMap(([i, j]) => puntosDePar(i, j, ms, grises, alcance))
+      : como.medir;
     let ms = fotos.map(matriz), antes = null, puntos = [];
     const pares = emparejar(fotos);
     for (const alcance of [14, 6]) {
-      puntos = [];
-      for (const [k, [i, j]] of pares.entries()) {
-        puntos.push(...puntosDePar(i, j, ms, grises, alcance));
-        if (k % 4 === 3) await ceder();
-      }
+      puntos = await medir(pares, ms, alcance);
       antes ??= desajuste(ms, puntos);
       if (puntos.length < 6) break; // muy poco en común: se dejan como estaban
-      ms = afinar(ms, puntos);
-      await ceder();
+      ms = await (grises ? afinar : como.afinar)(ms, puntos, pares);
     }
     return { ms, forma: ms.at(-1).f, pares, antes, despues: desajuste(ms, puntos) };
   }
@@ -407,54 +418,60 @@ Opitascopio.union = (() => {
   /** chicas: por foto, 40 x 40 x 3 con el color medio de cada cuadro de 16 píxeles.
       Devuelve por canal, en logaritmos, el brillo de cada foto, la sombra común y el brillo del vidrio. */
   function luz(ms, pares, chicas, fotos) {
-    const invs = ms.map(inversa), n = ms.length, M = muestrear(ms, invs, pares);
+    const comun = prepararLuz(ms, pares, chicas, fotos);
+    return completar([0, 1, 2].map(ch => luzDeCanal(comun, chicas, ch)));
+  }
+
+  /** Lo que es igual para los tres colores: qué cuadros se comparan y dónde hay vidrio. */
+  function prepararLuz(ms, pares, chicas, fotos) {
     const vidrio = fotos.map((f, k) => buscarVidrio(f, chicas[k]));
-    const cuantos = vidrio.reduce((s, v) => s + v.length, 0);
+    const cuantos = vidrio.reduce((s, v) => s + v.length, 0), M = muestrear(ms, ms.map(inversa), pares);
+    return { n: ms.length, M, vidrio, cuantos };
+  }
+
+  /** Un color: rojo, verde o azul. No depende de los otros, así que cada uno lo puede calcular un obrero. */
+  function luzDeCanal({ n, M, vidrio, cuantos }, chicas, ch) {
     const E = new Ecuaciones(M.n + cuantos), rigidez = new Float64Array(n + NB + 1).fill(0.05);
+    const datos = new Uint16Array(n);
     for (let k = 0; k < n; k++) rigidez[k] = 1.5;
-    const canales = [0, 1, 2].map(ch => {
-      const datos = new Uint16Array(n);
-      E.vaciar();
-      vidrio.forEach((L, foto) => {
-        for (const [u, v] of L) {
-          const c = chicas[foto][(v * C + u) * 3 + ch];
-          if (c < 14 || c > 252) continue;
-          const b = base((u + 0.5) * 16 / H - 1, (v + 0.5) * 16 / H - 1), o = E.otra(Math.log(c / 200));
-          E.i[o] = foto;
-          E.i[o + 1] = n + NB;
-          E.v[o] = E.v[o + 1] = 1;
-          for (let k = 0; k < NB; k++) {
-            E.i[o + 2 + k] = n + k;
-            E.v[o + 2 + k] = b[k];
-          }
-          datos[foto]++;
-        }
-      });
-      for (let m = 0; m < M.n; m++) {
-        const i = M.i[m], j = M.j[m], va = chicas[i][M.a[m] * 3 + ch], vb = tomar(chicas[j], M.s[m], M.t[m], ch);
-        if (va < 14 || vb < 14 || va > 251 || vb > 251) continue;
-        const o = E.otra(Math.log(va / vb));
-        E.i[o] = i;
-        E.i[o + 1] = j;
-        E.v[o] = 1;
-        E.v[o + 1] = -1;
+    vidrio.forEach((L, foto) => {
+      for (const [u, v] of L) {
+        const c = chicas[foto][(v * C + u) * 3 + ch];
+        if (c < 14 || c > 252) continue;
+        const b = base((u + 0.5) * 16 / H - 1, (v + 0.5) * 16 / H - 1), o = E.otra(Math.log(c / 200));
+        E.i[o] = foto;
+        E.i[o + 1] = n + NB;
+        E.v[o] = E.v[o + 1] = 1;
         for (let k = 0; k < NB; k++) {
           E.i[o + 2 + k] = n + k;
-          E.v[o + 2 + k] = M.d[m * NB + k];
+          E.v[o + 2 + k] = b[k];
         }
-        datos[i]++;
-        datos[j]++;
+        datos[foto]++;
       }
-      const { x } = resolver(n + NB + 1, E, rigidez, 0.05, 6);
-      const vidrioVisto = cuantos >= 40 ? 200 * Math.exp(x[n + NB]) : null;
-      return { brillo: x.slice(0, n), sombra: x.slice(n, n + NB), vidrio: vidrioVisto, datos };
     });
-    completar(canales, n);
-    return canales;
+    for (let m = 0; m < M.n; m++) {
+      const i = M.i[m], j = M.j[m], va = chicas[i][M.a[m] * 3 + ch], vb = tomar(chicas[j], M.s[m], M.t[m], ch);
+      if (va < 14 || vb < 14 || va > 251 || vb > 251) continue;
+      const o = E.otra(Math.log(va / vb));
+      E.i[o] = i;
+      E.i[o + 1] = j;
+      E.v[o] = 1;
+      E.v[o + 1] = -1;
+      for (let k = 0; k < NB; k++) {
+        E.i[o + 2 + k] = n + k;
+        E.v[o + 2 + k] = M.d[m * NB + k];
+      }
+      datos[i]++;
+      datos[j]++;
+    }
+    const { x } = resolver(n + NB + 1, E, rigidez, 0.05, 6);
+    const visto = cuantos >= 40 ? 200 * Math.exp(x[n + NB]) : null;
+    return { brillo: x.slice(0, n), sombra: x.slice(n, n + NB), vidrio: visto, datos };
   }
 
   /** Si el teléfono quemó un color en una foto, no hay con qué medirlo: se deduce del mejor medido. */
-  function completar(canales, n) {
+  function completar(canales) {
+    const n = canales[0].brillo.length;
     const firme = (c, k) => c.datos[k] >= 0.4 * Math.max(...canales.map(q => q.datos[k]));
     for (const c of canales) {
       for (let k = 0; k < n; k++) {
@@ -466,6 +483,7 @@ Opitascopio.union = (() => {
         c.brillo[k] = guia.brillo[k] + (L.length ? L[L.length >> 1] : 0);
       }
     }
+    return canales;
   }
 
   function tomar(c, s, t, ch) {
@@ -644,5 +662,37 @@ Opitascopio.union = (() => {
     }
   }
 
-  return { F, G, C, geometria, luz, preparar, sumar, terminar };
+  /** Versión gris de 320 y versión de color de 40, promediando de verdad para no inventar detalle.
+      Se recorre por cuadros de 16 x 16. Los colores se suman como enteros, que no se redondean. */
+  function reducir(p) {
+    const gris = new Float32Array(G * G), chica = new Float32Array(C * C * 3), W = F * 4, tono = Math.fround;
+    for (let q = 0; q < C * C; q++) {
+      const x0 = (q % C) * 16, y0 = ((q / C) | 0) * 16;
+      let rojo = 0, verde = 0, azul = 0;
+      for (let y = y0; y < y0 + 16; y += 2) {
+        let a = y * W + x0 * 4, d = (y >> 1) * G + (x0 >> 1);
+        for (let x = 0; x < 8; x++, a += 8, d++) {
+          const b = a + W;
+          const r1 = p[a], g1 = p[a + 1], b1 = p[a + 2], r2 = p[a + 4], g2 = p[a + 5], b2 = p[a + 6];
+          const r3 = p[b], g3 = p[b + 1], b3 = p[b + 2], r4 = p[b + 4], g4 = p[b + 5], b4 = p[b + 6];
+          rojo += r1 + r2 + r3 + r4;
+          verde += g1 + g2 + g3 + g4;
+          azul += b1 + b2 + b3 + b4;
+          let v = tono((0.3 * r1 + 0.59 * g1 + 0.11 * b1) / 4);
+          v = tono(v + (0.3 * r2 + 0.59 * g2 + 0.11 * b2) / 4);
+          v = tono(v + (0.3 * r3 + 0.59 * g3 + 0.11 * b3) / 4);
+          gris[d] = v + (0.3 * r4 + 0.59 * g4 + 0.11 * b4) / 4;
+        }
+      }
+      chica[q * 3] = rojo / 256;
+      chica[q * 3 + 1] = verde / 256;
+      chica[q * 3 + 2] = azul / 256;
+    }
+    return { gris, chica };
+  }
+
+  return {
+    F, G, C, geometria, puntosDePar, desplegar, afinar, luz, prepararLuz, luzDeCanal, completar,
+    preparar, sumar, terminar, reducir, Ecuaciones, resolver,
+  };
 })();

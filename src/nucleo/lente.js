@@ -373,22 +373,41 @@ Opitascopio.lente = (() => {
 
   /* ---------- giro y tamaño de una foto ---------- */
 
-  /** Parecido de -1 a 1 con b corrida (dx, dy) respecto de a. Usa uno de cada dos puntos, que alcanza. */
-  function parecido(a, b, dx, dy) {
-    const x0 = Math.max(0, dx), x1 = Math.min(N, N + dx), y0 = Math.max(0, dy), y1 = Math.min(N, N + dy);
-    let n = 0, sa = 0, sb = 0, aa = 0, bb = 0, ab = 0;
+  /** Lo que aporta una sola de las dos imágenes: su suma y la de sus cuadrados, en los puntos que se comparan. */
+  function propias(a, x0, x1, y0, y1, corrida, S) {
+    let s = 0, ss = 0;
     for (let y = y0; y < y1; y++) {
-      for (let x = x0 + (y & 1); x < x1; x += 2) {
-        const p = a[y * N + x], q = b[(y - dy) * N + x - dx];
-        n++;
-        sa += p;
-        sb += q;
-        aa += p * p;
-        bb += q * q;
-        ab += p * q;
+      for (let i = y * N + x0 + (y & 1) + corrida, fin = y * N + x1 + corrida; i < fin; i += 2) {
+        const p = a[i];
+        s += p;
+        ss += p * p;
       }
     }
+    S[0] = s;
+    S[1] = ss;
+  }
+
+  const SA = new Float64Array(2), SB = new Float64Array(2); // borradores
+  const GIRADA = new Float32Array(N * N), DETALLE = new Float32Array(N * N);
+
+  /** Parecido de -1 a 1 con b corrida (dx, dy) respecto de a. Usa uno de cada dos puntos, que alcanza.
+      fijas: lo ya calculado de a, que no cambia mientras se prueban giros de b. */
+  function parecido(a, b, dx, dy, fijas) {
+    const x0 = Math.max(0, dx), x1 = Math.min(N, N + dx), y0 = Math.max(0, dy), y1 = Math.min(N, N + dy);
+    const corrida = -dy * N - dx, k = (dy + 256) * 1024 + dx + 256;
+    let n = 0;
+    for (let y = y0; y < y1; y++) n += Math.max(0, (x1 - x0 - (y & 1) + 1) >> 1);
     if (n < 500) return -1;
+    let mias = fijas.get(k), ab = 0;
+    if (!mias) {
+      propias(a, x0, x1, y0, y1, 0, SA);
+      fijas.set(k, mias = [SA[0], SA[1]]);
+    }
+    propias(b, x0, x1, y0, y1, corrida, SB);
+    for (let y = y0; y < y1; y++) {
+      for (let i = y * N + x0 + (y & 1), j = i + corrida, fin = y * N + x1; i < fin; i += 2, j += 2) ab += a[i] * b[j];
+    }
+    const sa = mias[0], aa = mias[1], sb = SB[0], bb = SB[1];
     return (ab - (sa * sb) / n) / Math.sqrt(Math.max(1e-6, (aa - (sa * sa) / n) * (bb - (sb * sb) / n)));
   }
 
@@ -396,15 +415,16 @@ Opitascopio.lente = (() => {
       esperado en píxeles de 128. Prueba giros y tamaños pequeños mientras el parecido mejore de verdad.
       Devuelve { ang, esc, nota }. */
   function orientar(nueva, vecinas, inicio) {
-    const lugar = vecinas.map(v => [Math.round(v.dx), Math.round(v.dy)]), fijas = vecinas.map(v => detalle(v.g));
+    const lugar = vecinas.map(v => [Math.round(v.dx), Math.round(v.dy)]);
+    const fijas = vecinas.map(v => ({ g: detalle(v.g), sumas: new Map() }));
     const probar = ([ang, esc], alcance = 2) => {
-      const b = detalle(transformar(nueva, N, ang, 1 + esc));
+      const b = detalle(transformar(nueva, N, ang, 1 + esc, GIRADA), 4, DETALLE);
       let suma = 0;
       const donde = fijas.map((a, k) => {
         let m = [-1, ...lugar[k]];
         for (let j = -alcance; j <= alcance; j++) {
           for (let i = -alcance; i <= alcance; i++) {
-            const n = parecido(a, b, lugar[k][0] + i, lugar[k][1] + j);
+            const n = parecido(a.g, b, lugar[k][0] + i, lugar[k][1] + j, a.sumas);
             if (n > m[0]) m = [n, lugar[k][0] + i, lugar[k][1] + j];
           }
         }

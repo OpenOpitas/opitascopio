@@ -121,7 +121,7 @@ Opitascopio.grabadora = (() => {
   }
 
   /** El resultado de unir: qué se corrigió y cómo quedó. */
-  function union(mosaico, duracion) {
+  async function union(mosaico, duracion) {
     if (!activa) return;
     const { marco: m, ...datos } = mosaico.union;
     anotar('union', { ...datos, marco: m, ms: Math.round(duracion) });
@@ -133,7 +133,7 @@ Opitascopio.grabadora = (() => {
       const k = c.getContext('2d');
       k.fillStyle = '#fff';
       k.fillRect(0, 0, c.width, c.height);
-      capa.dibujar(k, x => (x - m[0]) * e, y => (y - m[1]) * e, e, c.width, c.height);
+      await capa.pintar(k, x => (x - m[0]) * e, y => (y - m[1]) * e, e, c.width, c.height);
       c.toBlob(b => b && encolar(`u-${ms(ahora())}-${nombre}.jpg`, b), 'image/jpeg', 0.88);
     }
   }
@@ -147,7 +147,7 @@ Opitascopio.grabadora = (() => {
   }
 
   function foto(f, motivo) {
-    const { g128, k64, blq, tej, ...resto } = f;
+    const { g128, gc, blq, tej, mini, ...resto } = f;
     anotar('foto', { ...resto, motivo });
   }
 
@@ -193,6 +193,7 @@ Opitascopio.grabadora = (() => {
     const local = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4);
     sesion = `${local.toISOString().slice(0, 19).replace(/[:T]/g, '-')}-sesion-${Math.random().toString(36).slice(2, 5)}`;
     activa = true;
+    if (!codigo) Opitascopio.grabaciones.hacerSitio().catch(() => {});
     encolar('sesion.json', JSON.stringify({
       version: Opitascopio.creditos.versionExacta,
       cuando: new Date().toISOString(),

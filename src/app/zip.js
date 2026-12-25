@@ -12,9 +12,20 @@ Opitascopio.zip = (() => {
     return c >>> 0;
   });
 
+  /** Siete tablas más, para avanzar de a ocho bytes: la suma de comprobación sale igual en mucho menos tiempo. */
+  const OCHO = new Uint32Array(2048);
+  OCHO.set(TABLA);
+  for (let i = 256; i < 2048; i++) OCHO[i] = TABLA[OCHO[i - 256] & 255] ^ (OCHO[i - 256] >>> 8);
+
   function crc32(bytes) {
-    let c = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) c = TABLA[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+    const n = bytes.length, t = OCHO;
+    let c = 0xffffffff, i = 0;
+    for (; i + 8 <= n; i += 8) {
+      c ^= bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16) | (bytes[i + 3] << 24);
+      c = t[1792 + (c & 255)] ^ t[1536 + ((c >>> 8) & 255)] ^ t[1280 + ((c >>> 16) & 255)] ^ t[1024 + (c >>> 24)]
+        ^ t[768 + bytes[i + 4]] ^ t[512 + bytes[i + 5]] ^ t[256 + bytes[i + 6]] ^ t[bytes[i + 7]];
+    }
+    for (; i < n; i++) c = t[(c ^ bytes[i]) & 255] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   }
 
@@ -43,39 +54,53 @@ Opitascopio.zip = (() => {
     v.setUint16(desde + 22, nombre.length, true);
   }
 
-  /** entradas: lista, o generador con esperas, de { nombre, cuerpo }. Se leen de una en una para no llenar
-      la memoria. */
-  async function crear(entradas) {
-    const partes = [], indice = [];
-    const [hora, dia] = fechaDos(new Date());
-    let posicion = 0;
-    for await (const { nombre: texto, cuerpo } of entradas) {
-      const nombre = new TextEncoder().encode(texto), bytes = await aBytes(cuerpo);
+  /** Escribe un .zip fichero por fichero, sin tenerlos todos en la memoria. */
+  class Escritor {
+    constructor() {
+      this.partes = [];
+      this.indice = [];
+      this.bytes = 0;
+      this.cuando = fechaDos(new Date());
+    }
+    get cuantos() { return this.indice.length / 2; }
+
+    async agregar(texto, cuerpo) {
+      const nombre = new TextEncoder().encode(texto), bytes = await aBytes(cuerpo), [hora, dia] = this.cuando;
+      const largo = 30 + nombre.length + bytes.length;
+      if (this.bytes + largo > MAX_BYTES || this.cuantos >= MAX_ENTRADAS) {
+        throw new Error('Es demasiado grande para un solo .zip');
+      }
       const datos = { crc: crc32(bytes), largo: bytes.length, nombre, hora, dia };
-      const cabeza = new DataView(new ArrayBuffer(30));
+      const cabeza = new DataView(new ArrayBuffer(30)), ficha = new DataView(new ArrayBuffer(46));
       cabeza.setUint32(0, LOCAL, true);
       comunes(cabeza, 4, datos);
       // el Blob deja que el teléfono saque los datos de la memoria
-      partes.push(cabeza.buffer, nombre, new Blob([bytes]));
-      const ficha = new DataView(new ArrayBuffer(46));
+      this.partes.push(cabeza.buffer, nombre, new Blob([bytes]));
       ficha.setUint32(0, INDICE, true);
       ficha.setUint16(4, 20, true);
       comunes(ficha, 6, datos);
-      ficha.setUint32(42, posicion, true);
-      indice.push(ficha.buffer, nombre);
-      posicion += 30 + nombre.length + bytes.length;
-      if (posicion > MAX_BYTES || indice.length / 2 > MAX_ENTRADAS) {
-        throw new Error('Es demasiado grande para un solo .zip');
-      }
+      ficha.setUint32(42, this.bytes, true);
+      this.indice.push(ficha.buffer, nombre);
+      this.bytes += largo;
     }
-    const largo = indice.reduce((s, p) => s + (p.byteLength ?? p.length), 0);
-    const cierre = new DataView(new ArrayBuffer(22));
-    cierre.setUint32(0, CIERRE, true);
-    cierre.setUint16(8, indice.length / 2, true);
-    cierre.setUint16(10, indice.length / 2, true);
-    cierre.setUint32(12, largo, true);
-    cierre.setUint32(16, posicion, true);
-    return new Blob([...partes, ...indice, cierre.buffer], { type: 'application/zip' });
+
+    terminar() {
+      const largo = this.indice.reduce((s, p) => s + (p.byteLength ?? p.length), 0);
+      const cierre = new DataView(new ArrayBuffer(22));
+      cierre.setUint32(0, CIERRE, true);
+      cierre.setUint16(8, this.cuantos, true);
+      cierre.setUint16(10, this.cuantos, true);
+      cierre.setUint32(12, largo, true);
+      cierre.setUint32(16, this.bytes, true);
+      return new Blob([...this.partes, ...this.indice, cierre.buffer], { type: 'application/zip' });
+    }
+  }
+
+  /** entradas: lista, o generador con esperas, de { nombre, cuerpo }. */
+  async function crear(entradas) {
+    const z = new Escritor();
+    for await (const { nombre, cuerpo } of entradas) await z.agregar(nombre, cuerpo);
+    return z.terminar();
   }
 
   /* ---------- abrir ---------- */
@@ -133,5 +158,5 @@ Opitascopio.zip = (() => {
     return salida;
   }
 
-  return { crear, abrir, crc32 };
+  return { Escritor, crear, abrir, crc32 };
 })();

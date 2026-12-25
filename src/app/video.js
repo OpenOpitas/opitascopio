@@ -101,7 +101,7 @@ Opitascopio.video = (() => {
     c.getContext('2d').drawImage(im, 0, 0);
     const guardada = await Se.guardarFoto(f, c, S);
     c.width = 0;
-    if (!guardada) throw new Error('No hay espacio en el teléfono para guardar las fotos');
+    if (!guardada.ok) throw new Error('No pude guardar más fotos: revisa el espacio del teléfono');
   }
 
   /** Devuelve cuánto del video se pudo seguir, o null si se canceló. */
@@ -220,7 +220,7 @@ Opitascopio.video = (() => {
       if (seguido == null) return;
       Opitascopio.grabadora.anotar('video', { seguido, fotos: S.motor.fotos.length, segundos: sim.duracion });
       if (S.motor.fotos.length < 2) {
-        await Se.borrar(l);
+        await Se.quitarDelTodo(l);
         return fallar('No pude colocar más de una foto. '
           + 'Prueba con un video más lento, enfocado y con más tejido a la vista.');
       }
@@ -228,7 +228,13 @@ Opitascopio.video = (() => {
       ir('revisar');
     } catch (e) {
       console.warn('Video', e?.message);
-      if (l) await Se.borrar(l).catch(() => {});
+      const fotos = Se.S?.l === l ? Se.S.motor.fotos.length : 0;
+      if (fotos > 1 && viva()) { // lo que ya está puesto vale: se puede unir y mirar
+        ir('revisar');
+        avisar(`${e.message}. Quedaron ${plural(fotos, 'foto', 'fotos')}`);
+        return;
+      }
+      if (l) await Se.quitarDelTodo(l).catch(() => {});
       else sim.liberar();
       if (viva()) fallar(e.message);
     } finally {

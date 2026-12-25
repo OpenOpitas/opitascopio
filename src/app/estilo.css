@@ -99,7 +99,7 @@ textarea{width:100%;background:#1d1245;border:1.5px solid #6a5bb0;border-radius:
 .enl>svg.i:first-child{color:var(--hema2)}.enl span{flex:1}.enl b{display:block;font-weight:650}.enl small{font-size:14px;color:var(--gris);display:block}
 
 .campo{margin-bottom:22px}.campo>label,.campo>h3{display:block;font-weight:650;margin-bottom:8px;font-size:16px}
-input[type=text]{width:100%;min-height:50px;border-radius:14px;border:1.5px solid #b8b2c9;padding:0 14px;background:#fff;font-size:17px}
+input[type=text],input[type=search]{width:100%;min-height:50px;border-radius:14px;border:1.5px solid #b8b2c9;padding:0 14px;background:#fff;font-size:17px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{flex:1 1 auto;min-height:46px;border-radius:13px;border:1.5px solid #c9c4d6;padding:0 12px}
 .seg [aria-pressed=true]{background:var(--hema2);border-color:var(--hema2);color:#fff;font-weight:650}
@@ -127,6 +127,12 @@ input[type=text]{width:100%;min-height:50px;border-radius:14px;border:1.5px soli
 .esc>canvas:active{cursor:grabbing}
 .esc .arr{position:relative;padding:10px 10px 0;pointer-events:none}.esc .arr>*{pointer-events:auto}
 .esc .barra{display:flex;align-items:center;gap:6px}.esc .barra b{flex:1;font-weight:650;padding:9px 14px;border-radius:22px;background:rgba(20,19,23,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.esc .barra .titulo { min-width: 0; min-height: 44px; padding: 3px 14px; display: flex; flex-direction: column; justify-content: center; line-height: 1.2; }
+.esc .barra .titulo > span { overflow: hidden; text-overflow: ellipsis; }
+.guardado { font-size: 12px; font-weight: 500; color: #cfcbd8; }
+.guardado:empty { display: none; }
+.guardado[data-t=bien] { color: #8ff0c5; }
+.guardado[data-t=mal] { color: #ffb0c9; font-weight: 700; }
 .esc .ib{background:rgba(20,19,23,.72)}.esc .ib[aria-pressed=true]{background:#fff;color:var(--tinta)}
 .guia{display:flex;gap:12px;align-items:center;background:#fff;color:var(--tinta);border-radius:20px;padding:10px 14px 10px 10px;margin-top:10px;min-height:68px}
 .guia .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--hema3);color:var(--hema2);flex:none}
