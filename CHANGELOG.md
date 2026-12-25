@@ -29,6 +29,7 @@ Hecha para láminas grandes. Con las mismas imágenes, cada posición y cada pí
 
 - Unir sin microscopio: se escanea en el laboratorio y se une después, en cualquier parte.
 - Lámina completa a tamaño real, sin perder nada: TIFF para QuPath, ImageJ y programas parecidos, y PNG.
+- Organizar fotos que ya tenías: hasta 400 de una vez, antes 60.
 - Buscar láminas por nombre, tinción, apunte o etiqueta, y poner de primeras las favoritas.
 - Las etiquetas pueden llevar una explicación, que sale al estudiar, y las medidas se guardan.
 - La pantalla no se apaga al volver de una llamada ni mientras se une.

@@ -102,7 +102,37 @@ globalThis.crearLaminaGrande = (opciones = {}) => {
     return L;
   }
 
-  return { lectura, foto, recorrido, brillo: () => 0.94 + azar() * 0.12 };
+  return { lectura, foto, recorrido, brillo: () => 0.94 + azar() * 0.12, bytes: tejido.byteLength };
+};
+
+/** Con el lugar verdadero de cada foto, que aquí se conoce: cuánto se aparta el que encontró la app, en píxeles de
+    los 640 de una foto. lugares: [{ x, y, u, v }], donde (u, v) es el verdadero. No cuenta el corrimiento, el giro ni
+    el tamaño de toda la lámina. vecinas: lo mismo, pero respecto de las fotos de al lado; es lo que delata a una mal
+    puesta, porque en una lámina enorme un error pequeñísimo se acumula de una punta a la otra sin que se note. */
+globalThis.contraLaVerdad = lugares => {
+  const n = lugares.length, centro = k => lugares.reduce((s, q) => s + q[k], 0) / n;
+  const [mx, my, mu, mv] = ['x', 'y', 'u', 'v'].map(centro);
+  let a = 0, b = 0, t = 0;
+  for (const q of lugares) {
+    const x = q.x - mx, y = q.y - my, u = q.u - mu, v = q.v - mv;
+    a += u * x + v * y;
+    b += u * y - v * x;
+    t += u * u + v * v;
+  }
+  const R = lugares.map(q => {
+    const u = q.u - mu, v = q.v - mv;
+    return { u, v, x: q.x - mx - (a * u - b * v) / t, y: q.y - my - (b * u + a * v) / t };
+  });
+  const enMedio = L => L.sort((p, q) => p - q)[L.length >> 1];
+  const deVecinas = R.map(q => {
+    const L = R.filter(o => o !== q && Math.abs(o.u - q.u) < 700 && Math.abs(o.v - q.v) < 700);
+    return L.length ? Math.hypot(q.x - enMedio(L.map(o => o.x)), q.y - enMedio(L.map(o => o.y))) : 0;
+  });
+  const todas = R.map(q => Math.hypot(q.x, q.y)), corto = v => +v.toFixed(2);
+  return {
+    habitual: corto(enMedio([...todas])), peor: corto(Math.max(...todas)),
+    vecinas: corto(enMedio([...deVecinas])), vecinaPeor: corto(Math.max(...deVecinas)),
+  };
 };
 
 /** Cuánto debe medir la lámina para que quepan n fotos. */

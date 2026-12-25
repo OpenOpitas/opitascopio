@@ -64,6 +64,12 @@ for (const [k, [t, u]] of Object.entries(MEDIDAS)) {
   const a = antes?.[k], b = ahora[k], veces = a && b ? `${(a / b).toFixed(1)}×` : '';
   fila(`${t}${u ? `, ${u}` : ''}`, a == null ? '' : String(a), b == null ? '?' : String(b), veces);
 }
+const contra = v => `${v.habitual} habitual, ${v.peor} la peor; respecto de sus vecinas, ${v.vecinaPeor} la peor`;
+console.log('\nContra el lugar verdadero de cada foto, en píxeles de los 640 que mide:');
+for (const [t, r] of [['otra', antes], ['esta', ahora]]) {
+  if (r?.alEscanear) console.log(`  ${t}, al escanear: ${contra(r.alEscanear)}`);
+  if (r?.alUnir) console.log(`  ${t}, ya unida:    ${contra(r.alUnir)}`);
+}
 if (op('json')) writeFileSync(op('json'), JSON.stringify({ fotos, equipo: nombre, antes, ahora }, null, 1));
 const mal = ahora.error || antes && Object.keys(HUELLAS).some(k => antes[k] && antes[k] !== ahora[k]);
 process.exit(mal ? 1 : 0);

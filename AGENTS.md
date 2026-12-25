@@ -37,6 +37,7 @@ Para continuar este proyecto, sea quien sea y con las herramientas que sea, con 
 | `src/nucleo/detectores.js`, `plan.js` | Problemas de luz y lentes; qué falta por capturar |
 | `src/app/camara.js`, `microscopio-real.js` | La cámara, con la misma forma que el simulador |
 | `src/app/escanear.js`, `pantallas.js`, `visor.js` | Pantallas |
+| `src/app/organizar.js` | Encuentra dónde va cada foto suelta: pocas, todas con todas; muchas, solo las que se parecen |
 | `src/app/sesion.js` | Une una lámina guardada con el motor, el lienzo y la cámara: abrir, guardar, reintentar, papelera |
 | `src/app/almacen.js` | Lo que se escribe en el teléfono. Explica al comienzo cómo queda guardado |
 | `src/app/mosaico.js`, `teselas.js` | El lienzo por cuadros: mientras se escanea, y ya unido en varios tamaños |

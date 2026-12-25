@@ -128,6 +128,7 @@ async function escanear(lamina, lugares) {
 
   const cv = document.createElement('canvas');
   cv.width = cv.height = 640;
+  const verdad = new Map(); // dónde se tomó de verdad cada foto: la app nunca lo recibe
   let fallidas = 0;
   for (const [n, d] of lugares.entries()) {
     const de = { ...lugar }, curva = [0.06, 0.22, 0.45, 0.7, 0.9, 1, 1, 1];
@@ -140,6 +141,7 @@ async function escanear(lamina, lugares) {
       continue;
     }
     f.t = 1700000000000 + n; // la hora real cambiaría la huella
+    verdad.set(f.id, { ...lugar });
     const px = lamina.foto(lugar, lamina.brillo());
     cv.getContext('2d').putImageData(new ImageData(px, 640, 640), 0, 0);
     const antes = escrito;
@@ -153,7 +155,7 @@ async function escanear(lamina, lugares) {
   await pendiente;
   await mos.listo?.();
   R.cola = performance.now() - a;
-  return { S, R, pintadas, fallidas };
+  return { S, R, pintadas, fallidas, verdad };
 }
 
 /** Las fotos tal como quedaron guardadas: si algo se perdiera por el camino, esta huella cambiaría. */
@@ -190,7 +192,6 @@ async function unirYGuardar({ l, motor, mos, leer }, salida) {
   }
   salida.unirMs = Math.round(performance.now() - a);
   salida.unirPartes = `medir ${llego[0]}, luz ${llego[1] - llego[0]}, armar ${llego[2] - llego[1]}`;
-  salida.memoriaTrasUnirMB = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null;
   salida.teselas = claves.length;
   salida.desajuste = +mos.union.despues.mitad.toFixed(3);
   salida.lienzoMB = +((escrito - antes) / 1e6).toFixed(1);
@@ -208,6 +209,9 @@ async function unirYGuardar({ l, motor, mos, leer }, salida) {
   salida.huellaUnion = enHex(h);
 }
 
+/** Lo que ocupa la app, sin la lámina inventada, que con miles de fotos pesa más que todo lo demás. */
+const memoria = lamina => (
+  performance.memory ? Math.round((performance.memory.usedJSHeapSize - lamina.bytes) / 1e6) : null);
 const posiciones = L => new Uint8Array(Float64Array.from(L.flatMap(f => [f.gx, f.gy, f.ang, f.esc])).buffer);
 const tramo = (a, desde, hasta) => +mitad(a.slice(desde, hasta)).toFixed(2);
 
@@ -218,7 +222,8 @@ const tramo = (a, desde, hasta) => +mitad(a.slice(desde, hasta)).toFixed(2);
     const t0 = performance.now();
     const lamina = crearLaminaGrande({ semilla: SEMILLA, ...medidasPara(FOTOS) });
     decir(`lámina lista en ${Math.round(performance.now() - t0)} ms`);
-    const { S, R, pintadas, fallidas } = await escanear(lamina, lamina.recorrido(FOTOS));
+    const { S, R, pintadas, fallidas, verdad } = await escanear(lamina, lamina.recorrido(FOTOS));
+    const aparte = L => contraLaVerdad(L.map(q => ({ x: q.x, y: q.y, u: verdad.get(q.id).x, v: verdad.get(q.id).y })));
     const { motor, mos, l } = S, k = R.cuadro.length;
     Object.assign(salida, {
       colocadas: motor.fotos.length, fallidas, islas: Object.keys(motor.islas).length,
@@ -230,12 +235,17 @@ const tramo = (a, desde, hasta) => +mitad(a.slice(desde, hasta)).toFixed(2);
       repintadas: pintadas.length, repintadasTiradas: pintadas.filter(q => !q.bien).length,
       repintadaPeor: Math.round(Math.max(0, ...pintadas.map(q => q.ms))),
       repintarTotal: Math.round(suma(pintadas.map(q => q.ms))), colaAlFinal: Math.round(R.cola),
-      memoriaMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null,
+      memoriaMB: memoria(lamina),
+      alEscanear: aparte(motor.fotos.map(f => ({ id: f.id, x: f.gx, y: f.gy }))),
       teselasVivas: mos.vivo.cuantas ?? mos.vivo.t.size,
     });
     salida.huellaPosiciones = enHex(huella(posiciones(motor.fotos)));
     salida.huellaFotos = await huellaFotos(l, motor.fotos);
-    if (!p.has('sinunir')) await unirYGuardar(S, salida);
+    if (!p.has('sinunir')) {
+      await unirYGuardar(S, salida);
+      salida.memoriaTrasUnirMB = memoria(lamina);
+      salida.alUnir = aparte(mos.union.fotos);
+    }
     if (p.has('perdido')) { // cuánto cuesta cada cuadro mientras busca dónde está
       motor.perderse('perdido');
       const L = [];
