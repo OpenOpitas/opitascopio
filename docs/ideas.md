@@ -35,6 +35,7 @@ Qué se ha pensado para Opitascopio, qué ya está y qué se descartó. Sirve pa
 | Recorrido guiado | Paradas con texto, en orden, para una clase | Mediano |
 | Comparar dos láminas | Normal y tinción especial, lado a lado | Mediano |
 | Pasar solo las etiquetas | Un grupo suma etiquetas sin mandar la lámina | Pequeño |
+| Fotos sin nada en común con sus vecinas | Que al unir se muevan con ellas. Hoy se quedan donde se escanearon: en láminas inventadas, a unos 15 a 35 píxeles. Cambia el resultado de esas láminas | Pequeño |
 | Pasar un microscopio por código QR | Todo el salón queda configurado | Pequeño |
 | Tapar una zona antes de compartir | Cubrir una etiqueta sin repetir la foto | Mediano |
 | Video que se retoma | Una llamada no obliga a empezar otra vez | Mediano |

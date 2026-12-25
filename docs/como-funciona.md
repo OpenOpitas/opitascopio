@@ -71,7 +71,9 @@ Se puede corregir (`quitarCurva`, en `nucleo/union.js`) si se sabe que el teléf
 
 La app **no lo hace sola**. Comprueba que los puntos iguales sigan coincidiendo, pero eso no basta: si el teléfono de verdad se movió mucho, a veces las dos formas encajan igual de bien. Eso solo lo sabe quien escaneó, así que `app/curva.js` muestra las dos y se lo pregunta. Con menos de 200 fotos ni aparece.
 
-Al cambiar la forma del lienzo, todo lo que la persona puso encima se mueve con las fotos que tiene más cerca (`mudanza`), y la lámina recuerda dónde quedó cada foto. Volver a como estaba usa los mismos números de la primera vez: queda idéntica.
+Lo que la persona puso encima (etiquetas, medidas y detalles) se mueve con las fotos que tiene más cerca (`mudanza`), para que siga señalando la misma célula. La forma, el lienzo y lo anotado se guardan en un solo paso: si algo falla, la lámina queda como estaba.
+
+La ficha de una lámina enderezada recuerda dónde va cada foto en las dos formas (`app/lugares.js`). Por eso se puede volver, y una copia de seguridad hecha antes de enderezarla suma sus etiquetas donde corresponde. Volver a como estaba usa los mismos números de la primera vez: queda idéntica.
 
 ## Que ninguna foto se pierda
 
