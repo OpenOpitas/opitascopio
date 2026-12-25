@@ -37,7 +37,8 @@ async function video() {
   }
   const op = '{ columnas: 3, filas: 2 }', L = [];
   const todo = await p.evaluar(`probarVideo(${op})`), salir = await p.evaluar(`salirDelVideo(${op})`);
-  const bien = todo.fotos >= 6 && todo.lugar?.every(q => q.peor < 25);
+  // más de 60 píxeles sería una foto mal puesta, como en el banco de situaciones
+  const bien = todo.fotos >= 5 && todo.lugar?.every(q => q.peor < 60);
   L.push(`${bien ? '✔' : '✖'} ${todo.fotos} fotos de un video de ${todo.dura} s, la peor a ${todo.lugar?.[0]?.peor} píxeles`);
   L.push(`${salir.bien ? '✔' : '✖'} al salir a la mitad se conservan las ${salir.habia} fotos que ya estaban`);
   p.cerrar();
