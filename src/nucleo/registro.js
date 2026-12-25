@@ -297,7 +297,9 @@ Opitascopio.registro = (() => {
       }
       for (let dy = y0, k = 0; dy <= y1; dy++) {
         const aparte = Math.abs(dy - my) > lejos;
-        for (let dx = x0; dx <= x1; dx++, k++) if (V[k] > v2 && (aparte || Math.abs(dx - mx) > lejos)) v2 = V[k];
+        for (let dx = x0; dx <= x1; dx++, k++) {
+          if (V[k] > v2 && (aparte || Math.abs(dx - mx) > lejos)) v2 = V[k];
+        }
       }
       const val = (dx, dy) => this.valor(a, b, dx, dy, mn);
       const sub = (p, c, q) => {
@@ -505,7 +507,7 @@ Opitascopio.registro = (() => {
       return this.chicas[i] ??= (() => {
         const g = this.tapa ? c128.sinTapa(this.grises[i], this.tapa) : this.grises[i];
         const o = new Float32Array(1024);
-        for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) o[(y >> 2) * 32 + (x >> 2)] += g[y * 128 + x] / 16;
+        for (let k = 0; k < 128 * 128; k++) o[(k >> 9) * 32 + ((k & 127) >> 2)] += g[k] / 16;
         return c32.preparar(o);
       })();
     }

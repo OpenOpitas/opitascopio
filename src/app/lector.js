@@ -23,7 +23,7 @@ Opitascopio.lector = (() => {
   });
 
   /** desv: desplazamiento de cada parche dentro de su zona, para medir donde hay tejido. reusar: escribe
-      siempre en los mismos lugares. Es lo normal al escanear: sin esto, cada segundo quedarían más de 10 MB
+      siempre en los mismos lugares. Es lo normal al escanear: sin esto, cada segundo quedarían unos 9 MB
       por limpiar. Quien quiera conservar una lectura debe pedirla sin reusar. */
   function leer(im, { parches: conParches = true, desv = null, reusar = false } = {}) {
     if (!k) preparar();

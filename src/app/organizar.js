@@ -34,7 +34,8 @@
     }));
   }
 
-  const enGrupos = (L, n) => Array.from({ length: Math.ceil(L.length / n) }, (_, k) => L.slice(k * n, k * n + n));
+  const enGrupos = (L, n) => (
+    Array.from({ length: Math.ceil(L.length / n) }, (_, k) => L.slice(k * n, k * n + n)));
 
   /** Todas las parejas, por cuadros de 8 x 8 fotos: así cada obrero vuelve a usar las que ya preparó. */
   function todasLasParejas(n) {
@@ -77,8 +78,10 @@
     let uniones = [];
     const comparar = async grupos => {
       const cuantas = grupos.reduce((s, g) => s + g.length, 0);
-      const partes = await repartir(grupos, g => (sigue() ? pedir('parejas', { pares: g }, monton) : []), p => (
-        avance(`Comparando ${num(Math.round(p * cuantas))} de ${num(cuantas)} parejas`, p, uniones.length)));
+      const una = g => (sigue() ? pedir('parejas', { pares: g }, monton) : []);
+      const partes = await repartir(grupos, una, p => {
+        avance(`Comparando ${num(Math.round(p * cuantas))} de ${num(cuantas)} parejas`, p, uniones.length);
+      });
       uniones = [...uniones, ...partes.flat()].sort((a, b) => a.i - b.i || a.j - b.j);
     };
     const juntar = () => pedir('juntar', { uniones }, monton);
@@ -178,7 +181,8 @@
     cargando('Armando el lienzo');
     await Se.cerrar();
     const sim = { muestra: 'colon', equipo: 'investigacion', telefono: 'fijo' };
-    const l = Se.nueva({ nombre: 'Fotos organizadas', tin: 'Otra', M: 20, guiado: true, sinFuente: true, sim });
+    const datos = { nombre: 'Fotos organizadas', tin: 'Otra', M: 20, guiado: true, sinFuente: true, sim };
+    const l = Se.nueva(datos);
     const S = await Se.abrir(l), m = S.motor, medidor = new Opitascopio.nitidez.Medidor();
     const numero = new Map(ok.map((q, i) => [q.i, i + 1]));
     let fallas = 0;
@@ -205,7 +209,8 @@
     if (!viva()) return;
     ir('revisar');
     if (fallas) {
-      avisar(`No se pudieron guardar ${plural(fallas, 'foto', 'fotos')}. No cierres la app: libera espacio y une`);
+      const cuantas = plural(fallas, 'foto', 'fotos');
+      avisar(`No se pudieron guardar ${cuantas}. No cierres la app: libera espacio y une`);
     }
   }
 
@@ -225,9 +230,10 @@
       const viva = vigente();
       let fotos = [], abrirLienzo = null;
       raiz.innerHTML = `${cab('Organizar fotos', 'laminas')}<div class="cu"><div class="monton" id="mo"></div>
-        <div id="tx" role="status"><p class="dim">Elige fotos tomadas por el ocular, que se encimen un poco entre sí.
-          Hasta ${TOPE} de una vez.</p></div>
-        <div class="fila" style="margin-top:14px"><label class="b s" for="fi" style="cursor:pointer">Usar mis fotos</label>
+        <div id="tx" role="status"><p class="dim">Elige fotos tomadas por el ocular, que se encimen un poco
+          entre sí. Hasta ${TOPE} de una vez.</p></div>
+        <div class="fila" style="margin-top:14px">
+          <label class="b s" for="fi" style="cursor:pointer">Usar mis fotos</label>
           <input type="file" id="fi" accept="image/*" multiple>
           <button class="b s" data-a="ej">Fotos de ejemplo</button></div></div>
         <div class="pie"><button class="b" id="org" data-a="org" disabled>Organizar</button></div>`;
@@ -241,7 +247,8 @@
         fotos.forEach((f, i) => {
           const x = (i % cols + .5) * paso - paso * .46;
           const y = (Math.floor(i / cols) + .5) * paso * .86 - paso * .42;
-          f.el.style.transform = `translate(${x}px,${y}px) scale(${paso * .84 / 160}) rotate(${(r() - .5) * 5}deg)`;
+          const escala = paso * .84 / 160, giro = (r() - .5) * 5;
+          f.el.style.transform = `translate(${x}px,${y}px) scale(${escala}) rotate(${giro}deg)`;
           mo.append(f.el);
         });
         tx.innerHTML = `<b>${plural(fotos.length, 'foto', 'fotos')}, en cualquier orden</b>
@@ -287,10 +294,12 @@
           $('#pb').style.width = `${p * 100}%`;
           $('#pu').textContent = plural(uniones, 'posible unión', 'posibles uniones');
         };
-        const res = await buscarLugares(fotos.map(f => f.g), { avance, sigue: viva }).catch(e => ({ mal: e }));
+        const op = { avance, sigue: viva };
+        const res = await buscarLugares(fotos.map(f => f.g), op).catch(e => ({ mal: e }));
         if (!res || !viva()) return undefined;
         if (res.mal) {
-          tx.innerHTML = '<p class="caja ojo"><b>No pude terminar de compararlas.</b> Prueba con menos fotos a la vez.</p>';
+          tx.innerHTML = `<p class="caja ojo"><b>No pude terminar de compararlas.</b>
+            Prueba con menos fotos a la vez.</p>`;
           bt.disabled = false;
           bt.textContent = 'Organizar';
           console.warn('Organizar', res.mal?.message);
@@ -302,11 +311,15 @@
       /** Pone cada foto en su lugar, a la vista, y dice qué pasó. */
       const contar = (res, seg) => {
         const [mayor, cuantas] = grupoMayor(res.grupo), vale = i => cuantas > 1 && res.grupo[i] === mayor;
-        const ok = fotos.map((f, i) => ({ f, i, x: res.pos[i][0] * 5, y: res.pos[i][1] * 5 })).filter(q => vale(q.i));
+        const puestas = fotos.map((f, i) => ({ f, i, x: res.pos[i][0] * 5, y: res.pos[i][1] * 5 }));
+        const ok = puestas.filter(q => vale(q.i));
         const fuera = fotos.filter((_, i) => !vale(i)), una = fuera.length === 1;
+        const cuales = una ? 'va la foto marcada' : 'van las fotos marcadas';
+        const nota = t => `<p class="dim pq" style="margin-top:8px">${t}</p>`;
         if (!ok.length) {
-          tx.innerHTML = `<p class="caja ojo"><b>No encontré cómo unirlas.</b> Pueden tener poco solape, estar giradas
-            entre sí o ser de tejidos muy lisos. Deja que cada foto repita una cuarta parte de la anterior.</p>`;
+          tx.innerHTML = `<p class="caja ojo"><b>No encontré cómo unirlas.</b> Pueden tener poco solape, estar
+            giradas entre sí o ser de tejidos muy lisos. Deja que cada foto repita una cuarta parte de la
+            anterior.</p>`;
           bt.textContent = 'Organizar';
           return;
         }
@@ -314,13 +327,14 @@
         tono(784, 988, 1318);
         const dudas = res.dudas.filter(i => res.grupo[i] === mayor).length, error = errorDe(ok);
         tx.innerHTML = `<div class="res"><span><b>${ok.length}</b>en su lugar</span>
-          <span><b>${fuera.length}</b>sin ubicar</span><span><b>${num(seg, 1)} s</b>en este equipo</span></div>
-          ${fuera.length ? `<p class="caja ojo">No encontré con seguridad dónde ${una ? 'va la foto marcada' : 'van las fotos marcadas'}.
+          <span><b>${fuera.length}</b>sin ubicar</span>
+          <span><b>${num(seg, 1)} s</b>en este equipo</span></div>
+          ${fuera.length ? `<p class="caja ojo">No encontré con seguridad dónde ${cuales}.
             ${una ? 'Puede' : 'Pueden'} ser de otra muestra o tener poco solape.</p>` : ''}
-          ${dudas ? `<p class="dim pq" style="margin-top:8px">${plural(dudas, 'foto encaja', 'fotos encajan')} con una sola
-            vecina: míralas en Revisar.</p>` : ''}
-          ${error == null ? '' : `<p class="dim pq" style="margin-top:8px">Ejemplo simulado: diferencia mayor con la
-            posición real, ${num(error, 1)} de 640 píxeles.</p>`}`;
+          ${dudas ? nota(`${plural(dudas, 'foto encaja', 'fotos encajan')} con una sola vecina: míralas en
+            Revisar.`) : ''}
+          ${error == null ? '' : nota(`Ejemplo simulado: diferencia mayor con la posición real,
+            ${num(error, 1)} de 640 píxeles.`)}`;
         bt.disabled = false;
         bt.textContent = 'Abrir este lienzo';
         $('.cu', raiz).scrollTop = 1e4;

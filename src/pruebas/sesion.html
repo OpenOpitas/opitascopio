@@ -190,7 +190,9 @@ $('#repetir').onclick = async () => {
 };
 
 (async () => {
-  sesiones = (await (await fetch('/mediciones/')).json()).filter(m => m.tipo === 'sesion');
+  const r = await fetch('/mediciones/').catch(() => null); // solo las hay con `npm start` en el computador
+  const todas = r?.ok ? await r.json().catch(() => []) : [];
+  sesiones = todas.filter(m => m.tipo === 'sesion');
   $('#cual').innerHTML = sesiones.map((m, i) => `<option value="${i}">${m.sesion}, ${m.imagenes.length} imágenes</option>`).join('');
   if (sesiones.length) abrir();
   else $('#aviso').textContent = 'Todavía no hay sesiones grabadas.';

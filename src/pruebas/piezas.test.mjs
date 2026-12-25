@@ -9,6 +9,7 @@ import vm from 'node:vm';
 const cargar = f => vm.runInThisContext(readFileSync(new URL(`../${f}.js`, import.meta.url), 'utf8'), { filename: `${f}.js` });
 for (const f of ['optica', 'nitidez', 'registro', 'lente', 'plan', 'ocular', 'union']) cargar(`nucleo/${f}`);
 cargar('app/zip');
+cargar('pruebas/lamina-grande');
 const { registro, lente, plan, union, ocular, zip } = globalThis.Opitascopio;
 
 const crearAzar = semilla => {
@@ -145,6 +146,26 @@ test('enderezar deja cada píxel donde dice la fórmula del lente', () => {
     const v1 = g[a] * (1 - p) + g[a + 1] * p, v2 = g[a + 64] * (1 - p) + g[a + 65] * p;
     assert.equal(o[k], Math.fround(v1 * (1 - q) + v2 * q), `píxel ${k}`);
   }
+});
+
+test('unas fotos revueltas encuentran su lugar, y una ajena se queda fuera', () => {
+  const n = 12, op = { forma: [0, 0, 0], ...globalThis.medidasPara(n) };
+  const lamina = globalThis.crearLaminaGrande({ semilla: 7, ...op });
+  const otra = globalThis.crearLaminaGrande({ semilla: 90, ...op });
+  const L = lamina.recorrido(n, 380), azar = crearAzar(4);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(azar() * (i + 1));
+    [L[i], L[j]] = [L[j], L[i]];
+  }
+  const grises = [...L.map(q => lamina.lectura(q, 0.9 + azar() * 0.2).g128), otra.lectura(L[0]).g128];
+  const S = new registro.Sueltas(grises), pares = [];
+  for (let i = 0; i <= n; i++) for (let j = i + 1; j <= n; j++) pares.push([i, j]);
+  const { pos, grupo } = S.juntar(S.comparar(pares));
+  assert.equal(new Set(grupo.slice(0, n)).size, 1, 'las doce de la misma lámina van juntas');
+  assert.notEqual(grupo[n], grupo[0], 'la de otra lámina no');
+  const [a, b] = [0, 1].map(k => L.map((q, i) => pos[i][k] * 5 - (k ? q.y : q.x)).sort((x, y) => x - y)[n >> 1]);
+  const peor = Math.max(...L.map((q, i) => Math.hypot(pos[i][0] * 5 - q.x - a, pos[i][1] * 5 - q.y - b)));
+  assert.ok(peor < 5, `la peor se aparta ${peor.toFixed(1)} píxeles`);
 });
 
 test('la suma de comprobación de los .zip no cambió al leer de a ocho bytes', () => {
