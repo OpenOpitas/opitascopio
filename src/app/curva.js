@@ -117,23 +117,24 @@ Opitascopio.curva = (() => {
   /* ---------- en la pantalla de unir ---------- */
 
   /** correr({ derecha, medido }, texto): vuelve a armar y guardar el lienzo con esa forma. Devuelve null si se dejó,
-      y { mal } si no se pudo. noPudo: ya se había elegido derecha, y con las fotos de ahora no encaja. */
-  function ofrecer({ l, mos, viva, correr, noPudo = false }) {
+      y { mal } si no se pudo. nuevas: tiene fotos tomadas después de enderezarla. noPudo: ya se había elegido derecha,
+      y con las fotos de ahora no encaja. */
+  function ofrecer({ l, mos, viva, correr, nuevas = false, noPudo = false }) {
     const caja = document.createElement('div');
     caja.id = 'curva';
     caja.setAttribute('role', 'status');
     const cuerpo = $('.cu', raiz);
     cuerpo.append(caja);
-    E.salir = () => mos.soltarMedido();
     const decir = (texto, boton = '') => {
       caja.innerHTML = `<div class="caja">${texto}${boton}</div>`;
       cuerpo.scrollTo({ top: cuerpo.scrollHeight, behavior: quieto ? 'auto' : 'smooth' }); // en un teléfono queda abajo
     };
     const hacer = (a, t) => `<button class="b s" data-a="${a}" style="width:100%;margin-top:12px">${t}</button>`;
 
-    const derecha = () => {
+    const derecha = (conNuevas = false) => {
       const anotado = l.notas?.length || l.medidas?.length || l.detalles?.length;
-      decir(`<b>Lámina derecha.</b>${anotado ? ' Lo que anotaste se movió con ella.' : ''}`,
+      const duda = ' Tiene fotos nuevas: si volviste a poner el teléfono para tomarlas, es mejor volver a como estaba.';
+      decir(`<b>Lámina derecha.</b>${anotado ? ' Lo que anotaste se movió con ella.' : ''}${conNuevas ? duda : ''}`,
         hacer('curvaVolver', 'Volver a como estaba'));
     };
     const comoEstaba = (antes = '') => decir(`${antes}<b>Es una lámina muy grande.</b> Las fotos encajan bien entre
@@ -175,7 +176,7 @@ Opitascopio.curva = (() => {
       return preguntar(d, () => cambiar(true));
     };
 
-    if (l.derecha) derecha();
+    if (l.derecha) derecha(nuevas);
     else comoEstaba(noPudo ? '<b>Esta vez no la pude enderezar:</b> con las fotos nuevas no encaja así.<br>' : '');
   }
 

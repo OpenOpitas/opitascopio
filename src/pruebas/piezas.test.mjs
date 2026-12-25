@@ -9,8 +9,9 @@ import vm from 'node:vm';
 const cargar = f => vm.runInThisContext(readFileSync(new URL(`../${f}.js`, import.meta.url), 'utf8'), { filename: `${f}.js` });
 for (const f of ['optica', 'nitidez', 'registro', 'lente', 'plan', 'ocular', 'union']) cargar(`nucleo/${f}`);
 cargar('app/zip');
+cargar('app/lugares');
 cargar('pruebas/lamina-grande');
-const { registro, lente, plan, union, ocular, zip } = globalThis.Opitascopio;
+const { registro, lente, plan, union, ocular, zip, lugares } = globalThis.Opitascopio;
 
 const crearAzar = semilla => {
   let s = semilla;
@@ -151,14 +152,20 @@ test('las ecuaciones de la unión dan lo mismo sin escribirlas completas', () =>
   }
 });
 
-/** La unión de siempre y la enderezada de una lámina que llegó curvada, y a cuánto queda la peor foto de su lugar. */
-async function unirDoblada(giro) {
+/** La unión de siempre y la enderezada de una lámina que llegó curvada, y a cuánto queda la peor foto de su lugar.
+    sinPuntos(i, j): parejas en las que no se encontró nada igual. */
+async function unirDoblada(giro, { sinPuntos = () => false } = {}) {
   const n = 300, L = globalThis.crearLaminaDoblada({
     azar: crearAzar(7), n, columnas: 20, curva: 0.03 / 8000, giro: k => giro(k, n),
   });
-  const geo = await union.geometria(L.fotos, { medir: L.medir, afinar: union.afinar });
+  const medir = async pares => {
+    const P = await L.medir(pares), quedan = [];
+    for (let o = 0; o < P.length; o += 6) if (!sinPuntos(...pares[P[o]])) quedan.push(...P.subarray(o, o + 6));
+    return Float64Array.from(quedan);
+  };
+  const geo = await union.geometria(L.fotos, { medir, afinar: union.afinar });
   const otra = await union.quitarCurva(geo, union.afinar);
-  return { fotos: L.fotos, geo, otra, siempre: L.contra(geo.ms).peor, derecha: L.contra(otra.ms).peor };
+  return { fotos: L.fotos, verdad: L.verdad, geo, otra, siempre: L.contra(geo.ms).peor, derecha: L.contra(otra.ms).peor };
 }
 
 test('una lámina enorme se endereza si el teléfono estuvo fijo o tembló un poco', async () => {
@@ -190,6 +197,88 @@ test('lo que se anotó sigue señalando el mismo lugar cuando la lámina cambia 
     corrida = Math.max(corrida, Math.hypot(u - x, v - y));
   }
   assert.ok(corrida > 15, `la prueba no movió nada: ${corrida}`);
+});
+
+/** Cuánto se aparta cada foto de donde la pondrían las que tiene al lado, sin contar las que se están mirando. */
+function costura(ms, { pares, verdad }, cuales) {
+  return cuales.map(k => {
+    const al = pares.filter(p => p.includes(k)).map(([i, j]) => (i === k ? j : i)).filter(j => !cuales.includes(j));
+    if (al.length < 2) return null;
+    const llevar = union.semejanza(al.map(j => ({ x: verdad[j].x, y: verdad[j].y, u: ms[j].x, v: ms[j].y, w: 1 })));
+    const [x, y] = llevar(verdad[k].x, verdad[k].y);
+    return [ms[k].x - x, ms[k].y - y];
+  }).filter(Boolean);
+}
+
+test('al enderezar, una foto sin puntos iguales sigue junto a sus vecinas', async () => {
+  const solas = [5, 22, 153, 292], { verdad, geo, otra } = await unirDoblada(() => 0, {
+    sinPuntos: (i, j) => solas.includes(i) || solas.includes(j),
+  });
+  const de = { pares: geo.pares, verdad }, antes = costura(geo.ms, de, solas), ahora = costura(otra.ms, de, solas);
+  solas.forEach((k, n) => {
+    const cambio = Math.hypot(...ahora[n]) - Math.hypot(...antes[n]);
+    assert.ok(cambio < 2, `la foto ${k + 1} se apartó ${cambio.toFixed(1)} píxeles más`);
+  });
+});
+
+test('al enderezar, dos partes sin puntos iguales entre sí siguen una junto a la otra', async () => {
+  const parte = k => k >= 160, dos = Array.from({ length: 140 }, (_, k) => 160 + k);
+  const { verdad, geo, otra } = await unirDoblada(() => 0, { sinPuntos: (i, j) => parte(i) !== parte(j) });
+  const medio = L => [0, 1].map(eje => L.reduce((s, q) => s + q[eje], 0) / L.length), de = { pares: geo.pares, verdad };
+  const [antes, ahora] = [geo.ms, otra.ms].map(ms => medio(costura(ms, de, dos)));
+  const cambio = Math.hypot(...ahora) - Math.hypot(...antes);
+  assert.ok(Math.abs(cambio) < 2, `la costura cambió ${cambio.toFixed(1)} píxeles`);
+});
+
+test('si dos fragmentos se juntan, cada etiqueta se va con el suyo', () => {
+  const uno = [], dos = [], azar = crearAzar(5);
+  for (let j = 0; j < 14; j++) for (let i = 0; i < 15; i++) uno.push([uno.length + 1, i * 420, j * 420]);
+  for (let j = 4; j < 10; j++) for (let i = 0; i < 6; i++) dos.push([1000 + dos.length, 6900 + i * 420, j * 420]);
+  const corre = (L, x, y) => L.map(q => [q[0], q[1] + x, q[2] + y]);
+  const a = union.mudanza([...uno, ...dos], [...uno, ...corre(dos, -9000, 3000)]);
+  for (const [L, dx, dy] of [[uno, 0, 0], [dos, -9000, 3000]]) {
+    for (let n = 0; n < 1500; n++) { // un punto cualquiera de una foto cualquiera
+      const [, cx, cy] = L[Math.floor(azar() * L.length)], x = cx + (azar() - 0.5) * 630, y = cy + (azar() - 0.5) * 630;
+      const [u, v] = a(x, y);
+      assert.ok(Math.hypot(u - x - dx, v - y - dy) < 0.01, `en ${x.toFixed(0)}, ${y.toFixed(0)} se fue a ${u}, ${v}`);
+    }
+  }
+});
+
+test('una lámina enderezada sabe dónde va cada foto, también las que se tomaron después', async () => {
+  const { fotos, geo, otra } = await unirDoblada(() => 0), con = ms => fotos.map((f, n) => ({ id: f.id, ...ms[n] }));
+  const sin = new Set([40, 41, 187, 299]), estan = con(otra.ms).filter(f => !sin.has(f.id - 1));
+  const siempre = con(geo.ms).filter(f => !sin.has(f.id - 1));
+  const l = { derecha: true, lugares: lugares.crear(estan, siempre) }, L = lugares.enSuLugar(l, fotos);
+  L.forEach((f, n) => {
+    const e = Math.hypot(f.gx - otra.ms[n].x, f.gy - otra.ms[n].y);
+    assert.ok(e < (sin.has(n) ? 12 : 0.01), `la foto ${f.id} quedó a ${e.toFixed(1)} píxeles`);
+    assert.deepEqual([f.ang, f.esc, f.forma], [0, 0, fotos[n].forma]);
+  });
+  const lejos = Math.max(...fotos.map((f, n) => Math.hypot(f.gx - otra.ms[n].x, f.gy - otra.ms[n].y)));
+  assert.ok(lejos > 20, `la prueba no movió nada: ${lejos}`);
+  assert.equal(lugares.enSuLugar({ lugares: l.lugares }, fotos), fotos, 'sin enderezar no se toca nada');
+});
+
+test('lo anotado pasa de una copia a la lámina, esté enderezada cualquiera de las dos', async () => {
+  const { fotos, geo, otra } = await unirDoblada(() => 0), con = ms => fotos.map((f, n) => ({ id: f.id, ...ms[n] }));
+  const derecha = { derecha: true, lugares: lugares.crear(con(otra.ms), con(geo.ms)) }, normal = { derecha: false };
+  const en = (ms, k) => ({ x: ms[k].x + ms[k].a * 90 + ms[k].b * -40, y: ms[k].y + ms[k].c * 90 + ms[k].d * -40 });
+  const poner = ms => ({
+    notas: [{ ...en(ms, 280), n: 'Túbulo', d: 'x' }], medidas: [[en(ms, 281), en(ms, 299)]],
+    detalles: [{ lam: 'h', x: en(ms, 290).x - 50, y: en(ms, 290).y - 30, w: 100, h: 60, conf: 0.9 }],
+  });
+  for (const [de, a, desde, hasta] of [[normal, derecha, geo.ms, otra.ms], [derecha, normal, otra.ms, geo.ms]]) {
+    const q = lugares.mudarAnotado(poner(desde), lugares.entre(de, a)), debe = poner(hasta);
+    const cerca = (p, o, que) => assert.ok(Math.hypot(p.x - o.x, p.y - o.y) < 1.5, `${que}: ${JSON.stringify([p, o])}`);
+    cerca(q.notas[0], debe.notas[0], 'la etiqueta');
+    q.medidas[0].forEach((p, i) => cerca(p, debe.medidas[0][i], 'la medida'));
+    cerca(q.detalles[0], debe.detalles[0], 'el detalle');
+    assert.deepEqual([q.notas[0].n, q.notas[0].d, q.detalles[0].w, q.detalles[0].conf], ['Túbulo', 'x', 100, 0.9]);
+  }
+  assert.equal(lugares.entre(normal, {}), null, 'dos normales no se tocan');
+  assert.deepEqual(lugares.sanear({ derecha: true, lugares: { ids: [1], pos: [1, 2], antes: [1, 2] } }), {});
+  assert.deepEqual(Object.keys(lugares.sanear(derecha)), ['derecha', 'lugares']);
 });
 
 test('un color quemado se deduce igual que comparando con todas las fotos cada vez', () => {

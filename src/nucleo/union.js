@@ -512,7 +512,58 @@ Opitascopio.union = (() => {
       return matriz({ gx: o.x + c * dx + s * dy, gy: o.y - s * dx + c * dy, ang: 0, esc: 0, forma: f });
     });
     for (const comun of [{}, { juego, ruido }, { juego, ruido }]) otras = await corregir(otras, puntos, pares, comun);
+    otras = llevarSueltas(ms, otras, puntos, pares);
     return { ms: otras, encaja: encajaIgual(ms, otras, puntos, pares, tamano) };
+  }
+
+  /** Una foto sin puntos iguales con el resto, o unas pocas que solo coinciden entre sí, no tienen quién las lleve a su
+      nuevo lugar. Cada grupo se mueve entero, para quedar junto a lo que tiene al lado igual que antes. */
+  function llevarSueltas(ms, otras, puntos, pares) {
+    const grupos = agrupar(ms.length, puntos, pares);
+    if (grupos.length < 2) return otras;
+    const vecinas = ms.map(() => []), nuevas = [...otras], puestas = new Set();
+    for (const [i, j] of pares) {
+      vecinas[i].push(j);
+      vecinas[j].push(i);
+    }
+    const junto = k => vecinas[k].some(j => puestas.has(j));
+    const lejos = (k, j) => Math.hypot(ms[k].x - ms[j].x, ms[k].y - ms[j].y);
+    while (grupos.length) { // primero el más grande; después, los que ya tengan al lado a alguien en su lugar
+      const [suyas] = grupos.splice(Math.max(0, grupos.findIndex(g => g.some(junto))), 1);
+      if (puestas.size) {
+        const L = [...puestas], donde = de => L.map(k => [k, de[k].x, de[k].y]), a = mudanza(donde(ms), donde(nuevas));
+        let borde = suyas.filter(junto);
+        if (!borde.length) { // otro fragmento: su lugar es aproximado, pero que no quede encima del primero
+          const falta = k => L.reduce((d, j) => Math.min(d, lejos(k, j)), Infinity);
+          borde = [suyas.map(k => [falta(k), k]).reduce((p, q) => (q[0] < p[0] ? q : p))[1]];
+        }
+        const faltan = borde.map(k => a(ms[k].x, ms[k].y).map((v, eje) => v - (eje ? otras[k].y : otras[k].x)));
+        const [dx, dy] = [0, 1].map(eje => faltan.reduce((s, q) => s + q[eje], 0) / borde.length);
+        for (const k of suyas) nuevas[k] = { ...otras[k], x: otras[k].x + dx, y: otras[k].y + dy };
+      }
+      for (const k of suyas) puestas.add(k);
+    }
+    return nuevas;
+  }
+
+  /** Las fotos unidas entre sí por puntos iguales, de una en otra. Devuelve los grupos, primero el más grande. */
+  function agrupar(cuantas, puntos, pares) {
+    const jefe = Array.from({ length: cuantas }, (_, k) => k), grupos = new Map();
+    const elDe = k => {
+      while (jefe[k] !== k) k = jefe[k] = jefe[jefe[k]];
+      return k;
+    };
+    for (let o = 0; o < puntos.length; o += POR_PUNTO) {
+      if (o && puntos[o] === puntos[o - POR_PUNTO]) continue; // la misma pareja
+      const [i, j] = pares[puntos[o]];
+      jefe[elDe(i)] = elDe(j);
+    }
+    for (let k = 0; k < cuantas; k++) {
+      const g = elDe(k);
+      if (!grupos.has(g)) grupos.set(g, []);
+      grupos.get(g).push(k);
+    }
+    return [...grupos.values()].sort((a, b) => b.length - a.length);
   }
 
   /** ¿La segunda forma encaja tan bien como la primera, y ninguna foto sale perdiendo? tamano: cuánto más grande es
@@ -556,15 +607,33 @@ Opitascopio.union = (() => {
     return (x, y) => [mu + a * (x - mx) - b * (y - my), mv + b * (x - mx) + a * (y - my)];
   }
 
+  /** Las n más cercanas a un punto, empezando por la que más. */
+  function cercanas(L, x, y, n) {
+    const C = [];
+    for (const q of L) {
+      const d = Math.hypot(q.x - x, q.y - y);
+      if (C.length === n && d >= C[n - 1].d) continue;
+      let k = Math.min(C.length, n - 1);
+      for (; k > 0 && C[k - 1].d > d; k--) C[k] = C[k - 1];
+      C[k] = { ...q, d };
+    }
+    return C;
+  }
+
+  /** ¿Se movieron juntas? De una foto a la de al lado el corrimiento cambia muy poco. */
+  const vanJuntas = (p, q) => (
+    Math.hypot(p.u - p.x - q.u + q.x, p.v - p.y - q.v + q.y) <= Math.max(20, 0.1 * Math.hypot(p.x - q.x, p.y - q.y)));
+
   /** Dónde queda un lugar del lienzo cuando las fotos cambian de sitio: se mueve con las que tiene más cerca. Así una
-      etiqueta sigue señalando la misma célula. antes, ahora: de cada foto, su centro en el lienzo: [id, x, y]. */
+      etiqueta sigue señalando la misma célula. Si dos fragmentos se juntaron, las del otro pudieron irse muy lejos: solo
+      cuentan las que van con la más cercana. antes, ahora: de cada foto, su centro en el lienzo: [id, x, y]. */
   function mudanza(antes, ahora) {
     const nuevas = new Map(ahora.map(([id, x, y]) => [id, [x, y]])), L = [];
     for (const [id, x, y] of antes) if (nuevas.has(id)) L.push({ x, y, u: nuevas.get(id)[0], v: nuevas.get(id)[1] });
     return (x, y) => {
       if (!L.length) return [x, y];
-      const cerca = L.map(q => ({ ...q, d: Math.hypot(q.x - x, q.y - y) })).sort((p, q) => p.d - q.d).slice(0, 5);
-      return semejanza(cerca.map(q => ({ ...q, w: 1 / (100 + q.d) ** 3 })))(x, y);
+      const cerca = cercanas(L, x, y, 12), suyas = cerca.filter(q => vanJuntas(cerca[0], q)).slice(0, 5);
+      return semejanza(suyas.map(q => ({ ...q, w: 1 / (100 + q.d) ** 3 })))(x, y);
     };
   }
 

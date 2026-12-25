@@ -31,6 +31,7 @@ const FICHEROS = [
   'nucleo/foco.js',
   'nucleo/motor.js',
   'nucleo/union.js',
+  'app/lugares.js',
   'app/taller.js',
   'simulador/tejido.js',
   'simulador/muestras.js',

@@ -13,6 +13,8 @@ Opitascopio.almacen = (() => {
   const TABLAS = ['laminas', 'fotos', 'teselas'];
   /** Lo que se puede cambiar desde la lista o el visor. Quien escanea en otra ventana lo respeta. */
   const PROPIOS = ['nombre', 'tin', 'notas', 'detalles', 'borrada', 'favorita', 'apuntes', 'medidas'];
+  /** Los que están en un lugar del lienzo: si cambia de forma, dejan de señalar lo mismo. */
+  const EN_EL_LIENZO = ['notas', 'medidas', 'detalles'];
   const ESPERA = 2500, TOPE = 12000;
   const BASE = Opitascopio.baseDePrueba ?? 'opitascopio'; // las pruebas usan otra: no tocan las láminas
 
@@ -282,15 +284,19 @@ Opitascopio.almacen = (() => {
   /** Cambia solo unos campos (nombre, etiquetas…) sin tocar lo demás, aunque otra ventana esté escaneando. Lo que
       cambia la persona cuenta como nuevo para la copia de seguridad. */
   function cambiar(l, cuales) {
-    const campos = PROPIOS.some(k => k in cuales) ? { toca: Date.now(), ...cuales } : cuales;
+    const campos = PROPIOS.some(k => k in cuales) ? { toca: Date.now(), ...cuales } : cuales, { gen } = l;
+    const conLugar = EN_EL_LIENZO.some(k => k in cuales);
     Object.assign(l, campos);
     return enFila(l.id, async () => {
       comprobarLleno();
       const nuevos = limpia({ ...campos });
       await transaccion(['laminas'], 'readwrite', async t => {
         const r = await t.laminas.leer(l.id);
-        // si todavía no tiene fotos no está en el disco: se guardará con la primera
-        if (r) await t.laminas.poner({ ...r, ...nuevos });
+        if (!r) return; // si todavía no tiene fotos no está en el disco: se guardará con la primera
+        if (conLugar && (r.derecha || l.derecha) && r.gen !== gen) { // estos lugares son del lienzo anterior
+          throw new OtraVentana('Esta lámina cambió en otra ventana: cierra esta y sigue en la otra');
+        }
+        await t.laminas.poner({ ...r, ...nuevos });
       });
     });
   }

@@ -18,22 +18,13 @@ Opitascopio.visor = (() => {
     };
   }
 
-  /** Una lámina enderezada recuerda dónde quedó cada foto: puede ser lejos de donde se colocó al escanear. */
-  function enSuLugar(l, fotos) {
-    if (!l.derecha || !l.lugares) return fotos;
-    const { ids, pos } = l.lugares, cual = new Map(Array.from(ids, (id, i) => [id, i * 2]));
-    return fotos.map(f => {
-      const k = cual.get(f.id);
-      return k == null ? f : { ...f, gx: pos[k], gy: pos[k + 1], ang: 0, esc: 0 };
-    });
-  }
-
   /** De dónde salen los píxeles de una lámina: ejemplo dibujado, lienzo unido o escaneo a medias.
       dibujar() pinta al instante lo que hay a la mano, para la pantalla; pintar() espera y pinta todo a tamaño real,
       para exportar. detalles() trae lo que se sabe de cada foto. */
   async function fuente(l, avance) {
     if (l.demo) return fuenteDemo(l);
-    const S = Se.S?.l === l ? Se.S : null, fotos = S ? S.motor.fotos : l.motorD?.fotos ?? [];
+    const S = Se.S?.l === l ? Se.S : null, { enSuLugar, esDerecha } = Opitascopio.lugares;
+    const fotos = enSuLugar(l, S ? S.motor.fotos : l.motorD?.fotos ?? []);
     const base = {
       marco: l.marco || Opitascopio.plan.marco(fotos), upp: l.upp || S?.motor.upp || l.motorD?.upp, marcas: [], fotos,
       detalles: async () => enSuLugar(l, S ? S.motor.fotos : await Al.resumen(l)),
@@ -48,10 +39,10 @@ Opitascopio.visor = (() => {
       const T = await Se.lienzoDe(l).preparar();
       return de(T, () => T.vaciar());
     }
-    if (S) return de(S.mos.vivo, () => {});
+    if (S && !esDerecha(l)) return de(S.mos.vivo, () => {}); // enderezada no: ese muestra dónde se escaneó
     await Al.completar(l); // sin unir: se arma con las fotos, y para eso hace falta la forma del lente de cada una
-    const M = new Opitascopio.mosaico.Mosaico(n => Al.leerFoto(l.id, n));
-    M.repintar(l.motorD.fotos);
+    const M = new Opitascopio.mosaico.Mosaico(n => (S ? S.mos.comprimida(n) : Al.leerFoto(l.id, n)));
+    M.repintar(S ? fotos : enSuLugar(l, l.motorD.fotos));
     return de(M.vivo, () => {
       M.vaciar();
       if (Se.S?.l !== l) Al.aligerar(l);
@@ -72,9 +63,9 @@ Opitascopio.visor = (() => {
         <div class="herr" role="group" aria-label="Herramientas">${[['mover', 'mano', 'Mover'], ['medir', 'regla', 'Medir'], ['anotar', 'pin', 'Anotar'], ['detalle', 'busca', 'Detalle'], ['capas', 'capas', 'Capas'], ['estudiar', 'est', 'Estudiar']].map(h => `<button data-a="h" data-h="${h[0]}" aria-pressed="${h[0] === 'mover'}">${ic(h[1])}${h[2]}</button>`).join('')}</div></section>`;
       const cv = $('#vc'), pn = $('#pn'), mn = $('#mn'); let w = 0, h = 0; const zt = () => Math.min(w * .94 / (b[2] - b[0]), h * .6 / (b[3] - b[1])), zoomA = (z, x = w / 2, y = h * .45) => { z = lim(z, zt() * .8, zMax); const wx = V.x + (x - w / 2) / V.z, wy = V.y + (y - h * .45) / V.z; V.z = z; V.x = lim(wx - (x - w / 2) / z, b[0], b[2]); V.y = lim(wy - (y - h * .45) / z, b[1], b[3]); };
       const am = lz(180, 130), ea = Math.min(180 / (b[2] - b[0]), 130 / (b[3] - b[1])), ax = x => (x - (b[0] + b[2]) / 2) * ea + 90, ay = y => (y - (b[1] + b[3]) / 2) * ea + 65; { const c = am.getContext('2d'); c.fillStyle = '#d9d8dc'; c.fillRect(0, 0, 180, 130); c.imageSmoothingQuality = 'high'; await f.pintar(c, ax, ay, ea, 180, 130, { ligero: true }); if (!viva()) return; }
-      const panel = (t = '') => { pn.hidden = !t; pn.innerHTML = t; }, vuela = k => V.meta = { x: k.x, y: k.y, z: Math.max(V.z, upp < .3 ? .3 : .62) }, guardaL = bien => { if (l.demo) return avisar('En los ejemplos las etiquetas no se guardan'); Al.cambiar(l, { notas: l.notas }).then(() => bien && avisar(bien), () => avisar('No pude guardar la etiqueta. Libera espacio y vuelve a intentar')); };
+      const panel = (t = '') => { pn.hidden = !t; pn.innerHTML = t; }, vuela = k => V.meta = { x: k.x, y: k.y, z: Math.max(V.z, upp < .3 ? .3 : .62) }, guardaL = bien => { if (l.demo) return avisar('En los ejemplos las etiquetas no se guardan'); Al.cambiar(l, { notas: l.notas }).then(() => bien && avisar(bien), e => avisar(e instanceof Al.OtraVentana ? e.message : 'No pude guardar la etiqueta. Libera espacio y vuelve a intentar')); };
       /** Las medidas quedan con la lámina: al volver a abrirla siguen ahí. */
-      const guardaM = () => { if (!l.demo) Al.cambiar(l, { medidas: V.med }).catch(() => avisar('No pude guardar la medida')); };
+      const guardaM = () => { if (!l.demo) Al.cambiar(l, { medidas: V.med }).catch(e => avisar(e instanceof Al.OtraVentana ? e.message : 'No pude guardar la medida')); };
       const pregunta = () => {
         const q = marcas().filter(k => !V.hechas.has(k.n)); V.q = null; if (!q.length) return panel(`<h3>${V.hechas.size ? `Acertaste ${V.bien} de ${V.hechas.size} a la primera` : 'Esta lámina no tiene etiquetas todavía'}</h3><p class="dim pq">${V.hechas.size ? 'Puedes repetir cuando quieras.' : 'Agrega algunas con «Anotar» y luego practica con ellas.'}</p><button class="b s" data-a="otra" style="width:100%;margin:12px 0 8px">${V.hechas.size ? 'Volver a empezar' : 'Ir a anotar'}</button>`);
         const k = q[0], r = Tejido.azar(k.n.length * 7 + V.hechas.size), todas = [...new Set([...marcas().map(o => o.n).filter(n => n !== k.n), 'Ganglio linfático', 'Cartílago hialino', 'Conducto excretor'])].slice(0, 3); todas.splice(Math.floor(r() * 4), 0, k.n); V.q = k; k.err = false; vuela(k); panel(`<h3>¿Qué señala el marcador?</h3><p class="dim pq">Pregunta ${V.hechas.size + 1} de ${V.hechas.size + q.length}</p><div class="quiz">${todas.map(n => `<button data-a="resp" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div><p id="exp" class="pq" role="status" style="margin:10px 0 6px;min-height:44px"></p>`);

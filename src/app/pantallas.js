@@ -2,7 +2,7 @@
 /* Pantallas sin cámara: bienvenida, láminas, papelera, nuevo escaneo, microscopio, revisar, unir, compartir, comunidad
    y ajustes. Organizar fotos está en organizar.js. */
 (() => {
-  const A = Opitascopio.app, { $, $$, raiz, esc, num, lim, plural, ic, aj, guardarAj, tono, lienzo, animar, avisar, cargando, cab, inter, seg, hoja, P, E, ir, vigente, espera, quieto, lz } = A, Se = Opitascopio.sesion, Al = Opitascopio.almacen, Mu = Opitascopio.muestras, Pl = Opitascopio.plan, Cr = Opitascopio.creditos, U = Opitascopio.union, F = 640;
+  const A = Opitascopio.app, { $, $$, raiz, esc, num, lim, plural, ic, aj, guardarAj, tono, lienzo, animar, avisar, cargando, cab, inter, seg, hoja, P, E, ir, vigente, espera, quieto, lz } = A, Se = Opitascopio.sesion, Al = Opitascopio.almacen, Mu = Opitascopio.muestras, Pl = Opitascopio.plan, Cr = Opitascopio.creditos, U = Opitascopio.union, Lu = Opitascopio.lugares, F = 640;
   const COL = { 'H&E': '#f6c5d6', PAS: '#e8b9e6', 'Tricrómico': '#bcd6f3', Giemsa: '#cfcdf2', Plata: '#d9d4c8', IHQ: '#ead3b6', 'Sin teñir': '#eeeeea', Otra: '#e6e3da' }, HEX = { rojo: '#e0332c', amarillo: '#f3c515', verde: '#2f9e4f', turquesa: '#23a7a5', celeste: '#69b7e8', azul: '#2456b8', blanco: '#ffffff', gris: '#8a8a8a' };
   const cuando = t => { const d = new Date(t), h = new Date(); return d.toDateString() === h.toDateString() ? 'hoy' : d.toLocaleDateString('es', { day: 'numeric', month: 'short' }); };
   const tarjeta = l => `<div class="porta" style="--c:${COL[l.tin] || COL.Otra}"><div class="etq"><b>${esc(l.nombre)}</b><span>${esc(l.tin)}, ${l.M}×</span><span>${l.demo ? 'Ejemplo' : cuando(l.fecha)}</span></div><div class="vid"><canvas data-mini="${l.id}" aria-hidden="true"></canvas></div></div>`;
@@ -129,7 +129,7 @@
     m.dataset.id = l.id;
     m.innerHTML = [
       l.n > 0 && (!l.lista || nuevasSinUnir(l)) ? boton('unirla2', 'capas', 'Unir ahora, sin microscopio')
-        : l.n > U.MUCHAS && !l.padre ? boton('unirla2', 'capas', 'Volver a unir o enderezar') : '',
+        : (l.n > U.MUCHAS || l.derecha) && !l.padre ? boton('unirla2', 'capas', 'Volver a unir o enderezar') : '',
       l.lista && !l.sinFuente ? boton('mas', 'cam', 'Seguir escaneando') : '',
       boton('datos', 'lapiz', 'Nombre y apuntes'),
       l.lista ? boton('favorita', 'si', l.favorita ? 'Quitar de favoritas' : 'Poner de primera') : '',
@@ -297,6 +297,7 @@
         $('#pb').style.width = `${[0, 45, 50][parte] + p * [45, 5, 48][parte]}%`;
         pasa(parte);
       };
+      E.salir = () => mos.soltarMedido();
       const ab = $('#ab'), listo = () => {
         pasa(4);
         $('#pb').style.width = '100%';
@@ -317,8 +318,12 @@
         await vista('#cb', r.fin, mos.union.fotos.find(f => f.id === cen.id) ?? { x: cen.gx, y: cen.gy });
         return viva() ? r : null;
       };
-      const queria = Boolean(l.derecha), r = await correr();
-      if (r?.mal) return noSeUnio(S, r.mal);
+      const queria = Boolean(l.derecha), conocidas = new Set(l.lugares?.ids);
+      const nuevas = queria && L.some(f => !conocidas.has(f.id)), r = await correr();
+      if (r?.mal) {
+        mos.soltarMedido();
+        return noSeUnio(S, r.mal);
+      }
       if (!r) return undefined;
       const { fin, guardado } = r;
       if (l.padre) await incrustar(l, fin);
@@ -327,7 +332,7 @@
       listo();
       if (mos.medido && guardado && !l.padre) {
         Opitascopio.curva.ofrecer({
-          l, mos, viva, noPudo: queria && !l.derecha,
+          l, mos, viva, nuevas, noPudo: queria && !l.derecha,
           correr: async (op, texto) => { // otra vez, pero solo desde igualar la luz: ya está medida
             ab.disabled = true;
             ab.textContent = texto;
@@ -358,31 +363,11 @@
     Opitascopio.grabadora.anotar('por unir', { lamina: l.id, fotos });
   }
 
-  /** Lo que la persona puso sobre el lienzo, llevado a su nuevo lugar. */
-  function mudarAnotado(r, a) {
-    const punto = q => {
-      const [x, y] = a(q.x, q.y);
-      return { ...q, x, y };
-    };
-    return {
-      notas: (r.notas ?? []).map(punto), medidas: (r.medidas ?? []).map(m => m.map(punto)),
-      detalles: (r.detalles ?? []).map(d => { // un detalle es un rectángulo: se mueve por su centro
-        const [x, y] = a(d.x + d.w / 2, d.y + d.h / 2);
-        return { ...d, x: x - d.w / 2, y: y - d.h / 2 };
-      }),
-    };
-  }
-
-  /** Dónde quedó cada foto en un lienzo enderezado: [id, x, y] de cada una. */
-  const lugaresDe = ({ ids, pos }) => Array.from(ids, (id, i) => [id, pos[i * 2], pos[i * 2 + 1]]);
-
   /** Une y va guardando cada cuadro. El lienzo anterior no se toca hasta que el nuevo está completo: si algo falla
       a la mitad, la lámina sigue como estaba. derecha: si se quiere enderezada; sin decirlo, como se eligió la última
       vez. medido: lo de la última unión, para no medir otra vez. */
   async function unirYGuardar(S, { sigue, avance, derecha = Boolean(S.l.derecha), medido = null }) {
     const { l, motor, mos } = S, L = motor.fotos, gen = (l.gen ?? 0) + 1;
-    // dónde está ahora cada foto en el lienzo, para mover con ellas lo anotado si cambia de forma
-    const antes = l.derecha && l.lugares ? lugaresDe(l.lugares) : medido && mos.union.fotos.map(f => [f.id, f.x, f.y]);
     const nombre = (nivel, k) => Se.claveCuadro(gen, nivel, k), mia = k => k.startsWith(`${gen}/`);
     const hay = await Al.fotosGuardadas(l.id).catch(() => null), op = { sigue, avance, hay, derecha, medido };
     const guardar = (nivel, k, b) => Al.guardarTesela(l.id, nombre(nivel, k), b);
@@ -410,32 +395,34 @@
     };
     const campos = { marco: u.marco, lente: u.forma, lista: true, upp: motor.upp, conf, toca: Date.now() };
     if (guardado) Object.assign(campos, { teselas: fin.claves, niveles: fin.hay.length, gen });
-    let a = null; // a dónde va a parar cada punto del lienzo anterior
-    if (u.derecha || l.derecha) { // en las demás láminas no se toca nada de esto
-      const ahora = u.fotos.map(f => [f.id, f.x, f.y]), pos = Float32Array.from(ahora.flatMap(q => [q[1], q[2]]));
-      const lugares = u.derecha ? { ids: Int32Array.from(ahora, q => q[0]), pos } : null;
-      Object.assign(campos, { derecha: u.derecha, lugares });
-      a = antes && U.mudanza(antes, ahora);
-    }
-    const mudar = a && (q => mudarAnotado(q, a));
+    // a dónde va a parar cada punto del lienzo anterior, si la lámina está enderezada o lo estaba
+    const a = Lu.alUnir(l, u);
+    if (a) Object.assign(campos, { derecha: u.derecha, lugares: u.derecha ? Lu.crear(u.fotos, u.siempre) : null });
     await Se.reintentar(S);
     Se.resumir(S);
     try {
-      await Al.cambiarLienzo(l, campos, mudar);
-      if (a) await mudarPendientes(l, a);
+      await Al.cambiarLienzo(l, campos, a && (r => Lu.mudarAnotado(r, a)));
     } catch (e) {
-      if (e instanceof Al.OtraVentana) throw e;
-      Object.assign(l, campos, mudar?.(l));
+      const otraVentana = e instanceof Al.OtraVentana;
+      if (a) { // lo anotado sigue en la forma anterior: el lienzo nuevo no se puede mostrar
+        mos.soltarFinal();
+        if (!otraVentana) await limpiar(); // si es por otra ventana, esos cuadros pueden ser suyos
+        if (e?.name === 'QuotaExceededError') throw Object.assign(new Error('No hay espacio'), { sinEspacio: true });
+        throw e;
+      }
+      if (otraVentana) throw e;
+      Object.assign(l, campos);
       return { fin, guardado: false };
     }
+    if (a) await mudarHijas(l, a);
     if (guardado) await Al.borrarTeselas(l.id, k => !mia(k)).catch(() => {});
     Se.guardarMini(S).catch(() => {});
     return { fin, guardado };
   }
 
-  /** Los detalles que todavía no se han unido recuerdan en qué punto de la lámina se pidieron. */
-  async function mudarPendientes(l, a) {
-    for (const h of Se.L.filter(q => q.padre === l.id && !q.lista && q.punto)) {
+  /** Los detalles recuerdan en qué punto de esta lámina se pidieron: hace falta al unirlos. */
+  async function mudarHijas(l, a) {
+    for (const h of Se.L.filter(q => q.padre === l.id && q.punto)) {
       const [x, y] = a(h.punto.x, h.punto.y);
       await Al.cambiar(h, { punto: { ...h.punto, x, y } }).catch(() => {}); // si no se puede, se busca cerca igual
     }

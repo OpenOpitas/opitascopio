@@ -160,8 +160,9 @@ globalThis.crearLaminaDoblada = opciones => {
     const fila = Math.floor(k / columnas), x = fila % 2 ? columnas - 1 - (k % columnas) : k % columnas;
     return { x: x * 420 + suelto(desorden), y: fila * 420 + suelto(desorden), g: giro(k), t: 1 + tam(k) };
   });
+  // la curva dobla el conjunto sin desarmar lo cercano: cada foto se corre, gira y cambia de tamaño a la vez
   const fotos = verdad.map(({ x, y, g, t }, k) => ({
-    id: k + 1, isla: 1, gx: x - curva * x * y + suelto(3), gy: y + (curva * x * x) / 2 + suelto(3),
+    id: k + 1, isla: 1, gx: x - curva * x * y + suelto(3), gy: y + (curva * (x * x - y * y)) / 2 + suelto(3),
     ang: g + curva * x + suelto(0.002), esc: t - 1 - curva * y + suelto(0.002), forma: [0, 0, 0],
   }));
   const enFoto = (v, X, Y) => {
@@ -173,5 +174,5 @@ globalThis.crearLaminaDoblada = opciones => {
     return [k, ...enFoto(a, X, Y), ...enFoto(b, X, Y), 0.9];
   }).flat()));
   const contra = ms => contraLaVerdad(ms.map((m, k) => ({ x: m.x, y: m.y, u: verdad[k].x, v: verdad[k].y })));
-  return { fotos, medir, contra };
+  return { fotos, verdad, medir, contra };
 };

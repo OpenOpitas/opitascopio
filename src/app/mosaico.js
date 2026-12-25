@@ -175,11 +175,14 @@ Opitascopio.mosaico = (() => {
       if (!fotos.length) return null;
       try {
         const m = medido ?? await this.medir(fotos, opciones);
-        // solo hace falta después si es enorme: guardarlo ocupa unos 12 KB por foto
-        this.medido = fotos.length > U.MUCHAS ? m : null;
+        // solo hace falta después para cambiarla de forma: guardarlo ocupa unos 12 KB por foto
+        this.medido = derecha || fotos.length > U.MUCHAS ? m : null;
         const otra = derecha ? await this.sinCurva(sigue, m) : null, si = Boolean(otra?.encaja);
         const S = await this.hacer(m, si ? otra : m.geo, opciones);
-        Object.assign(this.union, { derecha: si, faltan: medido?.faltan ?? fuera + todas.length - fotos.length });
+        // siempre: dónde va cada foto sin enderezar, para poder volver
+        const siempre = si ? m.geo.ms.map(({ x, y }) => ({ x, y })) : null;
+        const faltan = medido?.faltan ?? fuera + todas.length - fotos.length;
+        Object.assign(this.union, { derecha: si, siempre, faltan });
         m.faltan = this.union.faltan;
         return S;
       } catch (e) {
@@ -267,6 +270,12 @@ Opitascopio.mosaico = (() => {
       };
       this.final?.vaciar();
       return (this.final = S);
+    }
+
+    /** El lienzo unido no se pudo guardar y no corresponde a lo que dice la ficha: que nadie lo muestre. */
+    soltarFinal() {
+      this.final?.vaciar();
+      this.final = null;
     }
 
     /** Cuando ya se decidió qué forma tiene la lámina, lo que se midió no hace falta. */

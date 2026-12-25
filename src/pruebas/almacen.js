@@ -372,26 +372,77 @@
       igual((await Co.recuperar(dos.partes[0])).estaban, 2, 'la segunda vez ya no hay nada que sumar');
     },
 
-    'una lámina enderezada vuelve igual de la copia, y no se mezcla con una que no lo está': async () => {
-      const lugares = { ids: Int32Array.from([1, 2]), pos: Float32Array.from([10, 20, 430.5, 25]) };
+    'una lámina enderezada vuelve igual de la copia': async () => {
+      const lugares = {
+        ids: Int32Array.from([1, 2]), pos: Float32Array.from([10, 20, 430.5, 25]),
+        antes: Float32Array.from([0, 0, 420, 0]),
+      };
       const l = await crearLamina(2, { derecha: true, lugares, notas: [{ x: 1, y: 1, n: 'Túbulo' }] }), { id } = l;
       const { partes } = await Co.crear({ cuales: [l] });
+      const trae = async b => JSON.parse(new TextDecoder().decode(await (await Opitascopio.zip.abrir(b)).get('opitascopio.json')()));
+      igual((await trae(partes[0])).formato, 3, 'una versión que no las conoce tiene que pedir actualizarse');
+      const { partes: [normal] } = await Co.crear({ cuales: [await crearLamina(1)] });
+      igual((await trae(normal)).formato, 2, 'las demás se abren igual que siempre');
       await Se.quitarDelTodo(l);
       igual((await Co.recuperar(partes[0])).nuevas, 1, 'recuperadas');
       const d = await deDisco(id), vuelta = Se.L.find(q => q.id === id);
       igual([d.derecha, d.lugares], [true, lugares], 'cómo quedó');
-      // en este teléfono se vuelve a como estaba: las etiquetas de la copia caerían en otro sitio
-      await Al.cambiarLienzo(vuelta, { derecha: false, lugares: null }, () => ({ notas: [{ x: 90, y: 1, n: 'Túbulo' }] }));
-      const r = await Co.recuperar(partes[0]);
-      igual([r.anotadas, r.estaban], [0, 1], 'no se mezclan');
-      igual((await deDisco(id)).notas, [{ x: 90, y: 1, n: 'Túbulo' }], 'las etiquetas de aquí');
+      igual([vuelta.derecha, vuelta.lugares], [true, lugares], 'cómo quedó en la memoria');
       // una copia con datos raros se recupera como una lámina normal
-      const rara = await crearLamina(1, { derecha: true, lugares: { ids: [1], pos: [NaN, 2] } });
+      const rara = await crearLamina(1, { derecha: true, lugares: { ...lugares, pos: Float32Array.from([NaN, 2, 3, 4]) } });
       const otra = await Co.crear({ cuales: [rara] });
       await Se.quitarDelTodo(rara);
       await Co.recuperar(otra.partes[0]);
       const e = await deDisco(rara.id);
       igual([e.derecha, e.lugares], [undefined, undefined], 'sin lo que no se entiende');
+    },
+
+    'la copia de antes de enderezar devuelve lo que falta, en su sitio, y no repite nada': async () => {
+      const n = 12, siempre = Array.from({ length: n }, (_, k) => [420 * (k % 4), 420 * Math.floor(k / 4)]);
+      const derechas = siempre.map(([x, y]) => [x + 30 + y * 0.02, y - 12 - x * 0.02]); // corridas y algo giradas
+      const llevar = ({ x, y, ...q }) => ({ ...q, x: x + 30 + y * 0.02, y: y - 12 - x * 0.02 });
+      const lugares = {
+        ids: Int32Array.from(siempre, (_, k) => k + 1), pos: Float32Array.from(derechas.flat()),
+        antes: Float32Array.from(siempre.flat()),
+      };
+      const tubulo = { x: 500, y: 300, n: 'Túbulo', d: 'Redondo' }, vaso = { x: 1200, y: 800, n: 'Vaso', d: '' };
+      const medida = [{ x: 10, y: 20 }, { x: 900, y: 640 }];
+      const l = await crearLamina(n, { notas: [tubulo, vaso], medidas: [medida] });
+      const vieja = (await Co.crear({ cuales: [l] })).partes[0];
+      const aCasi = (a, b, que) => cierto(Math.hypot(a.x - b.x, a.y - b.y) < 0.5, `${que}: ${corto(a)} no es ${corto(b)}`);
+
+      // se borra una etiqueta y se endereza
+      await espera(5);
+      await Al.cambiar(l, { notas: [tubulo] });
+      const mover = r => ({ notas: r.notas.map(llevar), medidas: r.medidas.map(m => m.map(llevar)) });
+      await Al.cambiarLienzo(l, { derecha: true, lugares, gen: 1 }, mover);
+      const r = await Co.recuperar(vieja), d = await deDisco(l.id);
+      igual([r.anotadas, r.estaban, d.notas.map(q => q.n), d.medidas.length], [1, 0, ['Túbulo', 'Vaso'], 1], 'lo que sumó');
+      aCasi(d.notas[1], llevar(vaso), 'la etiqueta que faltaba, donde va en la derecha');
+      igual((await Co.recuperar(vieja)).anotadas, 0, 'la segunda vez no hay nada que sumar');
+
+      // y al revés: la copia es de la enderezada y aquí ya se volvió a como estaba
+      const deDerecha = (await Co.crear({ cuales: [l] })).partes[0];
+      await espera(5);
+      await Al.cambiarLienzo(l, { derecha: false, lugares: null, gen: 2 }, () => ({ notas: [tubulo], medidas: [medida] }));
+      igual((await Co.recuperar(deDerecha)).anotadas, 1, 'lo que sumó al revés');
+      const e = await deDisco(l.id);
+      igual([e.derecha, e.notas.map(q => q.n), e.medidas.length], [false, ['Túbulo', 'Vaso'], 1], 'sin repetir');
+      aCasi(e.notas[1], vaso, 'la etiqueta que faltaba, donde va en la de siempre');
+    },
+
+    'una ventana que se quedó atrás no pisa lo que se movió al enderezar': async () => {
+      const lugares = { ids: Int32Array.from([1]), pos: Float32Array.from([50, 0]), antes: Float32Array.from([0, 0]) };
+      const a = await crearLamina(1, { notas: [{ x: 1, y: 1, n: 'Uno' }] }), b = await deDisco(a.id), c = await deDisco(a.id);
+      const mover = r => ({ notas: r.notas.map(q => ({ ...q, x: q.x + 50 })) });
+      await Al.cambiarLienzo(a, { derecha: true, lugares, gen: 1 }, mover);
+      const suya = [{ x: 1, y: 1, n: 'Uno' }, { x: 5, y: 5, n: 'Dos' }];
+      await falla(() => Al.cambiar(b, { notas: suya }), /OtraVentana.*sigue en la otra/, 'la etiqueta de la otra ventana');
+      igual((await deDisco(a.id)).notas, [{ x: 51, y: 1, n: 'Uno' }], 'lo escrito');
+      await Al.cambiar(c, { nombre: 'Riñón' }); // lo que no está en un lugar del lienzo sí se puede
+      igual([(await deDisco(a.id)).nombre, (await deDisco(a.id)).notas.length], ['Riñón', 1], 'el nombre');
+      await Al.cambiar(a, { notas: [...a.notas, { x: 9, y: 9, n: 'Tres' }] }); // y la ventana que enderezó sigue anotando
+      igual((await deDisco(a.id)).notas.map(q => q.n), ['Uno', 'Tres'], 'en su ventana');
     },
 
     'mover lo anotado parte de lo que hay escrito, no de lo que recuerda la ventana': async () => {

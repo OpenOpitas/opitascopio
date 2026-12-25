@@ -6,9 +6,11 @@
    - Recuperar nunca borra lo que ya está en el teléfono, ni pone una foto encima de otra.
    - Una lámina dañada o incompleta no impide recuperar las demás, y siempre se dice qué pasó con cada una. */
 Opitascopio.copias = (() => {
-  const Se = Opitascopio.sesion, Al = Opitascopio.almacen, Z = Opitascopio.zip;
+  const Se = Opitascopio.sesion, Al = Opitascopio.almacen, Z = Opitascopio.zip, Lu = Opitascopio.lugares;
   const { aj, guardarAj } = Opitascopio.app;
-  const FORMATO = 2; // el 1 traía todas las fichas en un solo texto: se sigue pudiendo abrir
+  // El 1 traía todas las fichas en un solo texto: se sigue pudiendo abrir. El 3 trae alguna lámina enderezada: una
+  // versión que no las conoce movería el lienzo al unirla otra vez, y no lo anotado. Que diga que hay que actualizar
+  const FORMATO = 2, CON_DERECHAS = 3;
   const DATOS = 'opitascopio.json';
   const FICHAS = 40; // fotos por cada texto: así una lámina de mil fotos no llena la memoria
   const PARTE = 1.5e9; // cuánto pesa como mucho cada .zip; más que esto no lo maneja un teléfono
@@ -70,7 +72,8 @@ Opitascopio.copias = (() => {
     const cerrar = async () => {
       if (!z) return;
       const datos = {
-        formato: FORMATO, version: Opitascopio.creditos.version, cuando: Date.now(), laminas: dentro,
+        formato: dentro.some(Lu.esDerecha) ? CON_DERECHAS : FORMATO,
+        version: Opitascopio.creditos.version, cuando: Date.now(), laminas: dentro,
         ajustes: { perfil: aj.perfil, perfiles: aj.perfiles ?? null },
       };
       await z.agregar(DATOS, JSON.stringify(datos, empacar));
@@ -148,11 +151,8 @@ Opitascopio.copias = (() => {
     const notas = (Array.isArray(l.notas) ? l.notas : []).filter(q => typeof q?.n === 'string' && punto(q));
     const medidas = (Array.isArray(l.medidas) ? l.medidas : []).filter(m => punto(m?.[0]) && punto(m[1]));
     const { rev, gen, niveles, borrada, notasBorradas, derecha, lugares, ...resto } = l;
-    const cuantas = lugares?.ids instanceof Int32Array ? lugares.ids.length : 0; // sin esto no se puede volver atrás
-    const conLugares = derecha === true && cuantas > 0 && lugares.pos instanceof Float32Array
-      && lugares.pos.length === cuantas * 2 && lugares.pos.every(Number.isFinite);
     return {
-      ...resto, ...(conLugares ? { derecha, lugares } : {}), teselas, detalles, notas, medidas,
+      ...resto, ...Lu.sanear(l), teselas, detalles, notas, medidas,
       padre: ID.test(l.padre ?? '') ? l.padre : undefined, demo: false,
       nombre: String(l.nombre ?? 'Lámina').slice(0, 60), tin: String(l.tin ?? 'Otra').slice(0, 30),
       apuntes: String(l.apuntes ?? '').slice(0, 2000),
@@ -164,7 +164,7 @@ Opitascopio.copias = (() => {
     const dentro = await Z.abrir(fichero);
     if (!dentro.has(DATOS)) throw new Error('Este fichero no es una copia de Opitascopio');
     const datos = await texto(dentro, DATOS);
-    if (datos.formato > FORMATO) throw new Error('La copia es de una versión más nueva: actualiza la app');
+    if (datos.formato > CON_DERECHAS) throw new Error('La copia es de una versión más nueva: actualiza la app');
     if (!Array.isArray(datos.laminas)) throw new Error('La copia está dañada');
     return { dentro, datos };
   }
@@ -250,8 +250,6 @@ Opitascopio.copias = (() => {
     const mias = new Map((mia?.motorD?.fotos ?? []).map(f => [f.id, f]));
     if (!mia || mias.size !== l.motorD.fotos.length) return false;
     if (l.lista && !mia.lista && l.toca > (mia.toca || 0)) return false; // la copia trae además el lienzo unido
-    // si solo una está enderezada, lo anotado en la otra caería en un lugar distinto
-    if (Boolean(l.derecha) !== Boolean(mia.derecha)) return false;
     const fotos = await fichasDe(l, dentro);
     return fotos.length === mias.size && fotos.every(f => {
       const m = mias.get(f.id);
@@ -266,17 +264,21 @@ Opitascopio.copias = (() => {
   const nada = v => v == null || v === false || v.length === 0;
   const distinto = (a, b) => !(nada(a) && nada(b)) && JSON.stringify(a) !== JSON.stringify(b);
 
+  const cerca = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 1;
+  const mismaMedida = (m, o) => cerca(m[0], o[0]) && cerca(m[1], o[1]);
+
   /** Suma lo que trae la copia a lo que hay aquí, sin quitar nada: etiquetas, medidas, apuntes y detalles. Del
       nombre, la tinción y si es favorita vale lo último que se puso. Devuelve si había algo que sumar. */
-  async function sumarAnotado(mia, l, cambios) {
+  async function sumarAnotado(mia, copia, cambios) {
+    const a = Lu.entre(copia, mia); // si una está enderezada y la otra no, cada cosa va a su lugar en la de aquí
+    const l = a ? { ...copia, ...Lu.mudarAnotado(copia, a) } : copia;
     const notas = [...(mia.notas ?? [])], medidas = [...(mia.medidas ?? [])], detalles = [...(mia.detalles ?? [])];
     for (const q of l.notas) {
-      const i = notas.findIndex(o => o.n === q.n && Math.hypot(o.x - q.x, o.y - q.y) < 1);
+      const i = notas.findIndex(o => o.n === q.n && cerca(o, q));
       if (i < 0) notas.push(q);
       else if (q.d) notas[i] = { ...notas[i], d: juntarTexto(notas[i].d, q.d, ' / ') };
     }
-    const deMedida = m => JSON.stringify([m[0].x, m[0].y, m[1].x, m[1].y]), hay = new Set(medidas.map(deMedida));
-    medidas.push(...l.medidas.filter(m => !hay.has(deMedida(m))));
+    for (const m of l.medidas) if (!medidas.some(o => mismaMedida(m, o))) medidas.push(m);
     for (const d of l.detalles.map(q => ({ ...q, lam: cambios.get(q.lam) ?? q.lam }))) {
       if (!detalles.some(q => q.lam === d.lam) && Se.L.some(q => q.id === d.lam)) detalles.push(d);
     }

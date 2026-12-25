@@ -62,6 +62,29 @@ window.probarCurva = async () => {
 
   // la curva de esta prueba es unas veinte veces más fuerte que una real, donde lo anotado se aparta 1 píxel como mucho
   const HOLGURA = 6;
+  const LADO = 120, ESCALA = 0.4;
+  /** Lo que se ve alrededor de un punto. */
+  async function recorte(f, { x, y }) {
+    const c = A.lz(LADO).getContext('2d', { willReadFrequently: true }), z = ESCALA, m = LADO / 2;
+    await f.pintar(c, q => (q - x) * z + m, q => (q - y) * z + m, z, LADO, LADO);
+    const p = c.getImageData(0, 0, LADO, LADO).data;
+    return Float32Array.from({ length: LADO * LADO }, (_, k) => p[k * 4 + 1]);
+  }
+  /** Cuántos píxeles del lienzo hay que correr un recorte para que calce con el otro. */
+  function corrido(a, b, tope = 20) {
+    let mejor = [Infinity, 0, 0];
+    for (let dy = -tope; dy <= tope; dy++) {
+      for (let dx = -tope; dx <= tope; dx++) {
+        let s = 0;
+        for (let j = tope; j < LADO - tope; j++) {
+          for (let i = tope; i < LADO - tope; i++) s += Math.abs(a[j * LADO + i] - b[(j + dy) * LADO + i + dx]);
+        }
+        if (s < mejor[0]) mejor = [s, dx, dy];
+      }
+    }
+    return Math.hypot(mejor[1], mejor[2]) / ESCALA;
+  }
+
   const { MUCHAS } = U, { sinCurva } = Mosaico.prototype;
   U.MUCHAS = 5;
   Mosaico.prototype.sinCurva = async function (_, m = this.medido) { // una curva conocida, de unos 60 píxeles
@@ -125,6 +148,21 @@ window.probarCurva = async () => {
     cierto(!l.derecha && await cuadros(l) === primera, 'sin espacio, tenía que quedar como estaba');
     paso('sin espacio');
 
+    const { cambiarLienzo } = Al; // los cuadros caben y falla justo la última escritura: la lámina no puede quedar a medias
+    for (const e of [new DOMException('Sin espacio', 'QuotaExceededError'), new Al.OtraVentana()]) {
+      Al.cambiarLienzo = () => Promise.reject(e);
+      await toca('[data-a=curvaVer]');
+      await toca('[data-a=curvaSi]');
+      await hasta(() => $('[data-a=curvaVer]') && !$('#ab').disabled && /quedó como estaba/.test(tx('#aviso')), 'el aviso');
+      cierto(!l.derecha && !l.lugares && !mos.final, `${e.name}: la lámina decía que estaba derecha`);
+      cierto(l.notas[0].x === antes.nota.x && hija.punto.x === antes.punto.x, `${e.name}: se movió lo anotado`);
+      $('#aviso').textContent = '';
+    }
+    Al.cambiarLienzo = cambiarLienzo;
+    await Al.borrarTeselas(l.id, k => !k.startsWith(`${l.gen}/`)); // si fue por otra ventana, se dejan: serían suyos
+    cierto(await cuadros(l) === primera, 'el lienzo de antes tenía que seguir entero');
+    paso('si falla al final, nada cambia');
+
     await toca('[data-a=curvaVer]');
     await toca('[data-a=curvaSi]');
     await d(30);
@@ -148,9 +186,23 @@ window.probarCurva = async () => {
     cerca(hija.punto, debe.punto, HOLGURA, 'el detalle que falta por escanear');
     cierto(await cuadros(l) !== primera, 'el lienzo tenía que cambiar');
     cierto((await Al.clavesTeselas(l.id)).every(k => k.startsWith(`${l.gen}/`)), 'quedaron cuadros del lienzo anterior');
-    const f = await Opitascopio.visor.fuente(l);
-    for (const [n, q] of (await f.detalles()).entries()) cerca({ x: q.gx, y: q.gy }, otra[n], 0.1, `el marco de la foto ${q.id}`);
+    const enLugar = (L, tope, que) => L.forEach((q, n) => cerca({ x: q.gx, y: q.gy }, otra[n], tope, `${que} ${q.id}`));
+    const f = await Opitascopio.visor.fuente(l), unida = await recorte(f, debe.nota);
+    enLugar(f.fotos, 0.1, 'el marco de la foto');
+    enLugar(await f.detalles(), 0.1, 'los datos de la foto');
     paso('enderezada, con lo anotado en su sitio');
+
+    // sin el lienzo unido se arma con las fotos: tienen que estar donde dice lo anotado, y no donde se escanearon
+    const con = structuredClone({ teselas: l.teselas, niveles: l.niveles }), { final } = mos;
+    mos.final = null;
+    await Al.cambiarLienzo(l, { teselas: null, niveles: null, lista: false });
+    const suelta = await Opitascopio.visor.fuente(l), e = corrido(unida, await recorte(suelta, debe.nota));
+    const movida = Math.hypot(debe.nota.x - antes.nota.x, debe.nota.y - antes.nota.y);
+    cierto(movida > 30 && e < 13, `sin lienzo, bajo la etiqueta se ve otro lugar, a ${e.toFixed(0)} píxeles`);
+    suelta.soltar();
+    mos.final = final;
+    await Al.cambiarLienzo(l, { ...con, lista: true });
+    paso('sin lienzo unido, también');
 
     await toca('[data-a=curvaVolver]');
     await hasta(() => $('[data-a=curvaVer]') && !$('#ab').disabled, 'como estaba');
@@ -166,6 +218,7 @@ window.probarCurva = async () => {
     A.ir('laminas'); // se arrepiente y sale a la mitad
     await d(1500);
     await hasta(async () => (await Al.clavesTeselas(l.id)).every(k => k.startsWith(`${l.gen}/`)), 'que se limpie lo empezado');
+    cierto(!mos.medido, 'lo que se midió seguía ocupando memoria');
     const mitad = await enDisco(l.id);
     cierto(Boolean(mitad.derecha) === Boolean(l.derecha), 'la memoria y el disco no dicen lo mismo');
     cerca(mitad.notas[0], l.derecha ? debe.nota : antes.nota, HOLGURA, 'la etiqueta, al salir a la mitad');
@@ -173,7 +226,9 @@ window.probarCurva = async () => {
 
     // otro día: se vuelve a unir desde el menú y se respeta lo que se eligió
     await Se.cerrar();
-    if (!l.derecha) await Al.cambiar(l, { derecha: true, lugares: guardada.lugares, notas: guardada.notas });
+    const { ids, pos, antes: de } = guardada.lugares; // como si la última foto se hubiera tomado después de enderezarla
+    const once = { ids: ids.slice(0, 11), pos: pos.slice(0, 22), antes: de.slice(0, 22) };
+    await Al.cambiarLienzo(l, { derecha: true, lugares: once }, () => ({ notas: guardada.notas }));
     A.ir('laminas');
     await toca(`[data-a=menu][data-id="${l.id}"]`);
     cierto(/Volver a unir o enderezar/.test(tx('.men')), 'falta en el menú');
@@ -181,11 +236,27 @@ window.probarCurva = async () => {
     await hasta(() => $('#rv'), 'revisar');
     await toca('[data-ir=unir]');
     await hasta(() => $('[data-a=curvaVolver]') && !$('#ab').disabled, 'que recuerde la elección');
-    cierto(l.derecha === true, 'tenía que seguir derecha');
+    cierto(l.derecha === true && l.lugares.ids.length === 12, 'tenía que seguir derecha, con la foto nueva');
+    cierto(/Tiene fotos nuevas/.test(tx('#curva')), 'tenía que preguntar por las fotos nuevas');
     cerca(l.notas[0], debe.nota, HOLGURA, 'la etiqueta, otro día');
     await toca('#ab');
     await hasta(() => $('#vc')?.width > 100, 'el visor');
     paso('otro día la recuerda');
+
+    // si después quedan pocas fotos, tampoco se puede quedar sin cómo volver
+    U.MUCHAS = 50;
+    A.ir('laminas');
+    await toca(`[data-a=menu][data-id="${l.id}"]`);
+    await toca('[data-a=unirla2]');
+    await hasta(() => $('#rv'), 'revisar');
+    await toca('[data-ir=unir]');
+    await hasta(() => $('[data-a=curvaVolver]') && !$('#ab').disabled, 'cómo volver, con pocas fotos');
+    cierto(!/fotos nuevas/.test(tx('#curva')), 'ya no hay fotos nuevas');
+    await toca('[data-a=curvaVolver]');
+    await hasta(() => !l.derecha && !$('#ab').disabled, 'volver, con pocas fotos');
+    cierto(await cuadros(l) === primera, 'con pocas fotos, al volver tenía que quedar idéntica');
+    cerca(l.notas[0], antes.nota, 1, 'la etiqueta, al volver con pocas fotos');
+    paso('con pocas fotos también se puede volver');
     R.bien = true;
   } catch (e) {
     R.fallo = e.message;
