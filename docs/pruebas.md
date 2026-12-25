@@ -12,7 +12,9 @@ Comprueban, sin navegador, que todo el código se puede leer, que el motor sigue
 npm run test:navegador
 ```
 
-Lo que solo se puede ver en un navegador, con el Chrome, Edge, Brave o Chromium que ya haya en el equipo y sin abrir ninguna ventana: el guardado (cierres a la mitad, falta de espacio, dos ventanas, láminas de versiones anteriores), las copias de seguridad, incluso dañadas, la exportación a tamaño real y un paseo por toda la app tocando los botones, con obreros y sin ellos. Necesita Node.js 22 o posterior.
+Lo que solo se puede ver en un navegador, con el Chrome, Edge, Brave o Chromium que ya haya en el equipo y sin abrir ninguna ventana: el guardado (cierres a la mitad, falta de espacio, dos ventanas, láminas de versiones anteriores), las copias de seguridad, incluso dañadas, la exportación a tamaño real, una lámina armada desde un video y un paseo por toda la app tocando los botones, con obreros y sin ellos. Necesita Node.js 22 o posterior.
+
+Para correr solo una parte: `npm run test:navegador -- Guardado`, o el comienzo de cualquier otro nombre de los que imprime.
 
 ## ¿Cambió algo sin querer?
 
@@ -39,7 +41,7 @@ Con `npm start`, en <http://localhost:5190>:
 | La app de punta a punta | Con `/?simulada&fondo&inclinado#<código>` abierto, cargar `pruebas/recorrido.js` y llamar `recorrer({ mano, objetivo })` |
 | La versión sin computador | `npm run bolsillo` la sirve como GitHub Pages. Abrirla una vez, cerrar el programa y recargar: debe seguir funcionando |
 | Cómo se instala | `npm run bolsillo` y agregar `&como=iphone`, `iphone-chrome`, `iphone-otra`, `android`, `android-otra`, `computador` o `instalada` |
-| El escaneo desde un video | Con `/?simulada&inclinado&pulso` a la vista, cargar `pruebas/recorrido.js` y `pruebas/video-simulado.js`, y llamar `probarVideo()` |
+| El escaneo desde un video | Con `/?simulada&inclinado&pulso` a la vista, y **sin** `&fondo`, cargar `pruebas/recorrido.js` y `pruebas/video-simulado.js`, y llamar `probarVideo()` |
 | Lo que no necesita microscopio | Con `npm run bolsillo` abierto, cargar `pruebas/paseo.js` y llamar `pasear()` |
 | Una sesión grabada | `/pruebas/sesion.html`: cámara, pantalla, avisos y decisiones, momento a momento, y volver a unir sus fotos |
 
@@ -66,7 +68,8 @@ Se ha usado en un iPhone y en un Android. Con el video de un escaneo real a 40×
 
 | Prueba | Resultado |
 |---|---|
-| 28 situaciones con 3 semillas, en el modo del teléfono | 84 de 84 superadas, ninguna foto mal puesta |
+| 28 situaciones con 3 semillas, en el modo del teléfono (`&calmado`) | 84 de 84 superadas, ninguna foto mal puesta. La 1.1.2 supera 81 |
+| Las mismas, en el modo del simulador | 83 de 84. «Biopsias» con la semilla 411 no se supera en ese orden, y sola sí. En la 1.1.2 pasa lo mismo |
 | Nitidez: 9 muestras con 3 niveles de ruido | 26 de 27. Falla en una lámina sin teñir, muy desenfocada |
 
 | Unión, 20 fotos por caso | Desajuste habitual | Diferencia de color, de 255 |
@@ -94,12 +97,19 @@ Se ha usado en un iPhone y en un Android. Con el video de un escaneo real a 40×
 
 La diferencia del video incluye el error de saber en qué instante exacto se tomó cada cuadro.
 
-En un navegador sin ventana y sin tarjeta gráfica, «calor», «macro» y «escolar» pueden fallar con algunas semillas. Conviene repetirlas en uno normal antes de sacar conclusiones.
+| Láminas grandes inventadas, ya unidas | Error habitual | La peor foto | La peor, respecto de sus vecinas |
+|---|---|---|---|
+{{filas}}
+
+Con cientos de fotos la forma general se curva un poco, aunque cada foto encaja con las de al lado. Ver [rendimiento.md](rendimiento.md#contra-la-verdad).
+
+El orden en que se corren las situaciones cambia algo los resultados: para comparar dos versiones hay que usar el mismo reparto en las dos.
 
 ### Lo que esto no demuestra
 
 - Que funcione con cualquier microscopio, teléfono o tejido.
 - Que las medidas en micras sean exactas: hay que calibrar con una regla de microscopio.
 - Que el enfoque automático baste a 100× con aceite: no se ha probado de verdad.
-- Que la versión sin computador y el escaneo desde un video funcionen en un teléfono real: solo se han probado con el simulador, en Chrome de escritorio.
+- Que lo nuevo de la 1.2.0 y el escaneo desde un video vayan bien en un teléfono real: se han comprobado en un computador, con cámara y teléfono simulados. La versión sin computador, en su 1.1.2, sí se ha usado en un iPhone y en un Android.
+- Cuánto tarda en un teléfono una lámina de cientos de fotos: las cifras de [rendimiento.md](rendimiento.md) son de un computador.
 - Que sirva para diagnosticar. No es su propósito.

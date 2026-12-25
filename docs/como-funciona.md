@@ -56,12 +56,24 @@ La regla: **lo que cuesta una foto no puede depender de cuántas hay**. Así se 
 | Reencontrar el lugar (`nucleo/motor.js`) | Con muchas fotos no se comparan todas a la vez: primero las cercanas y, repartidas entre cuadro y cuadro, las que más se parecen en una imagen muy pequeña |
 | Lienzo mientras se escanea (`app/teselas.js`) | Cuadros de 512 píxeles. Solo se guardan en memoria los que se miran, y se repintan solo los que cambiaron |
 | Guardado (`app/almacen.js`) | Cada foto se escribe una vez. La ficha de la lámina solo lleva las posiciones, 24 bytes por foto |
-| Unión (`app/mosaico.js`, `app/taller.js`) | Se reparte entre varios núcleos del teléfono y cada cuadro se guarda en cuanto está listo |
+| Unión (`app/mosaico.js`, `app/taller.js`) | Se reparte entre varios núcleos: a cada uno le toca una zona de la lámina, para no abrir la misma foto en dos sitios. Cada cuadro se guarda en cuanto está listo |
 | Visor | El lienzo se guarda en varios tamaños, como un mapa: de lejos basta con los pequeños |
 
 Todo eso cambió **cómo** se calcula, no **qué**: con las mismas imágenes, cada posición y cada píxel salen iguales a los de la versión 1.1.2. [rendimiento.md](rendimiento.md) explica cómo se comprueba.
 
+**Un límite conocido:** en láminas enormes la forma general se curva un poco. Cada foto encaja bien con sus vecinas, pero el error de cada una se va sumando de punta a punta: con mil fotos, alrededor del 0,6 %. Ver la idea «Enderezar láminas enormes» en [ideas.md](ideas.md).
+
 Los «obreros» (`app/obrero.js`) son otros hilos del navegador. Si no los permite, por ejemplo al abrir la app con doble clic desde una carpeta, el mismo trabajo se hace en la página, de a poco, con el mismo resultado.
+
+## Que ninguna foto se pierda
+
+- Una foto y la ficha que la nombra se escriben juntas: o quedan las dos o ninguna.
+- Si no cabe, espera en la memoria, la pantalla dice «Sin guardar» y se vuelve a intentar con la siguiente foto, al volver a la lámina y al unir.
+- Mientras quede alguna sin guardar, la lámina no se puede cerrar ni abrir otra sin que la persona decida qué hacer con ella.
+- Al repetir una foto, la anterior solo se borra cuando la nueva ya está a salvo.
+- Un lienzo nuevo no reemplaza al anterior hasta que está completo. Si a la mitad falta espacio, se quita lo que alcanzó a escribirse.
+
+Cada una de estas reglas tiene su prueba en `src/pruebas/almacen.js`.
 
 ## Qué se guarda en el teléfono
 

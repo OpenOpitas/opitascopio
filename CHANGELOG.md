@@ -30,6 +30,7 @@ Hecha para láminas grandes. Con las mismas imágenes, cada posición y cada pí
 
 **Además**
 
+- Corregido: con la imagen muy desenfocada, la app repetía «Espera un momento» y no llegaba a decir qué perilla girar.
 - Unir sin microscopio: se escanea en el laboratorio y se une después, en cualquier parte.
 - Lámina completa a tamaño real, sin perder nada: TIFF para QuPath, ImageJ y programas parecidos, y PNG.
 - Organizar fotos que ya tenías: hasta 400 de una vez, antes 60.

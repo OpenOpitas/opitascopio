@@ -51,8 +51,8 @@ Un escáner de láminas cuesta miles de dólares. Opitascopio hace algo parecido
 - **Toma la foto sola** cuando la imagen está quieta y nítida, y te sugiere por dónde seguir.
 - **Corrige el teléfono torcido.** Aprende cómo queda la cámara sobre el ocular y endereza cada imagen.
 - **Une de verdad:** posición, giro, lente, sombra, brillo y color, medidos entre fotos vecinas.
-- **Aguanta láminas grandes.** Probada con miles de fotos: tomar la última cuesta lo mismo que tomar la primera.
-- **Cuida lo que haces.** Guarda cada foto en el momento, tiene papelera y hace copias de seguridad.
+- **Aguanta láminas grandes.** Probada en un computador con miles de fotos: tomar la última cuesta casi lo mismo que tomar la primera.
+- **Cuida lo que haces.** Guarda cada foto en el momento, avisa si alguna no cupo, tiene papelera y hace copias de seguridad.
 - **Te deja estudiar:** visor con aumentos, regla, etiquetas, preguntas y exportación en PNG, TIFF y datos.
 - **Exporta la lámina completa a tamaño real,** sin perder nada, para QuPath o ImageJ.
 - **Comparte la lámina en un solo HTML,** con zoom y etiquetas, que se abre sin internet.
@@ -100,18 +100,19 @@ Se ha usado con teléfonos reales, un iPhone y un Android. Las cifras de esta ta
 
 | Prueba | Resultado |
 |---|---|
-| 28 situaciones difíciles, con 3 semillas de azar | 84 de 84 superadas, ninguna foto mal puesta |
+| 28 situaciones difíciles, con 3 semillas de azar, como con un teléfono | 84 de 84 superadas, ninguna foto mal puesta |
 | Desajuste habitual entre la lámina unida y la verdadera | menos de 1 píxel, en fotos de 640 |
 | Teléfono en la mano, torcido y con pulso | entre 16 y 22 fotos en 30 a 40 segundos |
 | Lámina armada desde un video de 24 segundos, en la mano | 13 fotos en un solo lienzo |
 
-La versión sin computador y el escaneo desde un video son nuevos: **todavía no se han probado en un teléfono real**. Los detalles, y lo que **no** está demostrado, en [docs/pruebas.md](docs/pruebas.md).
+La versión sin computador ya se ha usado en un iPhone y en un Android. Lo nuevo de la 1.2.0 y el escaneo desde un video se han comprobado en un computador: **falta probarlos en teléfonos reales**. Los detalles, y lo que **no** está demostrado, en [docs/pruebas.md](docs/pruebas.md).
 
 ## Límites
 
 - **Las medidas en micras son aproximadas.** Todavía no se puede calibrar con una regla de microscopio.
 - Muchos navegadores, como Safari, no dejan controlar el foco de la cámara; por eso a veces pide mover la perilla pequeña.
 - Se ha probado con pocos microscopios. El tuyo puede comportarse distinto: [cuéntanoslo](CONTRIBUTING.md).
+- Con cientos de fotos, la forma general de la lámina se curva un poco: con mil, alrededor del 0,6 %. Cada foto sigue encajando con las de al lado.
 - No cubre fluorescencia, contraste de fases, polarización ni estereoscopios.
 
 ## Participar

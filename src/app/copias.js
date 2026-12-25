@@ -44,7 +44,6 @@ Opitascopio.copias = (() => {
     return new Tipo(Uint8Array.from(atob(v.b64), c => c.charCodeAt(0)).buffer);
   }
 
-  const fotosDe = l => (l.motorD?.fotos ?? []).map(f => f.id);
   const rutaFoto = (l, n) => `fotos/${l.id}/${n}.jpg`;
   const rutaTesela = (l, k) => `lienzo/${l.id}/${k.replace(',', '_')}.png`;
   const rutaFichas = (l, n) => `fichas/${l.id}/${n}.json`;

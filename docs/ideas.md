@@ -14,7 +14,8 @@ Qué se ha pensado para Opitascopio, qué ya está y qué se descartó. Sirve pa
 | Unión con relevo | El lienzo anterior no se toca hasta que el nuevo está completo |
 | Copia de una lámina, de lo nuevo, o en varias partes | Ficheros más pequeños y colecciones grandes |
 | Comprobar una copia | Saber si sirve antes de borrar la app o cambiar de teléfono |
-| Conservar las dos | Si la lámina de la copia es más nueva, no se pierde ninguna |
+| Conservar las dos | Si la lámina de la copia trae otras fotos, no se pierde ninguna |
+| Sumar lo anotado | Si trae las mismas fotos, se juntan las etiquetas, medidas y apuntes de los dos teléfonos |
 | Recordatorio de copia | Avisa cuando hay varias láminas que solo están en el teléfono |
 | Saber si el teléfono puede borrarlas | Está en Ajustes, con qué hacer |
 | Liberar espacio | Solo lo que se puede rehacer: nunca las fotos |
@@ -28,6 +29,7 @@ Qué se ha pensado para Opitascopio, qué ya está y qué se descartó. Sirve pa
 | Idea | Qué gana la persona | Tamaño |
 |---|---|---|
 | Calibrar con una regla de microscopio | Medidas en micras de verdad, no aproximadas | Mediano |
+| Enderezar láminas enormes | Con mil fotos la peor queda a 109 píxeles de su lugar; se podría dejar en 1. [Detalles](#enderezar-láminas-enormes) | Mediano |
 | Repaso espaciado | Repite las etiquetas que más falla | Mediano |
 | Examen en un solo HTML | Se manda la lámina con preguntas y sin nombres | Mediano |
 | Recorrido guiado | Paradas con texto, en orden, para una clase | Mediano |
@@ -43,6 +45,18 @@ Qué se ha pensado para Opitascopio, qué ya está y qué se descartó. Sirve pa
 | La app en inglés | Llega a más gente | Grande |
 | Recibir una copia desde otra app | «Compartir → Opitascopio». Solo Android lo permite | Mediano |
 | Copia automática a una carpeta | Sin acordarse. Solo Android y computadores | Mediano |
+
+### Enderezar láminas enormes
+
+La unión ancla el giro y el tamaño de cada foto a los que tenía al terminar de escanear. Con cientos de fotos esa ancla pesa más que los puntos medidos, y la lámina conserva una curva suave. Si se supone que el teléfono no fue girando a lo largo de la lámina, y se acepta solo cuando los puntos encajan igual de bien, el error de la peor foto baja así en láminas inventadas:
+
+| Fotos | Hoy | Con la idea |
+|---|---|---|
+| 500 | 55 píxeles | 0,9 |
+| 1.000 | 109 | 1,1 |
+| 2.500 | 402 | 1,5 |
+
+No está en la app porque cambia el resultado respecto de versiones anteriores y porque, en láminas angostas donde el teléfono de verdad se giró o se alejó mucho, a veces lo empeora sin que se pueda detectar: las imágenes encajan igual con las dos explicaciones. Lo más prometedor es ofrecerlo como opción, mostrando antes y después. Falta probarlo con una lámina real grande.
 
 ## Descartadas, y por qué
 

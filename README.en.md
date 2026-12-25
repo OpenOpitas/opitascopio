@@ -51,8 +51,8 @@ The app, the code and its comments are in Spanish. Translating the interface is 
 - **Takes each photo by itself** once the picture is still and sharp, and suggests where to go next.
 - **Corrects a tilted phone.** It learns how the camera sits on the eyepiece and straightens every image.
 - **Stitches properly:** position, rotation, lens, shading, brightness and colour, measured between neighbouring photos.
-- **Handles large slides.** Tested with thousands of photos: taking the last one costs the same as taking the first.
-- **Looks after your work.** It saves each photo on the spot, has a recycle bin and makes backups.
+- **Handles large slides.** Tested on a computer with thousands of photos: taking the last one costs almost the same as taking the first.
+- **Looks after your work.** It saves each photo on the spot, tells you if one did not fit, has a recycle bin and makes backups.
 - **Helps you study:** a viewer with magnifications, ruler, labels, quizzes, and export to PNG, TIFF and data.
 - **Exports the whole slide at full size,** without losing anything, for QuPath or ImageJ.
 - **Shares a slide as a single HTML file,** with zoom and labels, that opens offline.
@@ -92,12 +92,12 @@ It has been used on real phones, one iPhone and one Android. The figures below c
 
 | Test | Result |
 |---|---|
-| 28 difficult situations, with 3 random seeds | 84 of 84 passed, no misplaced photo |
+| 28 difficult situations, with 3 random seeds, as with a phone | 84 of 84 passed, no misplaced photo |
 | Typical mismatch between the stitched slide and the true one | under 1 pixel, for 640-pixel photos |
 | Hand-held phone, tilted and shaking | 16 to 22 photos in 30 to 40 seconds |
 | Slide built from a 24-second hand-held video | 13 photos in a single canvas |
 
-The phone-only version and scanning from a video are new and **have not been tried on a real phone yet**.
+The phone-only version has been used on one iPhone and one Android. What is new in 1.2.0 and scanning from a video have been checked on a computer: they **still need trying on real phones**.
 
 Details, and what is **not** proven, are in [docs/pruebas.md](docs/pruebas.md) (in Spanish).
 
@@ -106,6 +106,7 @@ Details, and what is **not** proven, are in [docs/pruebas.md](docs/pruebas.md) (
 - **Measurements in microns are approximate.** Calibrating with a stage micrometer is not possible yet.
 - Many browsers, such as Safari, do not allow focus control, so the app sometimes asks you to turn the fine focus knob.
 - It has been tested with few microscopes. Yours may behave differently: [tell us](CONTRIBUTING.en.md).
+- With hundreds of photos, the overall shape of the slide bends slightly: about 0.6% with a thousand. Each photo still matches the ones next to it.
 - Fluorescence, phase contrast, polarisation and stereo microscopes are out of scope.
 
 ## Taking part
