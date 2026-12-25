@@ -253,7 +253,8 @@ window.probarCurva = async () => {
     await hasta(() => $('[data-a=curvaVolver]') && !$('#ab').disabled, 'cómo volver, con pocas fotos');
     cierto(!/fotos nuevas/.test(tx('#curva')), 'ya no hay fotos nuevas');
     await toca('[data-a=curvaVolver]');
-    await hasta(() => !l.derecha && !$('#ab').disabled, 'volver, con pocas fotos');
+    await hasta(() => /Quedó como estaba/.test(tx('#curva')) && !$('#ab').disabled, 'volver, con pocas fotos');
+    cierto(!l.derecha && !$('[data-a=curvaVer]'), 'con pocas fotos ya no se ofrece');
     cierto(await cuadros(l) === primera, 'con pocas fotos, al volver tenía que quedar idéntica');
     cerca(l.notas[0], antes.nota, 1, 'la etiqueta, al volver con pocas fotos');
     paso('con pocas fotos también se puede volver');

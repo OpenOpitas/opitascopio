@@ -230,19 +230,27 @@ test('al enderezar, dos partes sin puntos iguales entre sí siguen una junto a l
   assert.ok(Math.abs(cambio) < 2, `la costura cambió ${cambio.toFixed(1)} píxeles`);
 });
 
-test('si dos fragmentos se juntan, cada etiqueta se va con el suyo', () => {
+test('si dos fragmentos se juntan, cada etiqueta se va con el suyo, aunque además gire todo', () => {
   const uno = [], dos = [], azar = crearAzar(5);
   for (let j = 0; j < 14; j++) for (let i = 0; i < 15; i++) uno.push([uno.length + 1, i * 420, j * 420]);
   for (let j = 4; j < 10; j++) for (let i = 0; i < 6; i++) dos.push([1000 + dos.length, 6900 + i * 420, j * 420]);
-  const corre = (L, x, y) => L.map(q => [q[0], q[1] + x, q[2] + y]);
-  const a = union.mudanza([...uno, ...dos], [...uno, ...corre(dos, -9000, 3000)]);
-  for (const [L, dx, dy] of [[uno, 0, 0], [dos, -9000, 3000]]) {
-    for (let n = 0; n < 1500; n++) { // un punto cualquiera de una foto cualquiera
-      const [, cx, cy] = L[Math.floor(azar() * L.length)], x = cx + (azar() - 0.5) * 630, y = cy + (azar() - 0.5) * 630;
-      const [u, v] = a(x, y);
-      assert.ok(Math.hypot(u - x - dx, v - y - dy) < 0.01, `en ${x.toFixed(0)}, ${y.toFixed(0)} se fue a ${u}, ${v}`);
+  for (const [que, giro, tam, lejos, cerca] of [['sin girar', 0, 1, -9000, 3000], ['girada', 0.4, 0.97, 300, -340]]) {
+    const c = tam * Math.cos(giro), s = tam * Math.sin(giro);
+    const llevar = (x, y, dx, dy) => [c * x - s * y + dx, s * x + c * y + dy];
+    const mover = (L, dx, dy) => L.map(([id, x, y]) => [id, ...llevar(x, y, dx, dy)]);
+    const a = union.mudanza([...uno, ...dos], [...mover(uno, 0, 0), ...mover(dos, lejos, cerca)]);
+    for (const [L, dx, dy] of [[uno, 0, 0], [dos, lejos, cerca]]) {
+      for (let n = 0; n < 1500; n++) { // un punto cualquiera de una foto cualquiera
+        const [, cx, cy] = L[Math.floor(azar() * L.length)];
+        const x = cx + (azar() - 0.5) * 630, y = cy + (azar() - 0.5) * 630, [u, v] = a(x, y), [p, q] = llevar(x, y, dx, dy);
+        const e = Math.hypot(u - p, v - q);
+        assert.ok(e < 0.01, `${que}, en ${x.toFixed(0)}, ${y.toFixed(0)} quedó a ${e.toFixed(1)} píxeles`);
+      }
     }
   }
+  const sola = union.mudanza([[1, 100, 100]], [[1, 150, 90]]); // con una sola foto en común, va con ella
+  assert.deepEqual(sola(110, 120), [160, 110]);
+  assert.deepEqual(union.mudanza([[1, 0, 0]], [[2, 5, 5]])(7, 8), [7, 8], 'sin ninguna en común no se mueve');
 });
 
 test('una lámina enderezada sabe dónde va cada foto, también las que se tomaron después', async () => {

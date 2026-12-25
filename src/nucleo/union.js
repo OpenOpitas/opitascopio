@@ -592,8 +592,9 @@ Opitascopio.union = (() => {
   }
 
   /** Lleva unos puntos a otros con un solo corrimiento, giro y tamaño: los que mejor cuadran. L: [{ x, y, u, v, w }],
-      de (x, y) a (u, v), y cuánto cuenta cada uno. Devuelve la función que los lleva. */
-  function semejanza(L) {
+      de (x, y) a (u, v), y cuánto cuenta cada uno. solo: el giro y el tamaño que se usan si hay un único punto.
+      Devuelve la función que los lleva. */
+  function semejanza(L, solo = [1, 0]) {
     const total = L.reduce((s, q) => s + q.w, 0), medio = k => L.reduce((s, q) => s + q.w * q[k], 0) / total;
     const [mx, my, mu, mv] = ['x', 'y', 'u', 'v'].map(medio);
     let a = 0, b = 0, t = 0;
@@ -603,7 +604,7 @@ Opitascopio.union = (() => {
       b += q.w * (x * v - y * u);
       t += q.w * (x * x + y * y);
     }
-    [a, b] = t > 0 ? [a / t, b / t] : [1, 0];
+    [a, b] = t > 0 ? [a / t, b / t] : solo;
     return (x, y) => [mu + a * (x - mx) - b * (y - my), mv + b * (x - mx) + a * (y - my)];
   }
 
@@ -620,9 +621,20 @@ Opitascopio.union = (() => {
     return C;
   }
 
-  /** ¿Se movieron juntas? De una foto a la de al lado el corrimiento cambia muy poco. */
-  const vanJuntas = (p, q) => (
-    Math.hypot(p.u - p.x - q.u + q.x, p.v - p.y - q.v + q.y) <= Math.max(20, 0.1 * Math.hypot(p.x - q.x, p.y - q.y)));
+  /** Cuánto giró y cambió de tamaño el conjunto: lo habitual entre una foto y la que tiene más cerca. */
+  function cambioComun(L) {
+    const paso = Math.max(1, Math.floor(L.length / 31)), giros = [], tamanos = [];
+    for (let k = 0; k < L.length; k += paso) {
+      const p = L[k], q = cercanas(L, p.x, p.y, 2)[1];
+      if (!q?.d) continue;
+      const x = q.x - p.x, y = q.y - p.y, u = q.u - p.u, v = q.v - p.v;
+      giros.push(Math.atan2(x * v - y * u, x * u + y * v));
+      tamanos.push(Math.hypot(u, v) / q.d);
+    }
+    if (!giros.length) return [1, 0];
+    const giro = enMedio(giros), tamano = enMedio(tamanos);
+    return [tamano * Math.cos(giro), tamano * Math.sin(giro)];
+  }
 
   /** Dónde queda un lugar del lienzo cuando las fotos cambian de sitio: se mueve con las que tiene más cerca. Así una
       etiqueta sigue señalando la misma célula. Si dos fragmentos se juntaron, las del otro pudieron irse muy lejos: solo
@@ -630,10 +642,15 @@ Opitascopio.union = (() => {
   function mudanza(antes, ahora) {
     const nuevas = new Map(ahora.map(([id, x, y]) => [id, [x, y]])), L = [];
     for (const [id, x, y] of antes) if (nuevas.has(id)) L.push({ x, y, u: nuevas.get(id)[0], v: nuevas.get(id)[1] });
+    if (!L.length) return (x, y) => [x, y];
+    const [a, b] = cambioComun(L);
+    const vanJuntas = (p, q) => { // sin contar lo que giró todo, de una foto a la de al lado cambia muy poco
+      const x = q.x - p.x, y = q.y - p.y, u = q.u - p.u, v = q.v - p.v;
+      return Math.hypot(u - a * x + b * y, v - b * x - a * y) <= Math.max(20, 0.1 * Math.hypot(x, y));
+    };
     return (x, y) => {
-      if (!L.length) return [x, y];
       const cerca = cercanas(L, x, y, 12), suyas = cerca.filter(q => vanJuntas(cerca[0], q)).slice(0, 5);
-      return semejanza(suyas.map(q => ({ ...q, w: 1 / (100 + q.d) ** 3 })))(x, y);
+      return semejanza(suyas.map(q => ({ ...q, w: 1 / (100 + q.d) ** 3 })), [a, b])(x, y);
     };
   }
 

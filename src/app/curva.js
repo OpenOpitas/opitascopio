@@ -137,8 +137,12 @@ Opitascopio.curva = (() => {
       decir(`<b>Lámina derecha.</b>${anotado ? ' Lo que anotaste se movió con ella.' : ''}${conNuevas ? duda : ''}`,
         hacer('curvaVolver', 'Volver a como estaba'));
     };
-    const comoEstaba = (antes = '') => decir(`${antes}<b>Es una lámina muy grande.</b> Las fotos encajan bien entre
-      sí, pero de punta a punta pudo quedar un poco curvada.`, hacer('curvaVer', 'Ver si se puede enderezar'));
+    const comoEstaba = (antes = '') => {
+      const enorme = mos.medido?.fotos.length > U.MUCHAS; // pudo perder fotos desde que se enderezó
+      if (!enorme) return decir(`${antes}<b>Quedó como estaba.</b>`);
+      return decir(`${antes}<b>Es una lámina muy grande.</b> Las fotos encajan bien entre sí, pero de punta a punta pudo
+        quedar un poco curvada.`, hacer('curvaVer', 'Ver si se puede enderezar'));
+    };
 
     const cambiar = async si => {
       const haciendo = si ? 'Enderezando' : 'Volviendo a como estaba';
