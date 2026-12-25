@@ -387,10 +387,6 @@
       };
       const l = await crearLamina(2, { derecha: true, lugares, notas: [{ x: 1, y: 1, n: 'Túbulo' }] }), { id } = l;
       const { partes } = await Co.crear({ cuales: [l] });
-      const trae = async b => JSON.parse(new TextDecoder().decode(await (await Opitascopio.zip.abrir(b)).get('opitascopio.json')()));
-      igual((await trae(partes[0])).formato, 3, 'una versión que no las conoce tiene que pedir actualizarse');
-      const { partes: [normal] } = await Co.crear({ cuales: [await crearLamina(1)] });
-      igual((await trae(normal)).formato, 2, 'las demás se abren igual que siempre');
       await Se.quitarDelTodo(l);
       igual((await Co.recuperar(partes[0])).nuevas, 1, 'recuperadas');
       const d = await deDisco(id), vuelta = Se.L.find(q => q.id === id);

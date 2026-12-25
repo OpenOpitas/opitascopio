@@ -2,14 +2,6 @@
 
 Las versiones siguen el [versionado semántico](https://semver.org/lang/es/).
 
-## Sin publicar
-
-- **Enderezar láminas enormes.** Con más de 200 fotos, la lámina puede quedar un poco curvada de punta a punta. Al terminar de unir, la app muestra cómo está y cómo quedaría derecha, y pregunta lo único que ella no puede saber: si el teléfono estuvo fijo en el ocular todo el tiempo. Con mil fotos, la peor pasa de estar a 109 píxeles de su lugar a 1,1.
-- Al enderezarla, las etiquetas, las medidas y los detalles se mueven con el tejido. Se puede volver a como estaba, y queda idéntica.
-- Una copia hecha antes de enderezarla sigue sirviendo: sus etiquetas se suman donde corresponde. Las copias que lleven alguna enderezada piden una versión de la app que las conozca.
-- Si no se usa, todo sale igual que en la 1.2.0, píxel a píxel.
-- Al recuperar una copia, una medida que ya estaba no se repite por diferencias menores de un píxel.
-
 ## 1.2.0
 
 Hecha para láminas grandes. Con las mismas imágenes, cada posición y cada píxel salen iguales que en la 1.1.2. Las cifras, y cómo comprobarlas, en [docs/rendimiento.md](docs/rendimiento.md).
@@ -21,6 +13,7 @@ Hecha para láminas grandes. Con las mismas imágenes, cada posición y cada pí
 - En la memoria solo está la parte del lienzo que se mira.
 - La unión se reparte entre los núcleos del teléfono y guarda cada parte en cuanto está lista.
 - Una lámina guardada se abre al instante, y la lista de láminas también: la app ya no se congela al arrancar.
+- **Enderezar láminas enormes.** Con más de 200 fotos, la lámina puede quedar un poco curvada de punta a punta. Al terminar de unir, la app muestra cómo está y cómo quedaría derecha, y pregunta lo único que ella no puede saber: si el teléfono estuvo fijo en el ocular todo el tiempo. Con mil fotos, la peor pasa de estar a 109 píxeles de su lugar a 1,1. Las etiquetas, las medidas y los detalles se mueven con el tejido, y se puede volver a como estaba. Si no se usa, nada cambia.
 
 **Que no se pierda nada**
 

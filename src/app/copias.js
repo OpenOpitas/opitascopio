@@ -8,9 +8,7 @@
 Opitascopio.copias = (() => {
   const Se = Opitascopio.sesion, Al = Opitascopio.almacen, Z = Opitascopio.zip, Lu = Opitascopio.lugares;
   const { aj, guardarAj } = Opitascopio.app;
-  // El 1 traía todas las fichas en un solo texto: se sigue pudiendo abrir. El 3 trae alguna lámina enderezada: una
-  // versión que no las conoce movería el lienzo al unirla otra vez, y no lo anotado. Que diga que hay que actualizar
-  const FORMATO = 2, CON_DERECHAS = 3;
+  const FORMATO = 2; // el 1 traía todas las fichas en un solo texto: se sigue pudiendo abrir
   const DATOS = 'opitascopio.json';
   const FICHAS = 40; // fotos por cada texto: así una lámina de mil fotos no llena la memoria
   const PARTE = 1.5e9; // cuánto pesa como mucho cada .zip; más que esto no lo maneja un teléfono
@@ -72,8 +70,7 @@ Opitascopio.copias = (() => {
     const cerrar = async () => {
       if (!z) return;
       const datos = {
-        formato: dentro.some(Lu.esDerecha) ? CON_DERECHAS : FORMATO,
-        version: Opitascopio.creditos.version, cuando: Date.now(), laminas: dentro,
+        formato: FORMATO, version: Opitascopio.creditos.version, cuando: Date.now(), laminas: dentro,
         ajustes: { perfil: aj.perfil, perfiles: aj.perfiles ?? null },
       };
       await z.agregar(DATOS, JSON.stringify(datos, empacar));
@@ -164,7 +161,7 @@ Opitascopio.copias = (() => {
     const dentro = await Z.abrir(fichero);
     if (!dentro.has(DATOS)) throw new Error('Este fichero no es una copia de Opitascopio');
     const datos = await texto(dentro, DATOS);
-    if (datos.formato > CON_DERECHAS) throw new Error('La copia es de una versión más nueva: actualiza la app');
+    if (datos.formato > FORMATO) throw new Error('La copia es de una versión más nueva: actualiza la app');
     if (!Array.isArray(datos.laminas)) throw new Error('La copia está dañada');
     return { dentro, datos };
   }

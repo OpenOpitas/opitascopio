@@ -23,7 +23,7 @@ Qué se ha pensado para Opitascopio, qué ya está y qué se descartó. Sirve pa
 | Etiquetas con explicación | El porqué sale al estudiar |
 | Medidas que se guardan | No hay que medir dos veces |
 | Lámina completa a tamaño real | TIFF por cuadros y PNG, sin perder nada |
-| Enderezar láminas enormes (próxima versión) | De punta a punta quedan derechas, si el teléfono estuvo fijo |
+| Enderezar láminas enormes | De punta a punta quedan derechas, si el teléfono estuvo fijo |
 
 ## Buenas para seguir
 
