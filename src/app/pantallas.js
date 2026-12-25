@@ -271,6 +271,7 @@
     n: 'Unir', notas: [['Mide antes de unir', 'Compara cientos de puntos entre fotos vecinas y corrige posición, giro y la deformación del lente. Después iguala la luz y el color.'], ['Sin subir nada', 'Todo ocurre en el teléfono, sin internet.'], ['Conserva los originales', 'Las fotos no se tocan: el lienzo unido siempre se puede rehacer.']],
     async ver() {
       const S = Se.S, viva = vigente(); if (!S || !S.motor.fotos.length) return ir('revisar'); const { l, motor, mos } = S, L = motor.fotos, T = ['Encajar las fotos con precisión', 'Igualar la luz y el color', 'Armar y guardar el lienzo'];
+      E.salir = () => mos.soltarMedido(); // en una lámina enorme son varios megas
       raiz.innerHTML = `${cab('Unir el lienzo', 'revisar')}<div class="cu"><div class="comp"><canvas id="ca"></canvas><canvas id="cb"></canvas><span style="left:10px">Unido</span><span style="right:10px">Sin unir</span><i class="raya" id="ry"></i></div><input type="range" id="cr" min="0" max="100" value="0" aria-label="Comparar antes y después">${l.M >= 100 ? `<p class="caja ojo" style="margin-bottom:8px"><b>Limpia el objetivo 100× ahora</b>, con papel para lentes. ${l.sinCubre ? 'La lámina no tiene cubreobjetos: apoya el papel sin frotar, o arrancarás las células.' : 'Después quita el aceite de la lámina con suavidad.'}</p>` : ''}<div class="barrap"><i id="pb" style="width:0"></i></div><div id="ts">${T.map(t => `<div class="tarea"><i></i>${t}</div>`).join('')}</div></div><div class="pie"><button class="b" id="ab" data-a="abre" disabled>Uniendo ${plural(L.length, 'foto', 'fotos')}…</button></div>`;
       const cr = $('#cr'), pon = v => { cr.value = v; $('#cb').style.clipPath = `inset(0 ${100 - v}% 0 0)`; $('#ry').style.left = v + '%'; }; cr.oninput = () => pon(+cr.value); pon(0);
       const cen = L.reduce((a, f) => (f.uniones.length > a.uniones.length ? f : a), L[0]);
@@ -297,7 +298,6 @@
         $('#pb').style.width = `${[0, 45, 50][parte] + p * [45, 5, 48][parte]}%`;
         pasa(parte);
       };
-      E.salir = () => mos.soltarMedido();
       const ab = $('#ab'), listo = () => {
         pasa(4);
         $('#pb').style.width = '100%';
@@ -318,8 +318,7 @@
         await vista('#cb', r.fin, mos.union.fotos.find(f => f.id === cen.id) ?? { x: cen.gx, y: cen.gy });
         return viva() ? r : null;
       };
-      const queria = Boolean(l.derecha), conocidas = new Set(l.lugares?.ids);
-      const nuevas = queria && L.some(f => !conocidas.has(f.id)), r = await correr();
+      const queria = Boolean(l.derecha), conocidas = new Set(l.lugares?.ids), r = await correr();
       if (r?.mal) {
         mos.soltarMedido();
         return noSeUnio(S, r.mal);
@@ -331,6 +330,7 @@
       pon(50);
       listo();
       if (mos.medido && guardado && !l.padre) {
+        const nuevas = queria && mos.union.fotos.some(f => !conocidas.has(f.id));
         Opitascopio.curva.ofrecer({
           l, mos, viva, nuevas, noPudo: queria && !l.derecha,
           correr: async (op, texto) => { // otra vez, pero solo desde igualar la luz: ya está medida
