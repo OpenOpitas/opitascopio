@@ -2,75 +2,328 @@
 /* Encaja imágenes por su contenido: correlación cruzada normalizada con FFT.
    Sirve para seguir el movimiento en vivo, colocar cada foto y organizar fotos sueltas. */
 Opitascopio.registro = (() => {
+  const TIRA = 32; // columnas que se transforman juntas: caben en la memoria rápida del procesador
+
   class Correlador {
     constructor(N) {
-      const P = this.P = N * 2; this.N = N; this.cos = new Float64Array(N); this.sen = new Float64Array(N); this.rev = new Uint16Array(P); this.R = N > 64 ? 4 : 3;
-      for (let i = 0; i < N; i++) { this.cos[i] = Math.cos(2 * Math.PI * i / P); this.sen[i] = Math.sin(2 * Math.PI * i / P); }
-      for (let i = 0; i < P; i++) { let x = i, y = 0; for (let b = 1; b < P; b <<= 1) { y = (y << 1) | (x & 1); x >>= 1; } this.rev[i] = y; }
-      this.tr = new Float64Array(P * P); this.ti = new Float64Array(P * P);
+      const P = this.P = N * 2;
+      this.N = N;
+      this.R = N > 64 ? 4 : 3;
+      this.cos = new Float64Array(N);
+      this.sen = new Float64Array(N);
+      this.rev = new Uint16Array(P);
+      for (let i = 0; i < N; i++) {
+        this.cos[i] = Math.cos(2 * Math.PI * i / P);
+        this.sen[i] = Math.sin(2 * Math.PI * i / P);
+      }
+      for (let i = 0; i < P; i++) {
+        let x = i, y = 0;
+        for (let b = 1; b < P; b <<= 1) {
+          y = (y << 1) | (x & 1);
+          x >>= 1;
+        }
+        this.rev[i] = y;
+      }
+      // borradores que se reusan en cada llamada: así no se llena la memoria del teléfono de basura
+      this.tr = new Float64Array(P * P);
+      this.ti = new Float64Array(P * P);
+      this.gris = new Float32Array(N * N);
+      this.cuadrado = new Float64Array(N * N);
+      this.acumulado = new Float64Array((N + 1) * (N + 1));
+      this.valores = new Float32Array((2 * N + 1) ** 2);
     }
-    fft1(re, im, o, paso, signo) {
-      const P = this.P, rev = this.rev;
-      for (let i = 0; i < P; i++) { const j = rev[i]; if (j > i) { const a = o + i * paso, b = o + j * paso; let t = re[a]; re[a] = re[b]; re[b] = t; t = im[a]; im[a] = im[b]; im[b] = t; } }
-      for (let l = 2; l <= P; l <<= 1) {
-        const m = l >> 1, k = P / l;
-        for (let j = 0; j < m; j++) {
-          const wr = this.cos[j * k], wi = signo * this.sen[j * k];
-          for (let i = 0; i < P; i += l) { const a = o + (i + j) * paso, b = a + m * paso, xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr; re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi; }
+
+    /* ---------- transformada de Fourier ---------- */
+
+    /** Transforma las primeras n filas, una por una. */
+    filas(re, im, signo, n) {
+      const { P, rev, cos, sen } = this;
+      for (let o = 0; o < n * P; o += P) {
+        for (let i = 0; i < P; i++) {
+          const j = rev[i];
+          if (j <= i) continue;
+          const a = o + i, b = o + j, r = re[a], q = im[a];
+          re[a] = re[b];
+          re[b] = r;
+          im[a] = im[b];
+          im[b] = q;
+        }
+        for (let a = o; a < o + P; a += 2) { // primer nivel: solo sumas y restas
+          const xr = re[a + 1], xi = im[a + 1];
+          re[a + 1] = re[a] - xr;
+          im[a + 1] = im[a] - xi;
+          re[a] += xr;
+          im[a] += xi;
+        }
+        for (let l = 4; l <= P; l <<= 1) {
+          const m = l >> 1, k = P / l;
+          for (let j = 0; j < m; j++) {
+            const wr = cos[j * k], wi = signo * sen[j * k];
+            for (let a = o + j; a < o + P; a += l) {
+              const b = a + m, br = re[b], bi = im[b];
+              const xr = br * wr - bi * wi, xi = br * wi + bi * wr, ar = re[a], ai = im[a];
+              re[b] = ar - xr;
+              im[b] = ai - xi;
+              re[a] = ar + xr;
+              im[a] = ai + xi;
+            }
+          }
         }
       }
     }
-    fft2(re, im, signo, filas = this.P) { const P = this.P; for (let y = 0; y < filas; y++) this.fft1(re, im, y * P, 1, signo); for (let x = 0; x < P; x++) this.fft1(re, im, x, P, signo); }
-    integral(v) { const N = this.N, M = N + 1, s = new Float64Array(M * M); for (let y = 0; y < N; y++) { let f = 0; for (let x = 0; x < N; x++) { f += v[y * N + x]; s[(y + 1) * M + x + 1] = s[y * M + x + 1] + f; } } return s; }
-    suma(s, x0, y0, x1, y1) { const M = this.N + 1; return s[y1 * M + x1] - s[y0 * M + x1] - s[y1 * M + x0] + s[y0 * M + x0]; }
-    /** gris: N x N. tapa: máscara opcional de píxeles que no son de la muestra (mota, borde negro). */
-    preparar(gris, tapa, filas) {
-      const N = this.N, P = this.P, R = this.R; let g = gris;
-      if (tapa) { g = Float32Array.from(gris); let m = 0, n = 0; for (let i = 0; i < g.length; i++) if (!tapa[i]) { m += g[i]; n++; } m /= n || 1; for (let i = 0; i < g.length; i++) if (tapa[i]) g[i] = m; }
-      const I = this.integral(g), f = new Float64Array(N * N); let e = 0;
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), x1 = Math.min(N, x + R + 1), y1 = Math.min(N, y + R + 1), v = tapa?.[y * N + x] ? 0 : g[y * N + x] - this.suma(I, x0, y0, x1, y1) / ((x1 - x0) * (y1 - y0)); f[y * N + x] = v; e += v * v; }
-      if (filas) for (let y = 0; y < N; y++) { let m = 0; for (let x = 0; x < N; x++) m += f[y * N + x]; m /= N; for (let x = 0; x < N; x++) f[y * N + x] -= m; } // quita bandas de parpadeo
-      const re = new Float64Array(P * P), im = new Float64Array(P * P); for (let y = 0; y < N; y++) re.set(f.subarray(y * N, y * N + N), y * P);
-      const Q = N >> 3, bt = new Float32Array(Q * Q); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) bt[(y >> 3) * Q + (x >> 3)] += f[y * N + x] ** 2 / 64; // detalle por bloque: evidencia
-      this.fft2(re, im, -1, N); return { f, re, im, bt, s: this.integral(f), ss: this.integral(f.map(v => v * v)), textura: Math.sqrt(e / f.length) };
+
+    /** Transforma las columnas x0 a x1 (sin incluir x1), varias a la vez, recorriendo la memoria en orden. */
+    columnas(re, im, signo, x0, x1) {
+      for (let x = x0; x < x1; x += TIRA) this.tira(re, im, signo, x, Math.min(x1, x + TIRA));
     }
+
+    tira(re, im, signo, x0, x1) {
+      const { P, rev, cos, sen } = this, n = x1 - x0;
+      for (let i = 0; i < P; i++) {
+        const j = rev[i];
+        if (j <= i) continue;
+        for (let a = i * P + x0, b = j * P + x0, fin = a + n; a < fin; a++, b++) {
+          const r = re[a], q = im[a];
+          re[a] = re[b];
+          re[b] = r;
+          im[a] = im[b];
+          im[b] = q;
+        }
+      }
+      for (let l = 2; l <= P; l <<= 1) {
+        const m = l >> 1, k = P / l, salto = m * P;
+        for (let j = 0; j < m; j++) {
+          const wr = cos[j * k], wi = signo * sen[j * k];
+          for (let i = j; i < P; i += l) {
+            for (let a = i * P + x0, fin = a + n; a < fin; a++) {
+              const b = a + salto, br = re[b], bi = im[b];
+              const xr = br * wr - bi * wi, xi = br * wi + bi * wr, ar = re[a], ai = im[a];
+              re[b] = ar - xr;
+              im[b] = ai - xi;
+              re[a] = ar + xr;
+              im[a] = ai + xi;
+            }
+          }
+        }
+      }
+    }
+
+    /* ---------- preparar una imagen ---------- */
+
+    /** Suma acumulada: después, la suma de cualquier recuadro cuesta cuatro lecturas. */
+    integral(v, s = new Float64Array((this.N + 1) ** 2)) {
+      const N = this.N, M = N + 1;
+      for (let y = 0; y < N; y++) {
+        let f = 0;
+        for (let k = y * N, o = (y + 1) * M + 1, fin = k + N; k < fin; k++, o++) {
+          f += v[k];
+          s[o] = s[o - M] + f;
+        }
+      }
+      return s;
+    }
+
+    /** Lugar vacío donde preparar una imagen. Quien prepara muchas seguidas puede reusarlo. */
+    nueva() {
+      const { N, P } = this, Q = N >> 3, M = (N + 1) ** 2;
+      return {
+        f: new Float64Array(N * N), re: new Float64Array(P * P), im: new Float64Array(P * P),
+        bt: new Float32Array(Q * Q), s: new Float64Array(M), ss: new Float64Array(M), textura: 0,
+      };
+    }
+
+    /** gris: N x N. tapa: máscara opcional de píxeles que no son de la muestra (mota, borde negro).
+        filas: quita las bandas del parpadeo. en: dónde dejar el resultado, para no gastar memoria nueva. */
+    preparar(gris, tapa, filas, en = this.nueva()) {
+      const { N, P, R } = this, M = N + 1, { f, re, im, bt } = en, g = tapa ? this.sinTapa(gris, tapa) : gris;
+      const I = this.integral(g, this.acumulado);
+      let e = 0;
+      for (let y = 0; y < N; y++) {
+        const y0 = Math.max(0, y - R), y1 = Math.min(N, y + R + 1), arriba = y0 * M, abajo = y1 * M, alto = y1 - y0;
+        for (let x = 0; x < N; x++) {
+          const k = y * N + x;
+          if (tapa?.[k]) {
+            f[k] = 0;
+            continue;
+          }
+          const x0 = x > R ? x - R : 0, x1 = x + R + 1 < N ? x + R + 1 : N;
+          const suma = I[abajo + x1] - I[arriba + x1] - I[abajo + x0] + I[arriba + x0];
+          const v = f[k] = g[k] - suma / ((x1 - x0) * alto);
+          e += v * v;
+        }
+      }
+      if (filas) this.quitarBandas(f);
+      re.fill(0);
+      im.fill(0);
+      bt.fill(0);
+      const Q = N >> 3, dos = this.cuadrado;
+      for (let y = 0; y < N; y++) {
+        for (let x = 0; x < N; x++) {
+          const v = f[y * N + x], v2 = v * v;
+          re[y * P + x] = v;
+          dos[y * N + x] = v2;
+          bt[(y >> 3) * Q + (x >> 3)] += v2 / 64; // detalle por bloque: evidencia
+        }
+      }
+      this.filas(re, im, -1, N);
+      this.columnas(re, im, -1, 0, P);
+      this.integral(f, en.s);
+      this.integral(dos, en.ss);
+      en.textura = Math.sqrt(e / f.length);
+      return en;
+    }
+
+    /** Lo tapado toma el tono medio de lo demás. */
+    sinTapa(gris, tapa) {
+      const g = this.gris;
+      let m = 0, n = 0;
+      for (let i = 0; i < g.length; i++) {
+        g[i] = gris[i];
+        if (tapa[i]) continue;
+        m += g[i];
+        n++;
+      }
+      m /= n || 1;
+      for (let i = 0; i < g.length; i++) if (tapa[i]) g[i] = m;
+      return g;
+    }
+
+    quitarBandas(f) {
+      const N = this.N;
+      for (let o = 0; o < N * N; o += N) {
+        let m = 0;
+        for (let x = 0; x < N; x++) m += f[o + x];
+        m /= N;
+        for (let x = 0; x < N; x++) f[o + x] -= m;
+      }
+    }
+
+    /* ---------- comparar dos ---------- */
+
+    /** Parecido con b corrida (dx, dy), una vez hecha la correlación. -1 si se enciman muy poco o es liso. */
+    valor(a, b, dx, dy, mn) {
+      const { N, P } = this, M = N + 1, w = N - Math.abs(dx), h = N - Math.abs(dy), n = w * h;
+      if (n < mn || w < 4 || h < 4) return -1;
+      const ax = dx > 0 ? dx : 0, bx = dx < 0 ? -dx : 0;
+      const a0 = (dy > 0 ? dy : 0) * M + ax, a1 = a0 + h * M, b0 = (dy < 0 ? -dy : 0) * M + bx, b1 = b0 + h * M;
+      const { s, ss } = a, t = b.s, tt = b.ss;
+      const sa = s[a1 + w] - s[a0 + w] - s[a1] + s[a0], sb = t[b1 + w] - t[b0 + w] - t[b1] + t[b0];
+      const va = ss[a1 + w] - ss[a0 + w] - ss[a1] + ss[a0] - sa * sa / n;
+      const vb = tt[b1 + w] - tt[b0 + w] - tt[b1] + tt[b0] - sb * sb / n;
+      if (va < n * .02 || vb < n * .02) return -1;
+      const r = this.tr[(dy < 0 ? dy + P : dy) * P + (dx < 0 ? dx + P : dx)];
+      return (r / (P * P) - sa * sb / n) / Math.sqrt(va * vb);
+    }
+
+    /** Correlación de las dos. Solo se calculan las columnas que hacen falta, de x0 a x1. */
+    correlacion(a, b, x0, x1) {
+      const { P } = this, re = this.tr, im = this.ti, ar = a.re, ai = a.im, br = b.re, bi = b.im;
+      for (let i = 0; i < P * P; i++) {
+        re[i] = ar[i] * br[i] + ai[i] * bi[i];
+        im[i] = ai[i] * br[i] - ar[i] * bi[i];
+      }
+      this.filas(re, im, 1, P);
+      if (x0 >= 0 || x1 < 0) this.columnas(re, im, 1, x0 < 0 ? x0 + P : x0, (x0 < 0 ? x1 + P : x1) + 1);
+      else {
+        this.columnas(re, im, 1, x0 + P, P);
+        this.columnas(re, im, 1, 0, x1 + 1);
+      }
+    }
+
     /** Mejor desplazamiento de b respecto de a, en píxeles de esta escala. {x, y, radio}: dónde buscar. */
     comparar(a, b, { x = 0, y = 0, radio = 1e9, min = .13, lejos = 5 } = {}) {
-      const N = this.N, P = this.P, re = this.tr, im = this.ti;
-      for (let i = 0; i < P * P; i++) { re[i] = a.re[i] * b.re[i] + a.im[i] * b.im[i]; im[i] = a.im[i] * b.re[i] - a.re[i] * b.im[i]; }
-      this.fft2(re, im, 1);
-      const L = Math.floor(N * .88), mn = min * N * N, val = (dx, dy) => {
-        const w = N - Math.abs(dx), h = N - Math.abs(dy), n = w * h; if (n < mn || w < 4 || h < 4) return -1;
-        const ax = Math.max(0, dx), ay = Math.max(0, dy), bx = Math.max(0, -dx), by = Math.max(0, -dy), sa = this.suma(a.s, ax, ay, ax + w, ay + h), sb = this.suma(b.s, bx, by, bx + w, by + h);
-        const va = this.suma(a.ss, ax, ay, ax + w, ay + h) - sa * sa / n, vb = this.suma(b.ss, bx, by, bx + w, by + h) - sb * sb / n; if (va < n * .02 || vb < n * .02) return -1;
-        return (re[((dy + P) % P) * P + (dx + P) % P] / (P * P) - sa * sb / n) / Math.sqrt(va * vb);
+      const N = this.N, L = Math.floor(N * .88), mn = min * N * N, V = this.valores;
+      const x0 = Math.max(-L, Math.round(x - radio)), x1 = Math.min(L, Math.round(x + radio));
+      const y0 = Math.max(-L, Math.round(y - radio)), y1 = Math.min(L, Math.round(y + radio));
+      const w = x1 - x0 + 1, h = y1 - y0 + 1;
+      if (w < 1 || h < 1) return { v: -1, dx: x, dy: y, v2: -1 };
+      this.correlacion(a, b, x0 - 1, x1 + 1);
+      let m = -1, mx = Math.round(x), my = Math.round(y), v2 = -1;
+      for (let dy = y0, k = 0; dy <= y1; dy++) {
+        for (let dx = x0; dx <= x1; dx++, k++) {
+          const v = this.valor(a, b, dx, dy, mn);
+          V[k] = v;
+          if (v > m) {
+            m = v;
+            mx = dx;
+            my = dy;
+          }
+        }
+      }
+      for (let dy = y0, k = 0; dy <= y1; dy++) {
+        const aparte = Math.abs(dy - my) > lejos;
+        for (let dx = x0; dx <= x1; dx++, k++) if (V[k] > v2 && (aparte || Math.abs(dx - mx) > lejos)) v2 = V[k];
+      }
+      const val = (dx, dy) => this.valor(a, b, dx, dy, mn);
+      const sub = (p, c, q) => {
+        const d = p - 2 * c + q;
+        return d < 0 && p > -1 && q > -1 ? Math.max(-.5, Math.min(.5, .5 * (p - q) / d)) : 0;
       };
-      const x0 = Math.max(-L, Math.round(x - radio)), x1 = Math.min(L, Math.round(x + radio)), y0 = Math.max(-L, Math.round(y - radio)), y1 = Math.min(L, Math.round(y + radio));
-      const w = x1 - x0 + 1, h = y1 - y0 + 1; if (w < 1 || h < 1) return { v: -1, dx: x, dy: y, v2: -1 }; const V = new Float32Array(w * h); let m = -1, mx = Math.round(x), my = Math.round(y), v2 = -1;
-      for (let dy = y0; dy <= y1; dy++) for (let dx = x0; dx <= x1; dx++) { const v = V[(dy - y0) * w + dx - x0] = val(dx, dy); if (v > m) { m = v; mx = dx; my = dy; } }
-      for (let dy = y0; dy <= y1; dy++) for (let dx = x0; dx <= x1; dx++) if (Math.abs(dx - mx) > lejos || Math.abs(dy - my) > lejos) v2 = Math.max(v2, V[(dy - y0) * w + dx - x0]);
-      const sub = (p, c, q) => { const d = p - 2 * c + q; return d < 0 && p > -1 && q > -1 ? Math.max(-.5, Math.min(.5, .5 * (p - q) / d)) : 0; };
-      const fz = q => Math.atanh(Math.min(.999, Math.max(0, q))) * Math.sqrt(this.solape(mx, my)), unico = m > 0 ? 1 - fz(v2) / fz(m) : 0;
-      return { v: m, v2, unico, cel: this.evidencia(a, b, mx, my), dx: mx + sub(val(mx - 1, my), m, val(mx + 1, my)), dy: my + sub(val(mx, my - 1), m, val(mx, my + 1)) };
+      const fz = q => Math.atanh(Math.min(.999, Math.max(0, q))) * Math.sqrt(this.solape(mx, my));
+      return {
+        v: m, v2, unico: m > 0 ? 1 - fz(v2) / fz(m) : 0, cel: this.evidencia(a, b, mx, my),
+        dx: mx + sub(val(mx - 1, my), m, val(mx + 1, my)),
+        dy: my + sub(val(mx, my - 1), m, val(mx, my + 1)),
+      };
     }
+
     /** Bloques del solape con detalle real en ambas imágenes. Sin evidencia, un buen parecido no prueba nada. */
-    evidencia(a, b, dx, dy, u = 2.2) { const Q = this.N >> 3, ex = Math.round(dx / 8), ey = Math.round(dy / 8); let n = 0; for (let y = Math.max(0, ey); y < Math.min(Q, Q + ey); y++) for (let x = Math.max(0, ex); x < Math.min(Q, Q + ex); x++) if (a.bt[y * Q + x] > u && b.bt[(y - ey) * Q + x - ex] > u) n++; return n; }
+    evidencia(a, b, dx, dy, u = 2.2) {
+      const Q = this.N >> 3, ex = Math.round(dx / 8), ey = Math.round(dy / 8);
+      let n = 0;
+      for (let y = Math.max(0, ey); y < Math.min(Q, Q + ey); y++) {
+        for (let x = Math.max(0, ex); x < Math.min(Q, Q + ex); x++) {
+          if (a.bt[y * Q + x] > u && b.bt[(y - ey) * Q + x - ex] > u) n++;
+        }
+      }
+      return n;
+    }
+
     /** Parecido en un desplazamiento dado, tolerando +-2 píxeles. */
     parecido(a, b, dx0, dy0) {
-      const N = this.N; let m = -1;
-      for (let dy = Math.round(dy0) - 2; dy <= Math.round(dy0) + 2; dy++) for (let dx = Math.round(dx0) - 2; dx <= Math.round(dx0) + 2; dx++) {
-        const w = N - Math.abs(dx), h = N - Math.abs(dy); if (w < 6 || h < 6) continue; const ax = Math.max(0, dx), ay = Math.max(0, dy); let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = a.f[(ay + y) * N + ax + x], q = b.f[(ay + y - dy) * N + ax + x - dx]; sa += p; sb += q; saa += p * p; sbb += q * q; sab += p * q; }
-        const n = w * h; m = Math.max(m, (sab - sa * sb / n) / Math.sqrt((saa - sa * sa / n) * (sbb - sb * sb / n) + 1e-9));
+      const N = this.N, f = a.f, g = b.f;
+      let m = -1;
+      for (let dy = Math.round(dy0) - 2; dy <= Math.round(dy0) + 2; dy++) {
+        for (let dx = Math.round(dx0) - 2; dx <= Math.round(dx0) + 2; dx++) {
+          const w = N - Math.abs(dx), h = N - Math.abs(dy);
+          if (w < 6 || h < 6) continue;
+          const ax = Math.max(0, dx), ay = Math.max(0, dy);
+          let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+          for (let y = 0; y < h; y++) {
+            for (let i = (ay + y) * N + ax, j = (ay + y - dy) * N + ax - dx, fin = i + w; i < fin; i++, j++) {
+              const p = f[i], q = g[j];
+              sa += p;
+              sb += q;
+              saa += p * p;
+              sbb += q * q;
+              sab += p * q;
+            }
+          }
+          const n = w * h, va = saa - sa * sa / n, vb = sbb - sb * sb / n;
+          m = Math.max(m, (sab - sa * sb / n) / Math.sqrt(va * vb + 1e-9));
+        }
       }
       return m;
     }
-    solape(dx, dy) { const N = this.N; return Math.max(0, N - Math.abs(dx)) * Math.max(0, N - Math.abs(dy)) / (N * N); }
+
+    solape(dx, dy) {
+      const N = this.N;
+      return Math.max(0, N - Math.abs(dx)) * Math.max(0, N - Math.abs(dy)) / (N * N);
+    }
   }
   /** Gira y escala una imagen N x N alrededor de su centro (ang en radianes). */
-  function transformar(g, N, ang, esc = 1) {
-    if (Math.abs(ang) < 1e-4 && Math.abs(esc - 1) < 1e-4) return g; const o = new Float32Array(N * N), c = Math.cos(ang) / esc, s = Math.sin(ang) / esc, m = (N - 1) / 2;
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = Math.max(0, Math.min(N - 1.001, m + (x - m) * c + (y - m) * s)), v = Math.max(0, Math.min(N - 1.001, m - (x - m) * s + (y - m) * c)), a = u | 0, b = v | 0, p = u - a, q = v - b, i = b * N + a; o[y * N + x] = (g[i] * (1 - p) + g[i + 1] * p) * (1 - q) + (g[i + N] * (1 - p) + g[i + N + 1] * p) * q; }
+  function transformar(g, N, ang, esc = 1, o = new Float32Array(N * N)) {
+    if (Math.abs(ang) < 1e-4 && Math.abs(esc - 1) < 1e-4) return g;
+    const c = Math.cos(ang) / esc, s = Math.sin(ang) / esc, m = (N - 1) / 2, tope = N - 1.001;
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        let u = m + (x - m) * c + (y - m) * s, v = m - (x - m) * s + (y - m) * c;
+        u = u < 0 ? 0 : u > tope ? tope : u;
+        v = v < 0 ? 0 : v > tope ? tope : v;
+        const a = u | 0, b = v | 0, p = u - a, q = v - b, i = b * N + a;
+        o[y * N + x] = (g[i] * (1 - p) + g[i + 1] * p) * (1 - q) + (g[i + N] * (1 - p) + g[i + N + 1] * p) * q;
+      }
+    }
     return o;
   }
   /** Lo que aparece en el mismo sitio de todas las fotos está en un lente, no en la muestra. */
@@ -83,13 +336,49 @@ Opitascopio.registro = (() => {
   const c128 = new Correlador(128), c64 = new Correlador(64);
   const fuerza = e => Math.atanh(Math.min(.999, Math.max(0, e.v))) * Math.sqrt(c128.solape(e.dx, e.dy));
 
-  /** Reparte el error entre todas las uniones. pos: arreglo de [x, y]; uniones: {i, j, dx, dy, w}. */
+  /** Reparte el error entre todas las uniones. pos: arreglo de [x, y]; uniones: {i, j, dx, dy, w}.
+      Cada foto solo mira sus propias uniones, y se detiene en cuanto ya nada se mueve. */
   function relajar(pos, uniones, vueltas = 60, fijo = 0) {
-    for (let k = 0; k < vueltas; k++) for (let i = 0; i < pos.length; i++) {
-      if (i === fijo || !pos[i]) continue; let x = 0, y = 0, w = 0;
-      for (const e of uniones) { if (e.i === i && pos[e.j]) { x += (pos[e.j][0] - e.dx) * e.w; y += (pos[e.j][1] - e.dy) * e.w; w += e.w; } else if (e.j === i && pos[e.i]) { x += (pos[e.i][0] + e.dx) * e.w; y += (pos[e.i][1] + e.dy) * e.w; w += e.w; } }
-      if (w) pos[i] = [x / w, y / w];
+    const n = pos.length, desde = new Int32Array(n + 1), utiles = uniones.filter(e => pos[e.i] && pos[e.j]);
+    for (const e of utiles) {
+      desde[e.i + 1]++;
+      if (e.j !== e.i) desde[e.j + 1]++;
     }
+    for (let i = 0; i < n; i++) desde[i + 1] += desde[i];
+    const m = desde[n], libre = desde.slice(), con = new Int32Array(m);
+    const ex = new Float64Array(m), ey = new Float64Array(m), peso = new Float64Array(m);
+    const anotar = (i, j, dx, dy, w) => {
+      const k = libre[i]++;
+      con[k] = j;
+      ex[k] = dx;
+      ey[k] = dy;
+      peso[k] = w;
+    };
+    for (const e of utiles) {
+      anotar(e.i, e.j, -e.dx, -e.dy, e.w);
+      if (e.j !== e.i) anotar(e.j, e.i, e.dx, e.dy, e.w);
+    }
+    const X = Float64Array.from(pos, p => (p ? p[0] : 0)), Y = Float64Array.from(pos, p => (p ? p[1] : 0));
+    for (let vuelta = 0; vuelta < vueltas; vuelta++) {
+      let quietas = true;
+      for (let i = 0; i < n; i++) {
+        if (i === fijo) continue;
+        let x = 0, y = 0, w = 0;
+        for (let k = desde[i]; k < desde[i + 1]; k++) {
+          x += (X[con[k]] + ex[k]) * peso[k];
+          y += (Y[con[k]] + ey[k]) * peso[k];
+          w += peso[k];
+        }
+        if (!w) continue;
+        x /= w;
+        y /= w;
+        if (x !== X[i] || y !== Y[i]) quietas = false;
+        X[i] = x;
+        Y[i] = y;
+      }
+      if (quietas) break;
+    }
+    for (let i = 0; i < n; i++) if (pos[i]) pos[i] = [X[i], Y[i]];
     return pos;
   }
   /** Une grupos de la unión más segura a la menos segura, solo si todo lo que quedaría encimado concuerda. */

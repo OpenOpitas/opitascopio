@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<!-- Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Rendimiento con muchas fotos</title>
+</head>
+<body>
+<h1>Rendimiento con muchas fotos</h1>
+<p>Escanea una lámina inventada y mide cuánto cuesta cada foto, cuánto se escribe en el almacenamiento y cuánto tarda la
+  unión. La huella del final cambia si cambia un solo píxel: sirve para comparar dos versiones.
+  Opciones: <code>?fotos=50&amp;semilla=7</code>, <code>&amp;sinunir</code>.</p>
+<pre id="salida" role="status"></pre>
+<div id="app" hidden></div>
+<div id="aviso" hidden></div>
+<div id="grabando" hidden><b id="grabandoTexto"></b><button id="malo"></button></div>
+<script src="../nucleo/optica.js"></script>
+<script src="../app/creditos.js"></script>
+<script src="../nucleo/nitidez.js"></script>
+<script src="../nucleo/registro.js"></script>
+<script src="../nucleo/lente.js"></script>
+<script src="../nucleo/plan.js"></script>
+<script src="../nucleo/ocular.js"></script>
+<script src="../nucleo/detectores.js"></script>
+<script src="../nucleo/foco.js"></script>
+<script src="../nucleo/motor.js"></script>
+<script src="../nucleo/union.js"></script>
+<script src="../simulador/tejido.js"></script>
+<script src="../simulador/muestras.js"></script>
+<script src="../simulador/microscopio.js"></script>
+<script src="../app/lector.js"></script>
+<script src="../app/camara.js"></script>
+<script src="../app/microscopio-real.js"></script>
+<script src="../app/base.js"></script>
+<script src="../app/instalar.js"></script>
+<script src="../app/zip.js"></script>
+<script src="../app/grabaciones.js"></script>
+<script src="../app/grabadora.js"></script>
+<script src="../app/almacen.js"></script>
+<script src="../app/mosaico.js"></script>
+<script src="../app/sesion.js"></script>
+<script src="lamina-grande.js"></script>
+<script>
+const p = new URLSearchParams(location.search);
+const FOTOS = +p.get('fotos') || 50, SEMILLA = +p.get('semilla') || 7;
+const Se = Opitascopio.sesion, Al = Opitascopio.almacen;
+const decir = t => { document.getElementById('salida').textContent += t + '\n'; };
+const mitad = a => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
+const suma = a => a.reduce((x, y) => x + y, 0);
+
+/* cuántos bytes se escriben de verdad en el almacenamiento */
+let escrito = 0;
+const pesar = v => {
+  if (v instanceof ArrayBuffer) return v.byteLength;
+  if (ArrayBuffer.isView(v)) return v.byteLength;
+  if (v instanceof Blob) return v.size;
+  if (typeof v === 'string') return v.length;
+  if (typeof v === 'number') return 8;
+  if (!v || typeof v !== 'object') return 1;
+  let s = 0;
+  for (const q of v instanceof Map ? v.values() : Object.values(v)) s += pesar(q);
+  return s;
+};
+const put = IDBObjectStore.prototype.put;
+IDBObjectStore.prototype.put = function (v, k) {
+  escrito += pesar(v);
+  return k === undefined ? put.call(this, v) : put.call(this, v, k);
+};
+
+/** Huella FNV-1a: cambia con un solo byte distinto. */
+function huella(bytes, h = 2166136261) {
+  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619);
+  return h >>> 0;
+}
+const enHex = h => h.toString(16).padStart(8, '0');
+
+function huellaTeselas(T) {
+  let h = 2166136261;
+  for (const k of [...T.t.keys()].sort()) {
+    const cv = T.t.get(k), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    h = huella(new TextEncoder().encode(k), h);
+    h = huella(d, h);
+  }
+  return enHex(h);
+}
+
+/** Una cámara de mentira que solo sirve para que la sesión se abra como con un teléfono. */
+const fuente = {
+  M: 10, upp: 2, real: true, capacidades: { enfoque: 'sistema' },
+  guardar: () => ({ real: true }), liberar() {}, cerrar() {}, async reanudar() {},
+};
+
+async function escanear(lamina, lugares) {
+  await Al.abrir();
+  const l = Se.nueva({ nombre: 'Rendimiento', tin: 'H&E', M: 10, guiado: false, seriados: false, real: true, sinFuente: true });
+  const S = await Se.abrir(l, fuente), { motor, mos } = S;
+  motor.aj.auto = false;
+  const enfocado = { listo: true, copiar: [], orden: null, fase: 'ok' };
+  motor.foco.evaluar = () => enfocado;
+  motor.f = enfocado;
+
+  // cada vez que se repinta el lienzo, se anota cuánto tarda y si se tiró a medias
+  const pintadas = [];
+  let pendiente = Promise.resolve();
+  const repintar = mos.repintar;
+  mos.repintar = function (...a) {
+    const t = performance.now(), q = repintar.apply(this, a);
+    pendiente = Promise.allSettled([pendiente, q.then(bien => pintadas.push({ ms: performance.now() - t, bien }))]);
+    return q;
+  };
+
+  const R = { cuadro: [], captura: [], guardar: [], escrito: [], bloqueo: [] };
+  let t = 0, lugar = { ...lugares[0] };
+  const pasar = destino => {
+    lugar = destino;
+    t += 1 / 15;
+    const lec = lamina.lectura(lugar), a = performance.now();
+    motor.procesar(lec, t);
+    R.cuadro.push(performance.now() - a);
+  };
+  // «Preparar»: se aprende la forma del lente antes de la primera foto
+  for (const [vx, vy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (let k = 0; k < 18; k++) {
+      lugar = { x: lugar.x + vx * 17, y: lugar.y + vy * 17 };
+      t += 1 / 15;
+      const lec = lamina.lectura(lugar);
+      motor.det.tejido(lec.rgb, 2);
+      if (motor.lente.mirar(motor.det.aplanar(lec.g128, 128), t)) motor.cambiarForma();
+    }
+  }
+
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 640;
+  let fallidas = 0;
+  for (const [n, d] of lugares.entries()) {
+    const de = { ...lugar }, curva = [0.06, 0.22, 0.45, 0.7, 0.9, 1, 1, 1];
+    for (const c of n ? curva : [1, 1, 1]) pasar({ x: de.x + (d.x - de.x) * c, y: de.y + (d.y - de.y) * c });
+    let a = performance.now();
+    const f = motor.capturar(motor.lec, { forzar: true });
+    R.captura.push(performance.now() - a);
+    if (!f) {
+      fallidas++;
+      continue;
+    }
+    f.t = 1700000000000 + n; // la hora real cambiaría la huella
+    const px = lamina.foto(lugar, lamina.brillo());
+    cv.getContext('2d').putImageData(new ImageData(px, 640, 640), 0, 0);
+    const antes = escrito;
+    a = performance.now();
+    await Se.guardarFoto(f, cv, S);
+    R.guardar.push(performance.now() - a);
+    R.escrito.push(escrito - antes);
+    if (n % 25 === 24) decir(`  ${n + 1} fotos`);
+  }
+  const a = performance.now();
+  await pendiente;
+  await mos.listo?.();
+  R.cola = performance.now() - a;
+  return { S, R, pintadas, fallidas };
+}
+
+const tramo = (a, desde, hasta) => +mitad(a.slice(desde, hasta)).toFixed(2);
+
+(async () => {
+  const salida = { fotos: FOTOS, version: Opitascopio.creditos.version };
+  try {
+    const t0 = performance.now();
+    const lamina = crearLaminaGrande({ semilla: SEMILLA, ...medidasPara(FOTOS) });
+    decir(`lámina lista en ${Math.round(performance.now() - t0)} ms`);
+    const { S, R, pintadas, fallidas } = await escanear(lamina, lamina.recorrido(FOTOS));
+    const { motor, mos, l } = S, k = R.cuadro.length;
+    Object.assign(salida, {
+      colocadas: motor.fotos.length, fallidas, islas: Object.keys(motor.islas).length,
+      cuadroPrimeros: tramo(R.cuadro, 0, 60), cuadroUltimos: tramo(R.cuadro, k - 60, k),
+      cuadroPeor: +Math.max(...R.cuadro).toFixed(1),
+      capturaPrimeras: tramo(R.captura, 1, 11), capturaUltimas: tramo(R.captura, FOTOS - 10, FOTOS),
+      guardarPrimeras: tramo(R.guardar, 0, 10), guardarUltimas: tramo(R.guardar, -10),
+      escritoUltimaKB: Math.round(mitad(R.escrito.slice(-10)) / 1e3), escritoTotalMB: +(suma(R.escrito) / 1e6).toFixed(1),
+      repintadas: pintadas.length, repintadasTiradas: pintadas.filter(q => !q.bien).length,
+      repintadaPeor: Math.round(Math.max(0, ...pintadas.map(q => q.ms))),
+      repintarTotal: Math.round(suma(pintadas.map(q => q.ms))), colaAlFinal: Math.round(R.cola),
+      memoriaMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null,
+      teselasVivas: mos.vivo.t.size,
+    });
+    const pos = Float64Array.from(motor.fotos.flatMap(f => [f.gx, f.gy, f.ang, f.esc]));
+    salida.huellaPosiciones = enHex(huella(new Uint8Array(pos.buffer)));
+    salida.huellaVivo = huellaTeselas(mos.vivo);
+    if (!p.has('sinunir')) {
+      const a = performance.now(), T = await mos.unir(motor.fotos, S.leer);
+      salida.unirMs = Math.round(performance.now() - a);
+      salida.teselas = T.t.size;
+      salida.huellaUnion = huellaTeselas(T);
+      salida.desajuste = +mos.union.despues.mitad.toFixed(3);
+      salida.memoriaTrasUnirMB = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null;
+    }
+    if (p.has('perdido')) { // cuánto cuesta cada cuadro mientras busca dónde está
+      motor.perderse('perdido');
+      const L = [];
+      let t = motor.t;
+      for (let i = 0; i < 40; i++) {
+        t += 0.25;
+        const lec = lamina.lectura({ x: 900 + i * 60, y: 900 }), a = performance.now();
+        motor.procesar(lec, t);
+        if (motor.estado === 'perdido') L.push(performance.now() - a);
+        motor.perderse('perdido');
+      }
+      salida.perdido = tramo(L, 0);
+    }
+    if (p.has('reabrir')) { // cerrar la app y volver a abrir la lámina
+      const id = l.id;
+      await Se.cerrar();
+      const a = performance.now(), todas = await Al.todas();
+      salida.leerLista = Math.round(performance.now() - a);
+      const guardada = todas.find(q => q.id === id), b = performance.now();
+      const otra = await Se.abrir({ ...guardada }, fuente);
+      await otra.mos.listo?.();
+      salida.reabrir = Math.round(performance.now() - b);
+      salida.fotosAlReabrir = otra.motor.fotos.length;
+    }
+    await Se.borrar(l).catch(() => {});
+  } catch (e) {
+    salida.error = String(e.stack ?? e);
+  }
+  globalThis.RESULTADO = salida;
+  decir(JSON.stringify(salida, null, 1));
+})();
+</script>
+</body>
+</html>

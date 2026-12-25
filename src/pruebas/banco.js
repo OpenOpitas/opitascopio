@@ -8,7 +8,7 @@ Opitascopio.banco = (() => {
     const motor = new Opitascopio.motor.Motor({ M: sim.M, upp: sim.upp, capacidades: sim.capacidades, ajustes: { dedo: sim.eq.platina === 'dedo', ...om.ajustes }, guiado: om.guiado ?? true }), mano = new Opitascopio.mano.Mano(sim, motor), reg = [], ev = {}; prep?.({ sim, motor, mano }); let t = 0, s = null, k = 0, fases = {}, maxEsc = 0, ms = 0;
     for (; t < tMax; t += cadaT) {
       if (k % 30 === 29) await cede();
-      sim.paso(cadaT); const a = performance.now(), im = sim.cuadro(), lec = Opitascopio.lector.leer(im, { parches: k++ % 3 === 0, desv: motor.desv }); s = motor.procesar(lec, t); ms += performance.now() - a;
+      sim.paso(cadaT); const a = performance.now(), im = sim.cuadro(), lec = Opitascopio.lector.leer(im, { parches: k++ % 3 === 0, desv: motor.desv, reusar: true }); s = motor.procesar(lec, t); ms += performance.now() - a;
       if (s.orden?.tipo === 'enfocar') sim.enfocar(s.orden.v); if (s.orden?.tipo === 'reiniciar') sim.reiniciarEnfoque();
       s.eventos.forEach(e => ev[e] = (ev[e] || 0) + 1); if (s.foco?.fase) fases[s.foco.fase] = +((fases[s.foco.fase] || 0) + cadaT).toFixed(2); if (s.bloqueo) ev['bloqueo_' + s.bloqueo] = (ev['bloqueo_' + s.bloqueo] || 0) + 1;
       if (s.tomar) { reg.push({ f: s.tomar, x: sim.x, y: sim.y, ang: sim.ang, er: sim.errores() }); mano.recordar(); }

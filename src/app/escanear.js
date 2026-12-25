@@ -66,7 +66,7 @@
       animar((dt, t) => {
         sim.paso(dt); R.T = t; const a = 1 - Math.exp(-dt * 4);
         if (R.auto && !R.hecho) { if (en('enc')) { R.ox -= R.ox * a; R.oy -= R.oy * a; } if (en('foco')) sim.z += (sim.plano(sim.x, sim.y) + sim.rango * sim.V + sim.alReves() + Math.sin(t * 2.2) * O.campo(M) * (M >= 40 ? 1.6 : 0) - sim.z) * a; if (en('fondo')) { sim.mover((F / 2 - sim.x) * a, (F / 2 - sim.y) * a); } if (en('lado')) sim.moverLamina(190 * dt, 0); if (en('fon')) sim.moverLamina(0, -190 * dt); }
-        const im = en('enc') ? sim.cuadroAmplio(R.ox, R.oy) : sim.cuadro(), lec = Opitascopio.lector.leer(im, { parches: en('foco') });
+        const im = en('enc') ? sim.cuadroAmplio(R.ox, R.oy) : sim.cuadro(), lec = Opitascopio.lector.leer(im, { parches: en('foco'), reusar: true });
         if (sim.real) { Gr.camara(im, false, en('enc') ? 'a' : 'c'); Gr.pantalla(cv); }
         if (!R.hecho && k++ % 2 === 0) {
           let ok = false;
@@ -178,7 +178,7 @@
           T = (performance.now() - t0) / 1000; dt = lim(T - previa, .001, 1); previa = T;
         } else T += dt;
         const t = T; if (tec.size) { mano = null; const v = 520 * dt; sim.mover((tec.has('ArrowRight') - tec.has('ArrowLeft')) * v, (tec.has('ArrowDown') - tec.has('ArrowUp')) * v); }
-        sim.paso(dt); const im = sim.cuadro(); if (sim.real && sim.sinOcular > .5) return sinOcular(t, im); const lec = Opitascopio.lector.leer(im, { parches: k++ % 3 === 0, desv: motor.desv }); motor.aj.auto = (aj.auto || !!mano) && !sinEspacio && ocup < 2;
+        sim.paso(dt); const im = sim.cuadro(); if (sim.real && sim.sinOcular > .5) return sinOcular(t, im); const lec = Opitascopio.lector.leer(im, { parches: k++ % 3 === 0, desv: motor.desv, reusar: true }); motor.aj.auto = (aj.auto || !!mano) && !sinEspacio && ocup < 2;
         s = motor.procesar(lec, t); if (sim.real) grabar(im); if (s.orden?.tipo === 'enfocar') sim.enfocar(s.orden.v); if (s.orden?.tipo === 'reiniciar') sim.reiniciarEnfoque(); if (s.foco?.copiar?.length) copiar(im, s.foco.copiar);
         if (s.tomar) { flash = 1; tono(s.plan.estado === 'abierto' ? 1046 : 1318); guardaFoto(s.tomar, im); Gr.foto(s.tomar, 'sola'); }
         for (const e of s.eventos) { if (e === 'luz') luzT = t; if (e === 'reencontrado') { tono(660, 880); S.retoma = false; avisar('Te encontré. Seguimos'); } if (e === 'acercar') avisar('Ahí no encaja. Acércate un poco a lo ya capturado'); if (e === 'fundidas') avisar('Dos fragmentos se tocan: ya son uno'); if (e === 'hueco_dificil') avisar('Dejé un hueco difícil para revisar'); if (e === 'completo') tono(784, 988, 1318); }

@@ -27,63 +27,82 @@ Opitascopio.lente = (() => {
   const mapas = new Map(); // de dónde sale cada píxel, para no recalcularlo en cada cuadro
   let grande = null; // el de una foto entera pesa 5 MB: se guarda uno solo
 
+  /** Una forma se reconoce por sus tres números redondeados a la diezmilésima. */
+  const clave = (n, f) => `${n},${f[0].toFixed(4)},${f[1].toFixed(4)},${f[2].toFixed(4)}`;
+  let ultima = { n: 0, a: 0, b: 0, c: 0, m: null };
+
   function mapa(n, f) {
-    const clave = `${n},${f.map(v => v.toFixed(4)).join()}`;
-    let m = grande?.clave === clave ? grande : mapas.get(clave);
-    if (m) return m;
-    m = { clave, i: new Int32Array(n * n), p: new Float32Array(n * n), q: new Float32Array(n * n), sin: new Uint8Array(n * n) };
-    const h = n / 2, dentro = v => Math.max(0, Math.min(n - 1.001, v));
-    for (let y = 0; y < n; y++) {
-      for (let x = 0; x < n; x++) {
-        const u = (x + 0.5 - h) / h, v = (y + 0.5 - h) / h, s = inverso(f, u, v), k = y * n + x;
-        const X = dentro(u * s * h + h - 0.5), Y = dentro(v * s * h + h - 0.5);
-        m.sin[k] = Math.abs(u * s) > 1 || Math.abs(v * s) > 1 ? 1 : 0;
-        m.i[k] = (Y | 0) * n + (X | 0);
-        m.p[k] = X - (X | 0);
-        m.q[k] = Y - (Y | 0);
+    const u = ultima;
+    if (u.n === n && u.a === f[0] && u.b === f[1] && u.c === f[2]) return u.m;
+    const k = clave(n, f);
+    let m = grande?.clave === k ? grande : mapas.get(k);
+    if (!m) {
+      m = crearMapa(n, f, k);
+      if (n > 200) grande = m;
+      else {
+        if (mapas.size > 8) mapas.delete(mapas.keys().next().value);
+        mapas.set(k, m);
       }
     }
-    if (n > 200) {
-      grande = m;
-      return m;
-    }
-    if (mapas.size > 8) mapas.delete(mapas.keys().next().value);
-    mapas.set(clave, m);
+    if (n <= 200) ultima = { n, a: f[0], b: f[1], c: f[2], m }; // el grande no se retiene dos veces
     return m;
   }
 
-  /** Imagen gris de n x n sin la deformación. */
-  function enderezar(g, n, f) {
+  function crearMapa(n, f, nombre) {
+    const i = new Int32Array(n * n), p = new Float32Array(n * n), q = new Float32Array(n * n), sin = new Uint8Array(n * n);
+    const h = n / 2, tope = n - 1.001;
+    for (let y = 0, k = 0; y < n; y++) {
+      const v = (y + 0.5 - h) / h;
+      for (let x = 0; x < n; x++, k++) {
+        const u = (x + 0.5 - h) / h, s = inverso(f, u, v), a = u * s, b = v * s;
+        let X = a * h + h - 0.5, Y = b * h + h - 0.5;
+        X = X < 0 ? 0 : X > tope ? tope : X;
+        Y = Y < 0 ? 0 : Y > tope ? tope : Y;
+        sin[k] = a > 1 || a < -1 || b > 1 || b < -1 ? 1 : 0;
+        i[k] = (Y | 0) * n + (X | 0);
+        p[k] = X - (X | 0);
+        q[k] = Y - (Y | 0);
+      }
+    }
+    return { clave: nombre, i, p, q, sin };
+  }
+
+  /** Imagen gris de n x n sin la deformación. o: dónde dejarla, para no gastar memoria en cada cuadro. */
+  function enderezar(g, n, f, o = null) {
     if (esPlana(f)) return g;
-    const m = mapa(n, f), o = new Float32Array(n * n);
+    const m = mapa(n, f), { i, p, q } = m;
+    o ??= new Float32Array(n * n);
     for (let k = 0; k < o.length; k++) {
-      const a = m.i[k], p = m.p[k], q = m.q[k];
-      o[k] = (g[a] * (1 - p) + g[a + 1] * p) * (1 - q) + (g[a + n] * (1 - p) + g[a + n + 1] * p) * q;
+      const a = i[k], u = p[k], v = q[k];
+      o[k] = (g[a] * (1 - u) + g[a + 1] * u) * (1 - v) + (g[a + n] * (1 - u) + g[a + n + 1] * u) * v;
     }
     return o;
   }
 
   /** Lo mismo con los píxeles de color de una foto (RGBA). Lo que la cámara no vio queda transparente. */
-  function enderezarColor(pix, n, f) {
+  function enderezarColor(pix, n, f, o = null) {
     if (esPlana(f)) return pix;
-    const m = mapa(n, f), o = new Uint8ClampedArray(n * n * 4), fila = n * 4;
-    for (let k = 0; k < n * n; k++) {
-      if (m.sin[k]) continue;
-      const a = m.i[k] * 4, p = m.p[k], q = m.q[k];
-      for (let c = 0; c < 4; c++) {
-        const b = a + c;
-        const arriba = pix[b] * (1 - p) + pix[b + 4] * p, abajo = pix[b + fila] * (1 - p) + pix[b + fila + 4] * p;
-        o[k * 4 + c] = arriba * (1 - q) + abajo * q;
-      }
+    const { i, p, q, sin } = mapa(n, f), fila = n * 4;
+    if (o) o.fill(0);
+    else o = new Uint8ClampedArray(n * n * 4);
+    for (let k = 0, d = 0; k < n * n; k++, d += 4) {
+      if (sin[k]) continue;
+      const a = i[k] * 4, b = a + fila, u = p[k], v = q[k], u1 = 1 - u, v1 = 1 - v;
+      o[d] = (pix[a] * u1 + pix[a + 4] * u) * v1 + (pix[b] * u1 + pix[b + 4] * u) * v;
+      o[d + 1] = (pix[a + 1] * u1 + pix[a + 5] * u) * v1 + (pix[b + 1] * u1 + pix[b + 5] * u) * v;
+      o[d + 2] = (pix[a + 2] * u1 + pix[a + 6] * u) * v1 + (pix[b + 2] * u1 + pix[b + 6] * u) * v;
+      o[d + 3] = (pix[a + 3] * u1 + pix[a + 7] * u) * v1 + (pix[b + 3] * u1 + pix[b + 7] * u) * v;
     }
     return o;
   }
 
   /* ---------- comparar pedazos ---------- */
 
+  const sumas = new Float64Array((N + 1) ** 2);
+
   /** Quita el tono general y deja el detalle, que es lo que se compara. */
-  function detalle(g, R = 4) {
-    const M = N + 1, s = new Float64Array(M * M), o = new Float32Array(N * N);
+  function detalle(g, R = 4, o = new Float32Array(N * N)) {
+    const M = N + 1, s = sumas;
     for (let y = 0; y < N; y++) {
       let fila = 0;
       for (let x = 0; x < N; x++) {
@@ -92,11 +111,11 @@ Opitascopio.lente = (() => {
       }
     }
     for (let y = 0; y < N; y++) {
-      const y0 = Math.max(0, y - R), y1 = Math.min(N, y + R + 1);
+      const y0 = Math.max(0, y - R), y1 = Math.min(N, y + R + 1), arriba = y0 * M, abajo = y1 * M, alto = y1 - y0;
       for (let x = 0; x < N; x++) {
-        const x0 = Math.max(0, x - R), x1 = Math.min(N, x + R + 1);
-        const total = s[y1 * M + x1] - s[y0 * M + x1] - s[y1 * M + x0] + s[y0 * M + x0];
-        o[y * N + x] = g[y * N + x] - total / ((x1 - x0) * (y1 - y0));
+        const x0 = x > R ? x - R : 0, x1 = x + R + 1 < N ? x + R + 1 : N;
+        const total = s[abajo + x1] - s[arriba + x1] - s[abajo + x0] + s[arriba + x0];
+        o[y * N + x] = g[y * N + x] - total / ((x1 - x0) * alto);
       }
     }
     return o;
@@ -156,26 +175,28 @@ Opitascopio.lente = (() => {
   const aMedia = v => (v + 0.5 - H) / H; // de píxel de 128 a medias imágenes desde el centro
   const aPixel = v => Math.round(v * H + H - 0.5);
 
-  /** Resuelve A x = b por eliminación. A se pierde. */
+  /** Resuelve A x = b por eliminación. A, de n x n en una sola lista, se pierde. */
   function resolver(A, b) {
-    const n = b.length;
+    const n = b.length, fila = Int32Array.from({ length: n }, (_, i) => i * n);
     for (let i = 0; i < n; i++) {
       let m = i;
-      for (let k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[m][i])) m = k;
-      [A[i], A[m]] = [A[m], A[i]];
+      for (let k = i + 1; k < n; k++) if (Math.abs(A[fila[k] + i]) > Math.abs(A[fila[m] + i])) m = k;
+      [fila[i], fila[m]] = [fila[m], fila[i]];
       [b[i], b[m]] = [b[m], b[i]];
+      const o = fila[i], divisor = A[o + i] || 1e-12;
       for (let k = i + 1; k < n; k++) {
-        const r = A[k][i] / (A[i][i] || 1e-12);
+        const p = fila[k], r = A[p + i] / divisor;
         if (!r) continue;
-        for (let j = i; j < n; j++) A[k][j] -= r * A[i][j];
+        for (let j = i; j < n; j++) A[p + j] -= r * A[o + j];
         b[k] -= r * b[i];
       }
     }
     const x = new Float64Array(n);
     for (let i = n - 1; i >= 0; i--) {
+      const o = fila[i];
       let s = b[i];
-      for (let j = i + 1; j < n; j++) s -= A[i][j] * x[j];
-      x[i] = s / (A[i][i] || 1e-12);
+      for (let j = i + 1; j < n; j++) s -= A[o + j] * x[j];
+      x[i] = s / (A[o + i] || 1e-12);
     }
     return x;
   }
@@ -184,45 +205,73 @@ Opitascopio.lente = (() => {
       corrimiento, un giro y un tamaño. fija: una forma que no se toca, para comparar cuánto mejora la libre. */
   function ajustar(pares, fija = null) {
     const n = 3 + pares.length * 4, pesos = pares.map(p => new Float64Array(p.length).fill(1));
+    const puntos = pares.map(p => ecuaciones(p)), A = new Float64Array(n * n), b = new Float64Array(n);
+    const lugar = new Int32Array(6);
     let sol = null, restos = [];
     for (let vuelta = 0; vuelta < 6; vuelta++) {
-      const A = Array.from({ length: n }, () => new Float64Array(n)), b = new Float64Array(n);
+      A.fill(0);
+      b.fill(0);
       for (let k = 0; k < 3; k++) {
-        A[k][k] = fija ? 1e9 : 0.02;
+        A[k * n + k] = fija ? 1e9 : 0.02;
         b[k] = fija ? 1e9 * fija[k] : 0;
       }
-      pares.forEach((p, k) => {
-        const o = 3 + k * 4;
-        A[o][o] = A[o + 1][o + 1] = 1e-9;
-        A[o + 2][o + 2] = A[o + 3][o + 3] = 0.5; // con adaptador nada gira: solo si los puntos lo piden de verdad
-        p.forEach((q, i) => {
-          for (const f of filas(q, o)) {
-            for (const [a, va] of f.c) {
-              b[a] += pesos[k][i] * va * f.b;
-              for (const [c, vc] of f.c) A[a][c] += pesos[k][i] * va * vc;
-            }
+      for (let k = 0; k < pares.length; k++) {
+        const o = 3 + k * 4, E = puntos[k];
+        A[o * n + o] = A[(o + 1) * n + o + 1] = 1e-9;
+        // con adaptador nada gira: solo si los puntos lo piden de verdad
+        A[(o + 2) * n + o + 2] = A[(o + 3) * n + o + 3] = 0.5;
+        for (let q = 0; q < E.length; q += 7) {
+          const peso = pesos[k][(q / 14) | 0], igual = E[q + 6];
+          columnasDe(lugar, o, q % 14 !== 0);
+          for (let i = 0; i < 6; i++) {
+            const va = peso * E[q + i], a = lugar[i];
+            b[a] += va * igual;
+            for (let j = 0; j < 6; j++) A[a * n + lugar[j]] += va * E[q + j];
           }
-        });
-      });
+        }
+      }
       sol = resolver(A, b);
       restos = [];
-      pares.forEach((p, k) => p.forEach((q, i) => {
-        const e = Math.hypot(...filas(q, 3 + k * 4).map(f => f.c.reduce((s, [a, v]) => s - v * sol[a], f.b)));
-        restos.push(e);
-        pesos[k][i] = 1 / (1 + (e / 0.008) ** 2);
-      }));
+      for (let k = 0; k < pares.length; k++) {
+        const E = puntos[k], o = 3 + k * 4;
+        for (let q = 0; q < E.length; q += 14) {
+          const e = Math.hypot(sobra(E, q, sol, lugar, o, false), sobra(E, q + 7, sol, lugar, o, true));
+          restos.push(e);
+          pesos[k][q / 14] = 1 / (1 + (e / 0.008) ** 2);
+        }
+      }
     }
     restos.sort((p, q) => p - q);
     return { forma: [sol[0], sol[1], sol[2]], resto: restos[restos.length >> 1] };
   }
 
-  /** Las dos ecuaciones de un punto: primera imagen, girada y agrandada un poco, menos la segunda = corrimiento. */
-  function filas({ x, y, u, v }, o) {
-    const r = x * x + y * y, s = u * u + v * v;
-    return [
-      { c: [[0, x * x - u * u], [1, x * y - u * v], [2, r * x - s * u], [o, -1], [o + 2, -y], [o + 3, x]], b: u - x },
-      { c: [[0, x * y - u * v], [1, y * y - v * v], [2, r * y - s * v], [o + 1, -1], [o + 2, x], [o + 3, y]], b: v - y },
-    ];
+  /** Las dos ecuaciones de cada punto: primera imagen, girada y agrandada un poco, menos la segunda = corrimiento.
+      Cada una son siete números: los seis factores y el resultado. */
+  function ecuaciones(puntos) {
+    const E = new Float64Array(puntos.length * 14);
+    puntos.forEach(({ x, y, u, v }, i) => {
+      const r = x * x + y * y, s = u * u + v * v;
+      E.set([x * x - u * u, x * y - u * v, r * x - s * u, -1, -y, x, u - x], i * 14);
+      E.set([x * y - u * v, y * y - v * v, r * y - s * v, -1, x, y, v - y], i * 14 + 7);
+    });
+    return E;
+  }
+
+  /** A qué incógnita corresponde cada factor. o: la primera de este par. */
+  function columnasDe(lugar, o, segunda) {
+    lugar[0] = 0;
+    lugar[1] = 1;
+    lugar[2] = 2;
+    lugar[3] = segunda ? o + 1 : o;
+    lugar[4] = o + 2;
+    lugar[5] = o + 3;
+  }
+
+  function sobra(E, q, sol, lugar, o, segunda) {
+    columnasDe(lugar, o, segunda);
+    let s = E[q + 6];
+    for (let i = 0; i < 6; i++) s -= E[q + i] * sol[lugar[i]];
+    return s;
   }
 
   const PARES = 12;
@@ -234,6 +283,9 @@ Opitascopio.lente = (() => {
       this.pares = [];
       this.ref = null;
       this.t = -9;
+      this.chica = new Float32Array(4096);
+      this.recta = new Float32Array(4096);
+      this.libre = null;
     }
 
     /** Hay suficientes pares para fiarse. */
@@ -245,15 +297,20 @@ Opitascopio.lente = (() => {
     mirar(plano, t) {
       if (t >= this.t && t - this.t < 0.18) return false;
       this.t = t;
-      const chica = new Float32Array(4096);
+      const chica = this.chica, recta = this.recta;
       for (let y = 0; y < 64; y++) {
         for (let x = 0; x < 64; x++) {
           const i = y * 256 + x * 2;
           chica[y * 64 + x] = (plano[i] + plano[i + 1] + plano[i + N] + plano[i + N + 1]) / 4;
         }
       }
-      const yo = { k: c64.preparar(enderezar(chica, 64, this.forma)), d: null, plano, dx: 0, dy: 0 };
-      const ref = this.ref;
+      const k = c64.preparar(enderezar(chica, 64, this.forma, recta), null, false, this.libre ?? c64.nueva());
+      const ref = this.ref, yo = { k, d: null, plano, dx: 0, dy: 0 }, cambio = this.aprender(ref, yo);
+      this.libre = this.ref === yo ? ref?.k : k; // lo que ya no es referencia sirve para la próxima
+      return cambio;
+    }
+
+    aprender(ref, yo) {
       if (!ref) {
         this.ref = yo;
         return false;

@@ -68,7 +68,7 @@ Opitascopio.video = (() => {
   async function buscarOcular(sim) {
     for (let t = 0; t < Math.min(BUSCA_OCULAR, sim.duracion); t += 0.4) {
       await sim.irA(t);
-      const { g128 } = Opitascopio.lector.leer(sim.cuadroAmplio(), { parches: false });
+      const { g128 } = Opitascopio.lector.leer(sim.cuadroAmplio(), { parches: false, reusar: true });
       const c = sim.encuadrar(g128);
       if (c && c.r > 0.28) return t;
     }
@@ -81,7 +81,7 @@ Opitascopio.video = (() => {
       await sim.irA(t);
       const im = sim.cuadro();
       if (sim.perdidoDesde != null) continue;
-      const lec = Opitascopio.lector.leer(im, { parches: false });
+      const lec = Opitascopio.lector.leer(im, { parches: false, reusar: true });
       motor.det.tejido(lec.rgb, 2);
       if (motor.lente.mirar(motor.det.aplanar(lec.g128, 128), t)) motor.cambiarForma();
     }
@@ -115,7 +115,7 @@ Opitascopio.video = (() => {
       avance(t / sim.duracion, im);
       cuadros++;
       if (sim.perdidoDesde != null) continue;
-      const s = motor.procesar(Opitascopio.lector.leer(im, { desv: motor.desv }), t);
+      const s = motor.procesar(Opitascopio.lector.leer(im, { desv: motor.desv, reusar: true }), t);
       if (motor.estado === 'siguiendo') seguidos++;
       // nadie puede responder si es el mismo corte: se deja como fragmento aparte antes que mezclarlos
       if (motor.pregunta) motor.responderCorte(false);

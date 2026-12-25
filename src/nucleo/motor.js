@@ -16,6 +16,22 @@ Opitascopio.motor = (() => {
   const RECTO = { ang: 0, esc: 0 };
   /** Las láminas guardadas por versiones anteriores solo tienen la imagen ya girada. */
   const eje = f => (f.gc ? f : RECTO);
+  /** Imagen de 128 x 128 a la mitad. */
+  function mitad(o, g) {
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        const i = y * 256 + x * 2;
+        g[y * 64 + x] = (o[i] + o[i + 1] + o[i + 128] + o[i + 129]) / 4;
+      }
+    }
+    return g;
+  }
+  const contar = v => {
+    let n = 0;
+    for (let i = 0; i < v.length; i++) n += v[i];
+    return n;
+  };
+  const CHICAS = 40; // fotos en pequeño que se tienen a la mano: más de las que se comparan en un intento
   const med = a => { const o = [...a].sort((x, y) => x - y); return o[o.length >> 1]; };
 
   class Motor {
@@ -24,7 +40,7 @@ Opitascopio.motor = (() => {
       this.fotos = []; this.islas = { 1: { ox: 0, oy: 0 } }; this.omitidos = []; this.limites = {}; this.vacias = new Set(); this.ops = []; this.sig = 1; this.forzado = null;
       this.med = new Opitascopio.nitidez.Medidor(); this.det = new Opitascopio.detectores.Detectores(); this.foco = new Opitascopio.foco.Foco({ M, capacidades, planos: this.aj.planos });
       this.pos = { x: 0, y: 0 }; this.isla = 1; this.vel = { x: 0, y: 0 }; this.ang = 0; this.esc = 0; this.key = null; this.estado = 'inicio'; this.t = null; this.fallos = 0; this.sitio = { x: 0, y: 0 };
-      this.quieto = false; this.cq = 0; this.ult = -9; this.ultPos = null; this.esperaMov = null; this.vs = [.9]; this.cache = new Map(); this.rec = null; this.gananciaAviso = 0; this.perdidoDesde = 0; this.eventos = []; this.desv = null; this.nuevaIsla = false; this.rechazos = 0; this.lente = this.aj.calmado ? new Aprendiz() : null; this.crudas = new Map(); this.acerca = null; this.cadena = false; this.replan();
+      this.quieto = false; this.cq = 0; this.ult = -9; this.ultPos = null; this.esperaMov = null; this.vs = [.9]; this.cache = new Map(); this.rec = null; this.gananciaAviso = 0; this.perdidoDesde = 0; this.eventos = []; this.desv = null; this.nuevaIsla = false; this.rechazos = 0; this.lente = this.aj.calmado ? new Aprendiz() : null; this.crudas = new Map(); this.chicas = new Map(); this.gChica = new Float32Array(4096); this.gRecta = new Float32Array(16384); this.bolsa = []; this.acerca = null; this.cadena = false; this.replan();
     }
     /** ¿Hay que preguntar si es el mismo corte? seriados: true varios, false uno solo, null no se sabe. */
     dudaCorte(v, lejos) { return this.aj.seriados !== false && lejos || v < this.tipica - .035; }
@@ -33,20 +49,47 @@ Opitascopio.motor = (() => {
     /** Cómo deforma la imagen el conjunto de ocular y teléfono. */
     get forma() { return this.lente?.forma ?? PLANA; }
     get tipica() { return med(this.vs.slice(-15)); }
-    replan() { this.plan = Pl.planear(this.fotos, this.islas, { x: this.pos.x, y: this.pos.y, isla: this.estado === 'siguiendo' ? this.isla : null, omitidos: this.omitidos, limites: this.limites, vacias: this.vacias, forzado: this.forzado || this.acerca, previo: this.plan?.objetivo, castigo: q => 800 * (this.fallidas?.filter(p => Math.hypot(p.x - q.x, p.y - q.y) < 160).length || 0) }); this.tRuta = -9; }
+    replan() { this.plan = Pl.planear(this.fotos, this.islas, { x: this.pos.x, y: this.pos.y, isla: this.estado === 'siguiendo' ? this.isla : null, omitidos: this.omitidos, limites: this.limites, vacias: this.vacias, forzado: this.forzado || this.acerca, previo: this.plan?.objetivo, antes: this.plan?.mapa, castigo: q => 800 * (this.fallidas?.filter(p => Math.hypot(p.x - q.x, p.y - q.y) < 160).length || 0) }); this.tRuta = -9; }
     /** Se perdió camino a un hueco: la próxima vez se prefiere otro, y tras cuatro intentos se deja para revisar. */
     tropiezo() { const o = this.plan.objetivo; if (!o || this.forzado) return; (this.fallidas ||= []).push({ x: o.x, y: o.y }); if (this.fallidas.filter(p => Math.hypot(p.x - o.x, p.y - o.y) < 160).length >= 4) { this.omitidos.push({ x: o.x, y: o.y, isla: o.isla, solo: true }); this.eventos.push('hueco_dificil'); } this.replan(); }
     p128(f) { let p = this.cache.get(f.id); if (!p) { p = c128.preparar(Float32Array.from(f.g128)); this.cache.set(f.id, p); if (this.cache.size > 10) this.cache.delete(this.cache.keys().next().value); } return p; }
     /** La foto tal como la vio la cámara, sin girar: así se compara con lo que la cámara ve ahora. */
     p128c(f) { if (!f.gc || f.gc === f.g128) return this.p128(f); const id = 'c' + f.id; let p = this.cache.get(id); if (!p) { p = c128.preparar(Float32Array.from(f.gc)); this.cache.set(id, p); if (this.cache.size > 10) this.cache.delete(this.cache.keys().next().value); } return p; }
-    p64(f) { if (!f.k64) { const g = new Float32Array(4096), o = f.gc ?? f.g128; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const i = y * 256 + x * 2; g[y * 64 + x] = (o[i] + o[i + 1] + o[i + 128] + o[i + 129]) / 4; } f.k64 = c64.preparar(g); } return f.k64; }
+    /** La foto en pequeño, lista para comparar. Cada una pesa 0,4 MB: solo se guardan las últimas que se usaron. */
+    p64(f) {
+      const L = this.chicas, o = f.gc ?? f.g128;
+      let c = L.get(f.id);
+      if (c && c.de === o) {
+        L.delete(f.id); // vuelve al final: la que lleva más tiempo sin usarse queda primera
+        L.set(f.id, c);
+        return c.k;
+      }
+      if (c) L.delete(f.id);
+      else if (L.size >= CHICAS) {
+        const vieja = L.keys().next().value;
+        c = L.get(vieja);
+        L.delete(vieja);
+      }
+      c = { de: o, k: c64.preparar(mitad(o, this.gChica), null, false, c?.k) };
+      L.set(f.id, c);
+      return c.k;
+    }
+    /** Dónde preparar el cuadro de ahora: un lugar que ya nadie esté usando. */
+    lugarLibre() {
+      const usados = [this.kAhora, this.kAntes, this.key?.k, this.rec?.k, this.pregunta?.k];
+      const libre = this.bolsa.find(k => !usados.includes(k));
+      if (libre) return libre;
+      const k = c64.nueva();
+      this.bolsa.push(k);
+      return k;
+    }
 
     /** Un cuadro. lec: salida del lector. t: segundos. Devuelve el estado que necesita la pantalla. */
     procesar(lec, t) {
       // la cámara repitió el cuadro (teléfono lento): no aporta nada nuevo
       if (this.ultG && this.sal) { let ig = true; for (let i = 0; i < 4096; i += 37) if (lec.g64[i] !== this.ultG[i]) { ig = false; break; } if (ig) return { ...this.sal, pregunta: this.pregunta, estado: this.estado, tomar: null, orden: null, eventos: [], repetido: true, foco: this.sal.foco && { ...this.sal.foco, copiar: [] } }; } this.ultG = lec.g64;
       const dt = this.t == null ? .05 : Math.max(.001, t - this.t); this.t = t; this.eventos = [];
-      const ruido = this.med.R ? Math.sqrt(this.med.R[0] / 20) : 2, tej = this.det.tejido(lec.rgb, ruido), hay = tej.reduce((a, b) => a + b, 0) / 256, plano = this.det.aplanar(lec.g128, 128), otra = this.lente?.mirar(plano, t) && this.cambiarForma(), plano64 = this.plano64 = this.det.aplanar(lec.g64, 64), k = this.kAhora = c64.preparar(enderezar(plano64, 64, this.forma), this.det.tapa64, this.det.bandas > .12), p0 = { ...this.pos }, e0 = this.estado; lec = { ...lec, g128: enderezar(plano, 128, this.forma), plano, crudo128: lec.g128 }; this.lec = lec; this.tej = tej; this.textura = k.textura; this.g64 = lec.g64; this.hay = hay;
+      const ruido = this.med.R ? Math.sqrt(this.med.R[0] / 20) : 2, tej = this.det.tejido(lec.rgb, ruido), hay = contar(tej) / 256, plano = this.det.aplanar(lec.g128, 128), otra = this.lente?.mirar(plano, t) && this.cambiarForma(), plano64 = this.plano64 = this.det.aplanar(lec.g64, 64), k = this.kAhora = c64.preparar(enderezar(plano64, 64, this.forma, this.gChica), this.det.tapa64, this.det.bandas > .12, this.lugarLibre()), p0 = { ...this.pos }, e0 = this.estado; lec = { ...lec, g128: enderezar(plano, 128, this.forma, this.gRecta), plano, crudo128: lec.g128 }; this.lec = lec; this.tej = tej; this.textura = k.textura; this.g64 = lec.g64; this.hay = hay;
       this.seguir(k, hay, dt); if (this.estado === 'perdido') this.buscar(k, lec);
       if (!this.det.medido && this.estado === 'vidrio' && this.det.vidrioSeguro(lec.rgb)) this.aprenderFondo(lec.rgb, ruido);
       this.tQuieto = this.quieto ? (this.tQuieto || 0) + dt : 0;
@@ -195,10 +238,10 @@ Opitascopio.motor = (() => {
         f.gc = Uint8Array.from(recta, limpia);
         f.g128 = f.ang || f.esc ? Uint8Array.from(transformar(recta, 128, f.ang, 1 + f.esc), limpia) : f.gc;
         f.forma = [...this.forma];
-        f.k64 = null;
       }
       if (this.lente.maduro) this.crudas.clear();
       this.cache.clear();
+      this.chicas.clear();
       this.kAntes = null;
       if (this.key?.p) this.key.k = c64.preparar(enderezar(this.key.p, 64, this.forma), this.det.tapa64);
       this.eventos.push('forma');
@@ -252,7 +295,7 @@ Opitascopio.motor = (() => {
     }
     /** ¿La foto nueva también encaja en otro fragmento? Entonces eran el mismo tejido. */
     fundir(foto) {
-      let m = null; const k = this.p64(foto); if (this.islas[foto.isla].distinta) return null; for (const f of this.fotos) if (f.isla !== foto.isla && !this.islas[f.isla].distinta) { const r = c64.comparar(this.p64(f), k, { min: .16 }); if (r.v > .5 && (!m || r.v > m.r.v)) m = { f, r }; } if (!m) return null;
+      let m = null; if (this.islas[foto.isla].distinta) return null; for (const f of this.fotos) if (f.isla !== foto.isla && !this.islas[f.isla].distinta) { const r = c64.comparar(this.p64(f), this.p64(foto), { min: .16 }); if (r.v > .5 && (!m || r.v > m.r.v)) m = { f, r }; } if (!m) return null;
       const [mx, my] = mundo(eje(m.f), m.r.dx * 2, m.r.dy * 2), r = c128.comparar(this.p128(m.f), this.p128(foto), { x: mx, y: my, radio: 5, min: .1 }); if (r.v < Math.max(.55, this.tipica - .1)) return null;
       const u = { de: foto.isla, a: m.f.isla, foto, con: m.f.id, rx: r.dx * E128, ry: r.dy * E128, v: r.v };
       // dos cortes seguidos también encajan: si hay motivo para dudar, decide la persona
@@ -277,7 +320,7 @@ Opitascopio.motor = (() => {
     repetir(p) { this.forzado = p ? { x: p.x, y: p.y, isla: p.isla } : null; this.esperaMov = null; this.replan(); }
     retomar() { this.estado = this.fotos.length ? 'perdido' : 'inicio'; this.perdidoDesde = this.t || 0; this.key = null; this.rec = null; this.sinRef = true; }
 
-    serializar() { return { v: 1, M: this.M, forma: [...this.forma], upp: this.upp, guiado: this.guiado, islas: this.islas, omitidos: this.omitidos, limites: this.limites, sig: this.sig, vs: this.vs.slice(-15), ref: this.med.ref, fondo: this.det.medido ? this.det.fondo : null, texVidrio: this.det.texVidrio, fotos: this.fotos.map(({ k64, ...f }) => f) }; }
+    serializar() { return { v: 1, M: this.M, forma: [...this.forma], upp: this.upp, guiado: this.guiado, islas: this.islas, omitidos: this.omitidos, limites: this.limites, sig: this.sig, vs: this.vs.slice(-15), ref: this.med.ref, fondo: this.det.medido ? this.det.fondo : null, texVidrio: this.det.texVidrio, fotos: this.fotos.map(f => ({ ...f })) }; }
     static abrir(d, op) { const m = new Motor({ M: d.M, upp: d.upp, guiado: d.guiado, ...op }); m.fotos = d.fotos.map(f => ({ ...f })); m.islas = structuredClone(d.islas); m.omitidos = structuredClone(d.omitidos); m.limites = structuredClone(d.limites || {}); m.sig = d.sig; m.vs = [...d.vs]; if (m.lente) m.lente.forma = d.forma ? [...d.forma] : [0, 0, d.curva || 0]; m.med.ref = d.ref; if (d.fondo) { m.det.fondo = Float32Array.from(d.fondo); m.det.medido = true; m.det.texVidrio = d.texVidrio; m.det.ajustarFondo(); } m.retomar(); m.replan(); return m; }
   }
   return { Motor, E64, E128 };

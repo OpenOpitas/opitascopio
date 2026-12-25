@@ -54,45 +54,76 @@ Opitascopio.union = (() => {
 
   /* ---------- mínimos cuadrados con desconfianza ---------- */
 
-  /** filas: [{ i: índices, v: valores, b }]. rigidez: cuánto se resiste cada incógnita a alejarse de cero.
-      Lo que no concuerda con el resto pesa cada vez menos. */
-  function resolver(n, filas, rigidez, escala, vueltas = 5) {
-    const x = new Float64Array(n), peso = new Float64Array(filas.length).fill(1);
-    const prod = v => { // (AᵀWA + rigidez) v
-      const s = new Float64Array(n);
-      for (let k = 0; k < n; k++) s[k] = rigidez[k] * v[k];
-      filas.forEach((f, q) => {
-        let r = 0;
-        for (let k = 0; k < f.i.length; k++) r += f.v[k] * v[f.i[k]];
-        r *= peso[q];
-        for (let k = 0; k < f.i.length; k++) s[f.i[k]] += f.v[k] * r;
-      });
+  const K = 9; // incógnitas que toca cada ecuación
+
+  /** Muchas ecuaciones de nueve factores, en listas corridas. Con cientos de fotos son más de cien mil:
+      guardarlas como objetos sueltos llenaría la memoria del teléfono. */
+  class Ecuaciones {
+    constructor(cuantas = 256) {
+      this.n = 0;
+      this.reservar(cuantas);
+    }
+    reservar(cuantas) {
+      const { i, v, b } = this;
+      this.i = new Int32Array(cuantas * K);
+      this.v = new Float64Array(cuantas * K);
+      this.b = new Float64Array(cuantas);
+      if (!i) return;
+      this.i.set(i);
+      this.v.set(v);
+      this.b.set(b);
+    }
+    /** Sitio para una más. Devuelve dónde escribir sus nueve incógnitas y factores. */
+    otra(b) {
+      if (this.n === this.b.length) this.reservar(this.n * 2);
+      this.b[this.n] = b;
+      return this.n++ * K;
+    }
+    vaciar() {
+      this.n = 0;
+      return this;
+    }
+  }
+
+  /** rigidez: cuánto se resiste cada incógnita a alejarse de cero. Lo que no concuerda con el resto pesa cada vez
+      menos. */
+  function resolver(n, E, rigidez, escala, vueltas = 5) {
+    const { i: I, v: V, b: B, n: m } = E, x = new Float64Array(n), peso = new Float64Array(m).fill(1);
+    const r = new Float64Array(n), z = new Float64Array(n), p = new Float64Array(n), ap = new Float64Array(n);
+    const diag = new Float64Array(n);
+    const punto = (a, b) => {
+      let s = 0;
+      for (let k = 0; k < n; k++) s += a[k] * b[k];
       return s;
     };
     for (let vuelta = 0; vuelta < vueltas; vuelta++) {
-      const r = new Float64Array(n), diag = Float64Array.from(rigidez);
-      filas.forEach((f, q) => {
-        let e = f.b;
-        for (let k = 0; k < f.i.length; k++) e -= f.v[k] * x[f.i[k]];
-        peso[q] = 1 / (1 + (e / escala) ** 2);
-        for (let k = 0; k < f.i.length; k++) {
-          r[f.i[k]] += peso[q] * f.v[k] * e;
-          diag[f.i[k]] += peso[q] * f.v[k] * f.v[k];
+      r.fill(0);
+      diag.set(rigidez);
+      for (let q = 0, o = 0; q < m; q++, o += K) {
+        let e = B[q];
+        for (let k = o; k < o + K; k++) e -= V[k] * x[I[k]];
+        const d = e / escala, w = peso[q] = 1 / (1 + d * d);
+        for (let k = o; k < o + K; k++) {
+          r[I[k]] += w * V[k] * e;
+          diag[I[k]] += w * V[k] * V[k];
         }
-      });
-      for (let k = 0; k < n; k++) r[k] -= rigidez[k] * x[k];
-      let z = r.map((v, k) => v / diag[k]), p = z.slice(), rz = r.reduce((s, v, k) => s + v * z[k], 0);
+      }
+      for (let k = 0; k < n; k++) {
+        r[k] -= rigidez[k] * x[k];
+        z[k] = r[k] / diag[k];
+      }
+      p.set(z);
+      let rz = punto(r, z);
       const meta = rz * 1e-10;
       for (let it = 0; it < 250 && rz > meta && rz > 1e-14; it++) {
-        const ap = prod(p);
-        const alfa = rz / p.reduce((s, v, k) => s + v * ap[k], 0);
+        producto(ap, p, I, V, peso, rigidez, n, m);
+        const alfa = rz / punto(p, ap);
         for (let k = 0; k < n; k++) {
           x[k] += alfa * p[k];
           r[k] -= alfa * ap[k];
+          z[k] = r[k] / diag[k];
         }
-        z = r.map((v, k) => v / diag[k]);
-        const nuevo = r.reduce((s, v, k) => s + v * z[k], 0);
-        const beta = nuevo / rz;
+        const nuevo = punto(r, z), beta = nuevo / rz;
         rz = nuevo;
         for (let k = 0; k < n; k++) p[k] = z[k] + beta * p[k];
       }
@@ -100,30 +131,43 @@ Opitascopio.union = (() => {
     return { x, peso };
   }
 
+  /** s = (AᵀWA + rigidez) v */
+  function producto(s, v, I, V, peso, rigidez, n, m) {
+    for (let k = 0; k < n; k++) s[k] = rigidez[k] * v[k];
+    for (let q = 0, o = 0; q < m; q++, o += K) {
+      let r = 0;
+      for (let k = o; k < o + K; k++) r += V[k] * v[I[k]];
+      r *= peso[q];
+      for (let k = o; k < o + K; k++) s[I[k]] += V[k] * r;
+    }
+  }
+
   /* ---------- 1. puntos iguales y posición fina ---------- */
 
   const R = 12; // medio lado del cuadro que se busca, en la imagen gris
 
-  function cuadro(g, x, y, salto) {
-    const v = [];
-    let s = 0;
+  /** El cuadro que rodea a un punto, sin su tono medio. Se escribe en a, que se reusa. */
+  function cuadro(a, g, x, y, salto) {
+    const { v } = a;
+    let s = 0, n = 0;
     for (let j = -R; j <= R; j += salto) {
-      for (let i = -R; i <= R; i += salto) {
-        const q = g[(y + j) * G + x + i];
-        v.push(q);
-        s += q;
+      for (let i = -R, k = (y + j) * G + x - R; i <= R; i += salto, k += salto) {
+        s += v[n++] = g[k];
       }
     }
-    const media = s / v.length;
+    const media = s / n;
     let e = 0;
-    for (let k = 0; k < v.length; k++) {
-      v[k] -= media;
-      e += v[k] * v[k];
+    for (let k = 0; k < n; k++) {
+      const q = v[k] -= media;
+      e += q * q;
     }
-    return { v, e };
+    a.e = e;
+    a.n = n;
+    return a;
   }
 
   function parecido(a, g, x, y, salto) {
+    const v = a.v;
     let s = 0, ss = 0, sa = 0, k = 0;
     for (let j = -R; j <= R; j += salto) {
       const fila = (y + j) * G + x;
@@ -131,52 +175,69 @@ Opitascopio.union = (() => {
         const q = g[fila + i];
         s += q;
         ss += q * q;
-        sa += a.v[k++] * q;
+        sa += v[k++] * q;
       }
     }
     return sa / Math.sqrt(a.e * Math.max(1e-6, ss - (s * s) / k));
   }
 
+  // borradores de la búsqueda: el cuadro tosco, el fino y los parecidos ya calculados
+  const TOSCO = { v: new Float64Array(169), e: 0, n: 0 }, FINO = { v: new Float64Array(625), e: 0, n: 0 };
+  const AN = 61, VISTOS = new Float64Array(AN * AN), TOSCOS = new Float64Array(AN * AN);
+  const ALREDEDOR = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  const dentro = (x, y) => x >= R + 1 && y >= R + 1 && x < G - R - 1 && y < G - R - 1;
+  const cima = (a, b, c) => {
+    const d = a - 2 * b + c;
+    return d < 0 ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * d))) : 0;
+  };
+
   /** Busca en B el cuadro que rodea a (ax, ay) en A. Devuelve el lugar con decimales, o null si hay duda. */
   function buscarCuadro(ga, gb, ax, ay, bx, by, alcance) {
-    const dentro = (x, y) => x >= R + 1 && y >= R + 1 && x < G - R - 1 && y < G - R - 1;
-    const tosco = cuadro(ga, ax, ay, 2);
-    if (tosco.e / tosco.v.length < 9) return null; // vidrio o tejido liso: no hay de qué agarrarse
-    let mejor = -1, mx = 0, my = 0;
-    const vistos = [];
+    const tosco = cuadro(TOSCO, ga, ax, ay, 2);
+    if (tosco.e / tosco.n < 9) return null; // vidrio o tejido liso: no hay de qué agarrarse
+    let mejor = -1, mx = 0, my = 0, n = 0;
     for (let j = -alcance; j <= alcance; j += 2) {
-      for (let i = -alcance; i <= alcance; i += 2) {
-        if (!dentro(bx + i, by + j)) continue;
-        const v = parecido(tosco, gb, bx + i, by + j, 2);
-        vistos.push([v, i, j]);
-        if (v > mejor) { mejor = v; mx = i; my = j; }
+      for (let i = -alcance; i <= alcance; i += 2, n++) {
+        const v = TOSCOS[n] = dentro(bx + i, by + j) ? parecido(tosco, gb, bx + i, by + j, 2) : -1;
+        if (v > mejor) {
+          mejor = v;
+          mx = i;
+          my = j;
+        }
       }
     }
     if (mejor < 0.55) return null;
-    const rival = Math.max(-1, ...vistos.filter(q => Math.hypot(q[1] - mx, q[2] - my) > 5).map(q => q[0]));
+    let rival = -1;
+    n = 0;
+    for (let j = -alcance; j <= alcance; j += 2) {
+      for (let i = -alcance; i <= alcance; i += 2, n++) {
+        if (TOSCOS[n] > rival && (i - mx) * (i - mx) + (j - my) * (j - my) > 25) rival = TOSCOS[n];
+      }
+    }
     if (mejor - rival < 0.06) return null; // tejido repetido: podría ser cualquiera de los dos
-    const fino = cuadro(ga, ax, ay, 1), en = new Map();
+    const fino = cuadro(FINO, ga, ax, ay, 1), medio = AN >> 1;
+    VISTOS.fill(-2);
     const ver = (i, j) => {
-      const c = `${i},${j}`;
-      if (!en.has(c)) en.set(c, dentro(bx + i, by + j) ? parecido(fino, gb, bx + i, by + j, 1) : -1);
-      return en.get(c);
+      const k = (j + medio) * AN + i + medio;
+      if (VISTOS[k] === -2) VISTOS[k] = dentro(bx + i, by + j) ? parecido(fino, gb, bx + i, by + j, 1) : -1;
+      return VISTOS[k];
     };
     let cx = mx, cy = my;
     for (let paso = 0; paso < 6; paso++) {
-      let q = [ver(cx, cy), cx, cy];
-      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        const v = ver(cx + i, cy + j);
-        if (v > q[0]) q = [v, cx + i, cy + j];
+      let v = ver(cx, cy), qx = cx, qy = cy;
+      for (const [i, j] of ALREDEDOR) {
+        const w = ver(cx + i, cy + j);
+        if (w <= v) continue;
+        v = w;
+        qx = cx + i;
+        qy = cy + j;
       }
-      if (q[1] === cx && q[2] === cy) break;
-      [, cx, cy] = q;
+      if (qx === cx && qy === cy) break;
+      cx = qx;
+      cy = qy;
     }
     const v = ver(cx, cy);
     if (v < 0.7) return null;
-    const cima = (a, b, c) => {
-      const d = a - 2 * b + c;
-      return d < 0 ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * d))) : 0;
-    };
     return {
       v,
       x: bx + cx + cima(ver(cx - 1, cy), v, ver(cx + 1, cy)),
@@ -214,19 +275,23 @@ Opitascopio.union = (() => {
 
   /** Incógnitas: por foto, corrimiento x, y, tamaño y giro; y un solo cambio de la forma del lente para todas. */
   function afinar(ms, puntos) {
-    const G0 = ms.length * 4, n = G0 + 3, filas = [];
+    const G0 = ms.length * 4, n = G0 + 3, E = new Ecuaciones(puntos.length * 2);
     for (const p of puntos) {
       const mi = ms[p.i], mj = ms[p.j];
       const [ax, ay] = alLienzo(mi, p.px, p.py), [bx, by] = alLienzo(mj, p.qx, p.qy);
       const ux = (mi.a * p.px + mi.b * p.py) / H, uy = (mi.c * p.px + mi.d * p.py) / H;
       const wx = (mj.a * p.qx + mj.b * p.qy) / H, wy = (mj.c * p.qx + mj.d * p.qy) / H;
-      const fa = [p.px / H, p.py / H, (p.px ** 2 + p.py ** 2) / (H * H)];
-      const fb = [p.qx / H, p.qy / H, (p.qx ** 2 + p.qy ** 2) / (H * H)];
-      const I = p.i * 4, J = p.j * 4;
-      const enX = [1, ux, -uy, -1, -wx, wy, ...fa.map((v, k) => ux * v - wx * fb[k])];
-      const enY = [1, uy, ux, -1, -wy, -wx, ...fa.map((v, k) => uy * v - wy * fb[k])];
-      filas.push({ i: [I, I + 2, I + 3, J, J + 2, J + 3, G0, G0 + 1, G0 + 2], v: enX, b: bx - ax });
-      filas.push({ i: [I + 1, I + 2, I + 3, J + 1, J + 2, J + 3, G0, G0 + 1, G0 + 2], v: enY, b: by - ay });
+      const fa = [p.px / H, p.py / H, (p.px * p.px + p.py * p.py) / (H * H)];
+      const fb = [p.qx / H, p.qy / H, (p.qx * p.qx + p.qy * p.qy) / (H * H)];
+      const I = p.i * 4, J = p.j * 4, x = E.otra(bx - ax), y = E.otra(by - ay);
+      E.i.set([I, I + 2, I + 3, J, J + 2, J + 3, G0, G0 + 1, G0 + 2], x);
+      E.v.set([1, ux, -uy, -1, -wx, wy], x);
+      E.i.set([I + 1, I + 2, I + 3, J + 1, J + 2, J + 3, G0, G0 + 1, G0 + 2], y);
+      E.v.set([1, uy, ux, -1, -wy, -wx], y);
+      for (let k = 0; k < 3; k++) {
+        E.v[x + 6 + k] = ux * fa[k] - wx * fb[k];
+        E.v[y + 6 + k] = uy * fa[k] - wy * fb[k];
+      }
     }
     const rigidez = new Float64Array(n);
     for (let k = 0; k < ms.length; k++) {
@@ -235,7 +300,7 @@ Opitascopio.union = (() => {
       rigidez[k * 4 + 3] = 1 / 6 ** 2;
     }
     for (let k = 0; k < 3; k++) rigidez[G0 + k] = 1 / 40 ** 2;
-    const { x } = resolver(n, filas, rigidez, 1.5);
+    const { x } = resolver(n, E, rigidez, 1.5);
     const nuevas = ms.map((m, k) => {
       const s = 1 + x[k * 4 + 2] / H, t = x[k * 4 + 3] / H;
       return {
@@ -282,6 +347,10 @@ Opitascopio.union = (() => {
     return [x, y, x * x, y * y, x * y, r * r, r * r * r];
   };
   const NB = 7;
+  /** La misma cuenta para cada uno de los 40 x 40 cuadros de la foto, hecha una sola vez. */
+  const BASES = Array.from({ length: C * C }, (_, k) => (
+    base(((k % C + 0.5) * 16 - H) / H, (((k / C | 0) + 0.5) * 16 - H) / H)
+  ));
 
   /** Cuadros de vidrio vacío: sin tejido alrededor, lisos y de los más claros de la foto.
       El vidrio es igual en toda la lámina, así que sirve para comparar fotos aunque no se encimen. */
@@ -307,58 +376,77 @@ Opitascopio.union = (() => {
     return L;
   }
 
-  /** chicas: por foto, 40 x 40 x 3 con el color medio de cada cuadro de 16 píxeles.
-      Devuelve por canal, en logaritmos, el brillo de cada foto, la sombra común y el brillo del vidrio. */
-  function luz(ms, pares, chicas, fotos) {
-    const invs = ms.map(inversa), n = ms.length;
-    const muestras = [];
+  /** Cuadros que ven dos fotos a la vez: cuál es en la primera (a), dónde cae en la segunda (s, t) y cuánto cambia
+      entre los dos lugares la forma de la sombra (d). */
+  function muestrear(ms, invs, pares) {
+    const tope = pares.length * 169;
+    const M = {
+      n: 0, i: new Int32Array(tope), j: new Int32Array(tope), a: new Int32Array(tope),
+      s: new Float64Array(tope), t: new Float64Array(tope), d: new Float64Array(tope * NB),
+    };
     for (const [i, j] of pares) {
       for (let v = 1; v < C; v += 3) {
         for (let u = 1; u < C; u += 3) {
-          const px = (u + 0.5) * 16 - H, py = (v + 0.5) * 16 - H;
-          const [X, Y] = alLienzo(ms[i], px, py);
+          const [X, Y] = alLienzo(ms[i], (u + 0.5) * 16 - H, (v + 0.5) * 16 - H);
           const [qx, qy] = aLaFoto(ms[j], invs[j], X, Y);
           const s = (qx + H) / 16 - 0.5, t = (qy + H) / 16 - 0.5;
           if (s < 0 || t < 0 || s > C - 1.01 || t > C - 1.01) continue;
-          const fa = base(px / H, py / H), fb = base(qx / H, qy / H);
-          muestras.push({ i, j, a: (v * C + u) * 3, s, t, fa, fb });
+          const m = M.n++, fa = BASES[v * C + u], fb = base(qx / H, qy / H);
+          M.i[m] = i;
+          M.j[m] = j;
+          M.a[m] = v * C + u;
+          M.s[m] = s;
+          M.t[m] = t;
+          for (let k = 0; k < NB; k++) M.d[m * NB + k] = fa[k] - fb[k];
         }
       }
     }
+    return M;
+  }
+
+  /** chicas: por foto, 40 x 40 x 3 con el color medio de cada cuadro de 16 píxeles.
+      Devuelve por canal, en logaritmos, el brillo de cada foto, la sombra común y el brillo del vidrio. */
+  function luz(ms, pares, chicas, fotos) {
+    const invs = ms.map(inversa), n = ms.length, M = muestrear(ms, invs, pares);
     const vidrio = fotos.map((f, k) => buscarVidrio(f, chicas[k]));
     const cuantos = vidrio.reduce((s, v) => s + v.length, 0);
+    const E = new Ecuaciones(M.n + cuantos), rigidez = new Float64Array(n + NB + 1).fill(0.05);
+    for (let k = 0; k < n; k++) rigidez[k] = 1.5;
     const canales = [0, 1, 2].map(ch => {
-      const filas = [], datos = new Uint16Array(n);
+      const datos = new Uint16Array(n);
+      E.vaciar();
       vidrio.forEach((L, foto) => {
         for (const [u, v] of L) {
           const c = chicas[foto][(v * C + u) * 3 + ch];
           if (c < 14 || c > 252) continue;
-          const b = base((u + 0.5) * 16 / H - 1, (v + 0.5) * 16 / H - 1), idx = [foto, n + NB], val = [1, 1];
+          const b = base((u + 0.5) * 16 / H - 1, (v + 0.5) * 16 / H - 1), o = E.otra(Math.log(c / 200));
+          E.i[o] = foto;
+          E.i[o + 1] = n + NB;
+          E.v[o] = E.v[o + 1] = 1;
           for (let k = 0; k < NB; k++) {
-            idx.push(n + k);
-            val.push(b[k]);
+            E.i[o + 2 + k] = n + k;
+            E.v[o + 2 + k] = b[k];
           }
-          filas.push({ i: idx, v: val, b: Math.log(c / 200) });
           datos[foto]++;
         }
       });
-      for (const m of muestras) {
-        const va = chicas[m.i][m.a + ch], vb = tomar(chicas[m.j], m.s, m.t, ch);
+      for (let m = 0; m < M.n; m++) {
+        const i = M.i[m], j = M.j[m], va = chicas[i][M.a[m] * 3 + ch], vb = tomar(chicas[j], M.s[m], M.t[m], ch);
         if (va < 14 || vb < 14 || va > 251 || vb > 251) continue;
-        const idx = [m.i, m.j], val = [1, -1];
+        const o = E.otra(Math.log(va / vb));
+        E.i[o] = i;
+        E.i[o + 1] = j;
+        E.v[o] = 1;
+        E.v[o + 1] = -1;
         for (let k = 0; k < NB; k++) {
-          idx.push(n + k);
-          val.push(m.fa[k] - m.fb[k]);
+          E.i[o + 2 + k] = n + k;
+          E.v[o + 2 + k] = M.d[m * NB + k];
         }
-        filas.push({ i: idx, v: val, b: Math.log(va / vb) });
-        datos[m.i]++;
-        datos[m.j]++;
+        datos[i]++;
+        datos[j]++;
       }
-      const rigidez = new Float64Array(n + NB + 1).fill(0.05);
-      for (let k = 0; k < n; k++) rigidez[k] = 1.5;
-      const { x } = resolver(n + NB + 1, filas, rigidez, 0.05, 6);
-      const visto = cuantos >= 40;
-      const vidrioVisto = visto ? 200 * Math.exp(x[n + NB]) : null;
+      const { x } = resolver(n + NB + 1, E, rigidez, 0.05, 6);
+      const vidrioVisto = cuantos >= 40 ? 200 * Math.exp(x[n + NB]) : null;
       return { brillo: x.slice(0, n), sombra: x.slice(n, n + NB), vidrio: vidrioVisto, datos };
     });
     completar(canales, n);
@@ -455,47 +543,93 @@ Opitascopio.union = (() => {
     });
   }
 
+  // Una fila de la tesela: dónde cae cada píxel en la foto y cuánto pesa. Es la cuenta que más se repite de toda
+  // la app. Va en tres pasadas cortas porque el navegador las acelera mucho mejor que una larga.
+  const FX = new Float64Array(2048), FY = new Float64Array(2048), FW = new Float64Array(2048);
+
+  /** Dónde caen en la foto n píxeles seguidos del lienzo, empezando en (X, Y). */
+  function ubicar({ inv, m }, X, Y, n) {
+    const { a, c } = inv, centro = m.x, dy = Y - m.y, bx = inv.b * dy, by = inv.d * dy, [ix, iy, curva] = m.f;
+    for (let x = 0; x < n; x++) {
+      const dx = X + x - centro, qx = a * dx + bx, qy = c * dx + by, nx = qx / H, ny = qy / H;
+      const g = ix * nx + iy * ny, r = curva * (nx * nx + ny * ny), gg = 2 * g; // lo mismo que lente.inverso
+      let k = 1 / (1 + g + r);
+      k -= (k * (1 + k * (g + k * r)) - 1) / (1 + k * (gg + 3 * k * r));
+      k -= (k * (1 + k * (g + k * r)) - 1) / (1 + k * (gg + 3 * k * r));
+      k -= (k * (1 + k * (g + k * r)) - 1) / (1 + k * (gg + 3 * k * r));
+      FX[x] = qx * k;
+      FY[x] = qy * k;
+    }
+  }
+
+  /** Cuánto pesa cada uno: más cerca del centro, más. Cero si cae fuera de la foto. */
+  function pesar(n, zona, fija) {
+    const tope = H - 1.5, t = PESO.t, cuantos = PESO.n;
+    for (let x = 0; x < n; x++) {
+      const px = FX[x], py = FY[x], lx = px < 0 ? -px : px, ly = py < 0 ? -py : py;
+      const borde = tope - (lx > ly ? lx : ly);
+      if (!(borde > 0)) {
+        FW[x] = 0;
+        continue;
+      }
+      const lugar = (((px * px + py * py) / (H * H)) * 0.5 * cuantos) | 0;
+      let w = t[lugar < cuantos ? lugar : cuantos];
+      if (borde < 14) {
+        const r = borde / 14;
+        w *= r * r;
+      }
+      FW[x] = w;
+    }
+    if (zona) {
+      for (let x = 0; x < n; x++) {
+        FW[x] *= zona[((((FY[x] + H) * 3) / F) | 0) * 3 + (((FX[x] + H) * 3) / F | 0)] ?? 1;
+      }
+    }
+    if (!fija) return;
+    const mx = (fija.x - 0.5) * F, my = (fija.y - 0.5) * F, mr = ((fija.r + 0.04) * F) ** 2;
+    for (let x = 0; x < n; x++) {
+      const ex = FX[x] - mx, ey = FY[x] - my;
+      if (ex * ex + ey * ey < mr) FW[x] *= 1e-4;
+    }
+  }
+
+  /** Suma los colores de una fila, ya corregidos. o: primer valor de la fila en el acumulador. */
+  function mezclar(ac, o, n, q, pix) {
+    const { factores: [f0, f1, f2], gana: [g0, g1, g2], vacio } = q;
+    for (let x = 0; x < n; x++, o += 4) {
+      const w = FW[x];
+      if (w === 0) continue;
+      const u = FX[x] + H - 0.5, v = FY[x] + H - 0.5, i = u | 0, j = v | 0, p = u - i, s = v - j;
+      const a = (j * F + i) * 4, b = a + F * 4, l = (j >> 2) * L4 + (i >> 2);
+      const c00 = (1 - p) * (1 - s), c10 = p * (1 - s), c01 = (1 - p) * s, c11 = p * s;
+      const rojo = pix[a] * c00 + pix[a + 4] * c10 + pix[b] * c01 + pix[b + 4] * c11;
+      const verde = pix[a + 1] * c00 + pix[a + 5] * c10 + pix[b + 1] * c01 + pix[b + 5] * c11;
+      const azul = pix[a + 2] * c00 + pix[a + 6] * c10 + pix[b + 2] * c01 + pix[b + 6] * c11;
+      let cr = g0 * f0[l] * rojo, cg = g1 * f1[l] * verde, cb = g2 * f2[l] * azul;
+      if (vacio && (rojo > 243 || verde > 243 || azul > 243) && vacio[(j / 40 | 0) * 16 + (i / 40 | 0)]) {
+        // vidrio quemado: el valor real era mayor
+        const t = Math.min(1, (Math.max(rojo, verde, azul) - 243) / 10);
+        if (cr < VIDRIO) cr += (VIDRIO - cr) * t;
+        if (cg < VIDRIO) cg += (VIDRIO - cg) * t;
+        if (cb < VIDRIO) cb += (VIDRIO - cb) * t;
+      }
+      ac[o] += w * cr;
+      ac[o + 1] += w * cg;
+      ac[o + 2] += w * cb;
+      ac[o + 3] += w;
+    }
+  }
+
   /** Suma una foto dentro de una tesela. pix: 640 x 640 RGBA. ac: acumulador de 4 valores por píxel. */
   function sumar(ac, T, X0, Y0, q, pix) {
     const x0 = Math.max(0, Math.floor(q.caja[0] - X0)), x1 = Math.min(T, Math.ceil(q.caja[2] - X0));
     const y0 = Math.max(0, Math.floor(q.caja[1] - Y0)), y1 = Math.min(T, Math.ceil(q.caja[3] - Y0));
-    const { inv, m, gana, factores, zona, fija } = q, [f0, f1, f2] = factores, tope = H - 1.5;
-    const mx = fija ? (fija.x - 0.5) * F : 0, my = fija ? (fija.y - 0.5) * F : 0;
-    const mr = fija ? ((fija.r + 0.04) * F) ** 2 : 0;
+    if (x1 <= x0) return;
+    const zona = q.zona.every(v => v === 1) && (q.zona.length === 9 || !q.zona.length) ? null : q.zona;
     for (let y = y0; y < y1; y++) {
-      const dy = Y0 + y + 0.5 - m.y;
-      for (let x = x0; x < x1; x++) {
-        const dx = X0 + x + 0.5 - m.x;
-        const qx = inv.a * dx + inv.b * dy, qy = inv.c * dx + inv.d * dy;
-        const k = inverso(m.f, qx / H, qy / H);
-        const px = qx * k, py = qy * k;
-        const borde = tope - Math.max(px < 0 ? -px : px, py < 0 ? -py : py);
-        if (borde <= 0) continue;
-        let w = PESO.t[Math.min(PESO.n, (((px * px + py * py) / (H * H)) * 0.5 * PESO.n) | 0)];
-        if (borde < 14) w *= (borde / 14) ** 2;
-        w *= zona[((((py + H) * 3) / F) | 0) * 3 + (((px + H) * 3) / F | 0)] ?? 1;
-        if (fija && (px - mx) ** 2 + (py - my) ** 2 < mr) w *= 1e-4;
-        const u = px + H - 0.5, v = py + H - 0.5, i = u | 0, j = v | 0, p = u - i, s = v - j;
-        const a = (j * F + i) * 4, b = a + F * 4;
-        const c00 = (1 - p) * (1 - s), c10 = p * (1 - s), c01 = (1 - p) * s, c11 = p * s;
-        const l = ((j >> 2) * L4) + (i >> 2), o = (y * T + x) * 4;
-        const r = pix[a] * c00 + pix[a + 4] * c10 + pix[b] * c01 + pix[b + 4] * c11;
-        const g = pix[a + 1] * c00 + pix[a + 5] * c10 + pix[b + 1] * c01 + pix[b + 5] * c11;
-        const z = pix[a + 2] * c00 + pix[a + 6] * c10 + pix[b + 2] * c01 + pix[b + 6] * c11;
-        let cr = gana[0] * f0[l] * r, cg = gana[1] * f1[l] * g, cb = gana[2] * f2[l] * z;
-        const alto = Math.max(r, g, z);
-        // vidrio quemado: el valor real era mayor
-        if (alto > 243 && q.vacio?.[(j / 40 | 0) * 16 + (i / 40 | 0)]) {
-          const t = Math.min(1, (alto - 243) / 10);
-          if (cr < VIDRIO) cr += (VIDRIO - cr) * t;
-          if (cg < VIDRIO) cg += (VIDRIO - cg) * t;
-          if (cb < VIDRIO) cb += (VIDRIO - cb) * t;
-        }
-        ac[o] += w * cr;
-        ac[o + 1] += w * cg;
-        ac[o + 2] += w * cb;
-        ac[o + 3] += w;
-      }
+      ubicar(q, X0 + x0 + 0.5, Y0 + y + 0.5, x1 - x0);
+      pesar(x1 - x0, zona, q.fija);
+      mezclar(ac, (y * T + x0) * 4, x1 - x0, q, pix);
     }
   }
 
@@ -510,5 +644,5 @@ Opitascopio.union = (() => {
     }
   }
 
-  return { F, G, C, geometria, luz, preparar, sumar, terminar, resolver };
+  return { F, G, C, geometria, luz, preparar, sumar, terminar };
 })();

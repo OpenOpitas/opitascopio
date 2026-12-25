@@ -5,9 +5,51 @@
    Por eso se estima comparando dos cuadros quietos y se descuenta en cada nivel. */
 Opitascopio.nitidez = (() => {
   const T = 64, SUFICIENTE = .55, ZONA = .46; // .46 equivale a un desenfoque de ~0,9 px
-  function energia(g, n) { let s = 0; for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) { const i = y * n + x, v = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - n] - g[i + n]; s += v * v; } return s / (n - 2) ** 2; }
-  function mitad(g, n) { const m = n >> 1, r = new Float32Array(m * m); for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const i = 2 * y * n + 2 * x; r[y * m + x] = (g[i] + g[i + 1] + g[i + n] + g[i + n + 1]) / 4; } return r; }
-  function niveles(g) { const a = mitad(g, T), b = mitad(a, T >> 1), c = mitad(b, T >> 2); return [energia(g, T), energia(a, T >> 1), energia(b, T >> 2), energia(c, T >> 3)]; }
+  /** Cuánto cambia la imagen de un punto a sus vecinos. */
+  function energia(g, n) {
+    let s = 0;
+    for (let y = 1; y < n - 1; y++) {
+      for (let i = y * n + 1, fin = i + n - 2; i < fin; i++) {
+        const v = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - n] - g[i + n];
+        s += v * v;
+      }
+    }
+    return s / ((n - 2) * (n - 2));
+  }
+
+  function mitad(g, n, r) {
+    const m = n >> 1;
+    for (let y = 0; y < m; y++) {
+      for (let x = 0; x < m; x++) {
+        const i = 2 * y * n + 2 * x;
+        r[y * m + x] = (g[i] + g[i + 1] + g[i + n] + g[i + n + 1]) / 4;
+      }
+    }
+    return r;
+  }
+
+  // borradores: se miden nueve zonas varias veces por segundo, sin gastar memoria nueva
+  const A = new Float32Array(1024), B = new Float32Array(256), C = new Float32Array(64), RESTA = new Float32Array(T * T);
+  function niveles(g) {
+    mitad(g, T, A);
+    mitad(A, T >> 1, B);
+    mitad(B, T >> 2, C);
+    return [energia(g, T), energia(A, T >> 1), energia(B, T >> 2), energia(C, T >> 3)];
+  }
+
+  /** Lo que cambió entre dos cuadros quietos es ruido de la cámara. Quita antes el cambio de brillo. */
+  function ruidoEntre(g, p) {
+    const d = RESTA;
+    let m = 0;
+    for (let i = 0; i < d.length; i++) {
+      const v = g[i] - p[i];
+      d[i] = v;
+      m += v;
+    }
+    m /= d.length;
+    for (let i = 0; i < d.length; i++) d[i] -= m;
+    return niveles(d).map(e => e / 2);
+  }
 
   class Medidor {
     constructor() { this.prev = null; this.R = null; this.ref = .75; this.piso = .27; this.picos = []; }
@@ -15,12 +57,14 @@ Opitascopio.nitidez = (() => {
         hay: fracción de tejido en cada zona, según el color. Devuelve por zona {v, crudo, conf, motivo}. */
     medir(parches, { quieto = false, hay = null } = {}) {
       if (quieto && this.prev) {
-        const v = parches.map((g, k) => { const p = this.prev[k], d = new Float32Array(T * T); let m = 0; for (let i = 0; i < d.length; i++) m += d[i] = g[i] - p[i]; m /= d.length; for (let i = 0; i < d.length; i++) d[i] -= m; return niveles(d).map(e => e / 2); });
+        const v = parches.map((g, k) => ruidoEntre(g, this.prev[k]));
         // la mediana entre zonas ignora las que sí cambiaron (algo se movió o cambió el foco)
         const med = [0, 1, 2, 3].map(l => v.map(q => q[l]).sort((a, b) => a - b)[3]);
         this.R = this.R ? this.R.map((r, l) => r + (med[l] - r) * (med[l] < r ? .5 : .12)) : med;
       }
-      this.prev = parches;
+      // se copian: quien lee la cámara vuelve a usar los suyos en el cuadro siguiente
+      this.prev ||= parches.map(() => new Float32Array(T * T));
+      parches.forEach((g, k) => this.prev[k].set(g));
       const E = parches.map(niveles);
       if (!this.R) { const f = Math.min(...E.map(e => e[0])); this.R0 = [f, f / 4, f / 16, f / 64]; } // sin cuadros quietos: la zona más lisa pone el tope
       const R = this.R || this.R0;
