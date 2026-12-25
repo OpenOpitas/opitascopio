@@ -340,7 +340,7 @@
             return q;
           },
         });
-      }
+      } else mos.soltarMedido();
       const sueltas = S.sinGuardar.size;
       if (sueltas) {
         avisar(`${plural(sueltas, 'foto sigue', 'fotos siguen')} sin guardar. No cierres la app: libera espacio y une otra vez`);

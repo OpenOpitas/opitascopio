@@ -23,13 +23,13 @@ Qué se ha pensado para Opitascopio, qué ya está y qué se descartó. Sirve pa
 | Etiquetas con explicación | El porqué sale al estudiar |
 | Medidas que se guardan | No hay que medir dos veces |
 | Lámina completa a tamaño real | TIFF por cuadros y PNG, sin perder nada |
+| Enderezar láminas enormes (próxima versión) | De punta a punta quedan derechas, si el teléfono estuvo fijo |
 
 ## Buenas para seguir
 
 | Idea | Qué gana la persona | Tamaño |
 |---|---|---|
 | Calibrar con una regla de microscopio | Medidas en micras de verdad, no aproximadas | Mediano |
-| Enderezar láminas enormes | Con mil fotos la peor queda a 109 píxeles de su lugar; se podría dejar en 1. [Detalles](#enderezar-láminas-enormes) | Mediano |
 | Repaso espaciado | Repite las etiquetas que más falla | Mediano |
 | Examen en un solo HTML | Se manda la lámina con preguntas y sin nombres | Mediano |
 | Recorrido guiado | Paradas con texto, en orden, para una clase | Mediano |
@@ -46,18 +46,6 @@ Qué se ha pensado para Opitascopio, qué ya está y qué se descartó. Sirve pa
 | Recibir una copia desde otra app | «Compartir → Opitascopio». Solo Android lo permite | Mediano |
 | Copia automática a una carpeta | Sin acordarse. Solo Android y computadores | Mediano |
 
-### Enderezar láminas enormes
-
-La unión ancla el giro y el tamaño de cada foto a los que tenía al terminar de escanear. Con cientos de fotos esa ancla pesa más que los puntos medidos, y la lámina conserva una curva suave. Si se supone que el teléfono no fue girando a lo largo de la lámina, y se acepta solo cuando los puntos encajan igual de bien, el error de la peor foto baja así en láminas inventadas:
-
-| Fotos | Hoy | Con la idea |
-|---|---|---|
-| 500 | 55 píxeles | 0,9 |
-| 1.000 | 109 | 1,1 |
-| 2.500 | 402 | 1,5 |
-
-No está en la app porque cambia el resultado respecto de versiones anteriores y porque, en láminas angostas donde el teléfono de verdad se giró o se alejó mucho, a veces lo empeora sin que se pueda detectar: las imágenes encajan igual con las dos explicaciones. Lo más prometedor es ofrecerlo como opción, mostrando antes y después. Falta probarlo con una lámina real grande.
-
 ## Descartadas, y por qué
 
 | Idea | Motivo |
@@ -69,5 +57,6 @@ No está en la app porque cambia el resultado respecto de versiones anteriores y
 | Copias cifradas por defecto | Una contraseña olvidada sería perderlo todo |
 | Borrar solas las láminas viejas | Contradice lo principal: no perder láminas |
 | Mezclar solas dos versiones de una lámina | Podría poner mal una foto sin avisar |
+| Enderezar sola una lámina enorme, sin preguntar | Si el teléfono se movió, a veces la curva y la derecha encajan igual de bien: la app no puede saber cuál es la buena |
 | Leer el código o la etiqueta del portaobjetos | Invita a guardar datos de pacientes |
 | Contar o clasificar células | Sugiere un uso diagnóstico, y no está validado |

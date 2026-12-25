@@ -22,7 +22,10 @@ Opitascopio.visor = (() => {
   function enSuLugar(l, fotos) {
     if (!l.derecha || !l.lugares) return fotos;
     const { ids, pos } = l.lugares, cual = new Map(Array.from(ids, (id, i) => [id, i * 2]));
-    return fotos.map(f => (cual.has(f.id) ? { ...f, gx: pos[cual.get(f.id)], gy: pos[cual.get(f.id) + 1] } : f));
+    return fotos.map(f => {
+      const k = cual.get(f.id);
+      return k == null ? f : { ...f, gx: pos[k], gy: pos[k + 1], ang: 0, esc: 0 };
+    });
   }
 
   /** De dónde salen los píxeles de una lámina: ejemplo dibujado, lienzo unido o escaneo a medias.

@@ -1,7 +1,8 @@
 /* Opitascopio, © 2026 OpenOpitas y colaboradores. SPDX-License-Identifier: Apache-2.0 */
 /* Láminas enormes: ver si quedaron curvadas y, si la persona quiere, enderezarlas.
-   La app no lo decide sola. Si el teléfono se movió durante el escaneo, a veces la lámina curvada y la derecha encajan
-   igual de bien y las imágenes no alcanzan para saber cuál es la buena. Quien escaneó sí lo sabe: se le pregunta. */
+   La app no lo decide sola. Si el teléfono se movió durante el escaneo, a veces la lámina curvada y la derecha
+   encajan igual de bien y las imágenes no alcanzan para saber cuál es la buena. Quien escaneó sí lo sabe: se le
+   pregunta. */
 Opitascopio.curva = (() => {
   const { $, raiz, num, lim, lz, lienzo, hoja, avisar, E, quieto } = Opitascopio.app, U = Opitascopio.union;
   const POCO = 12; // píxeles: una curva menor no vale la pena
@@ -68,17 +69,18 @@ Opitascopio.curva = (() => {
   function preguntar(d, si) {
     const cerrar = () => $('.velo', raiz)?.remove();
     const pixeles = num(Math.round(d.mayor)), total = num(Math.round(d.mide / 100) * 100);
+    const exagerada = d.veces > 1 ? `La curva está exagerada ${d.veces} veces para que se vea. De verdad, ` : 'De verdad, ';
     hoja('Enderezar la lámina', `<div class="curva"><canvas id="cvC" role="img"
         aria-label="La lámina en pequeño, pasando de curvada a derecha"></canvas></div>
       <div class="extremos"><span>Como está</span><span>Derecha</span></div>
       <input type="range" id="crC" min="0" max="100" value="0" aria-label="De como está a derecha">
-      <p class="dim pq">${d.veces > 1 ? `La curva está exagerada ${d.veces} veces para que se vea. De verdad, ` : ''}lo que
-        más se corre son ${pixeles} píxeles, en una lámina de ${total}.</p>
-      <p style="margin:14px 0"><b>¿El teléfono estuvo fijo en el ocular todo el tiempo?</b> Si lo sostuviste con la mano,
-        se movió o seguiste otro día, es mejor dejarla así.</p>
+      <p class="dim pq">${exagerada}lo que más se corre son ${pixeles} píxeles, en una lámina de ${total}.</p>
+      <p style="margin:14px 0"><b>¿El teléfono estuvo fijo en el ocular todo el tiempo?</b> Si lo sostuviste con la
+        mano, se movió o seguiste otro día, es mejor dejarla así.</p>
       <div style="display:grid;gap:8px"><button class="b" data-a="curvaSi">Sí, enderezarla</button>
         <button class="b s" data-a="curvaNo">No, o no estoy seguro: dejarla así</button></div>
-      <p class="dim pq" style="margin-top:10px">Las fotos no se tocan, y puedes volver a como estaba.</p>`, { donde: raiz });
+      <p class="dim pq" style="margin-top:10px">Las fotos no se tocan, y puedes volver a como estaba.</p>`,
+    { donde: raiz });
     const cv = $('#cvC'), cr = $('#crC'), poner = v => {
       cr.value = v * 100;
       dibujar(cv, d, v);
@@ -114,8 +116,8 @@ Opitascopio.curva = (() => {
 
   /* ---------- en la pantalla de unir ---------- */
 
-  /** correr({ derecha, medido }, texto): vuelve a armar y guardar el lienzo con esa forma. Devuelve null si se dejó, y
-      { mal } si no se pudo. noPudo: ya se había elegido derecha, y con las fotos de ahora no encaja. */
+  /** correr({ derecha, medido }, texto): vuelve a armar y guardar el lienzo con esa forma. Devuelve null si se dejó,
+      y { mal } si no se pudo. noPudo: ya se había elegido derecha, y con las fotos de ahora no encaja. */
   function ofrecer({ l, mos, viva, correr, noPudo = false }) {
     const caja = document.createElement('div');
     caja.id = 'curva';
@@ -130,11 +132,13 @@ Opitascopio.curva = (() => {
       decir(`<b>Lámina derecha.</b>${anotado ? ' Lo que anotaste se movió con ella.' : ''}`,
         hacer('curvaVolver', 'Volver a como estaba'));
     };
-    const comoEstaba = (antes = '') => decir(`${antes}<b>Es una lámina muy grande.</b> Las fotos encajan bien entre sí, pero
-      de punta a punta pudo quedar un poco curvada.`, hacer('curvaVer', 'Ver si se puede enderezar'));
+    const comoEstaba = (antes = '') => decir(`${antes}<b>Es una lámina muy grande.</b> Las fotos encajan bien entre
+      sí, pero de punta a punta pudo quedar un poco curvada.`, hacer('curvaVer', 'Ver si se puede enderezar'));
 
     const cambiar = async si => {
-      const r = await correr({ derecha: si, medido: mos.medido }, si ? 'Enderezando…' : 'Volviendo a como estaba…');
+      const haciendo = si ? 'Enderezando' : 'Volviendo a como estaba';
+      decir(`<b>${haciendo}…</b> Las fotos no se tocan.`); // sin botón: dos a la vez escribirían en el mismo sitio
+      const r = await correr({ derecha: si, medido: mos.medido }, `${haciendo}…`);
       if (!r || !viva()) return;
       if (r.mal) {
         if (si) comoEstaba();
@@ -157,8 +161,8 @@ Opitascopio.curva = (() => {
       }
       const { fotos, geo, colores } = mos.medido, d = comparar(geo.ms, otra.ms);
       if (!otra.encaja) {
-        return decir(`<b>No la puedo enderezar.</b> De la otra forma las fotos encajan peor: el teléfono se movió en algún
-          momento. Queda como estaba.`);
+        return decir(`<b>No la puedo enderezar.</b> De la otra forma las fotos encajan peor: el teléfono se movió en
+          algún momento. Queda como estaba.`);
       }
       if (d.mayor < POCO) return decir('<b>No hace falta enderezarla.</b> Quedó prácticamente derecha.');
       d.veces = VECES.filter(v => v * d.mayor <= d.mide * 0.08).at(-1) ?? 1;

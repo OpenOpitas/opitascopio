@@ -12,7 +12,7 @@ Comprueban, sin navegador, que todo el código se puede leer, que el motor sigue
 npm run test:navegador
 ```
 
-Lo que solo se puede ver en un navegador, con el Chrome, Edge, Brave o Chromium que ya haya en el equipo y sin abrir ninguna ventana: el guardado (cierres a la mitad, falta de espacio, dos ventanas, láminas de versiones anteriores), las copias de seguridad, incluso dañadas, la exportación a tamaño real, una lámina armada desde un video y un paseo por toda la app tocando los botones, con obreros y sin ellos. Necesita Node.js 22 o posterior.
+Lo que solo se puede ver en un navegador, con el Chrome, Edge, Brave o Chromium que ya haya en el equipo y sin abrir ninguna ventana: el guardado (cierres a la mitad, falta de espacio, dos ventanas, láminas de versiones anteriores), las copias de seguridad, incluso dañadas, la exportación a tamaño real, una lámina armada desde un video, la pantalla que endereza láminas enormes y un paseo por toda la app tocando los botones, con obreros y sin ellos. Necesita Node.js 22 o posterior.
 
 Para correr solo una parte: `npm run test:navegador -- Guardado`, o el comienzo de cualquier otro nombre de los que imprime.
 
@@ -24,6 +24,7 @@ Con otra versión del proyecto en otra carpeta, por ejemplo la publicada (`git w
 |---|---|
 | El motor y la unión, número por número | `node src/pruebas/gemelos.mjs ../publicada/src`. Agregar `--cinta <carpeta>` para usar imágenes reales |
 | La app en el navegador: posiciones, fotos guardadas y lámina final, píxel a píxel, con tiempos, memoria y datos escritos | `node src/pruebas/comparar.mjs ../publicada/src --fotos 200` |
+| Enderezar una lámina enorme, contra la verdad, y que al volver quede idéntica | `node src/pruebas/comparar.mjs --fotos 1000 --derecha` |
 | Pasar de una versión a otra con láminas guardadas, y seguir sin internet | `node src/pruebas/actualizar.mjs ../publicada/src` |
 
 Las tres terminan con error si algo no coincide. [rendimiento.md](rendimiento.md) explica cómo leer las cifras.

@@ -125,6 +125,8 @@ window.probarCurva = async () => {
 
     await toca('[data-a=curvaVer]');
     await toca('[data-a=curvaSi]');
+    await d(30);
+    cierto(!$('[data-a=curvaVer]') && $('#ab').disabled, 'mientras trabaja, no se debía poder pedir otra vez');
     await hasta(() => $('[data-a=curvaVolver]') && !$('#ab').disabled, 'la lámina derecha');
     const otra = mos.medido.otra.ms, guardada = await enDisco(l.id);
     const debe = {

@@ -152,10 +152,11 @@ Opitascopio.copias = (() => {
     const conLugares = derecha === true && cuantas > 0 && lugares.pos instanceof Float32Array
       && lugares.pos.length === cuantas * 2 && lugares.pos.every(Number.isFinite);
     return {
-      ...resto, ...(conLugares ? { derecha, lugares } : {}), teselas, detalles, notas, medidas, padre: ID.test(l.padre ?? '') ? l.padre : undefined,
+      ...resto, ...(conLugares ? { derecha, lugares } : {}), teselas, detalles, notas, medidas,
+      padre: ID.test(l.padre ?? '') ? l.padre : undefined, demo: false,
       nombre: String(l.nombre ?? 'Lámina').slice(0, 60), tin: String(l.tin ?? 'Otra').slice(0, 30),
       apuntes: String(l.apuntes ?? '').slice(0, 2000),
-      n: numero(l.n), fecha: numero(l.fecha, Date.now()), toca: numero(l.toca, Date.now()), demo: false,
+      n: numero(l.n), fecha: numero(l.fecha, Date.now()), toca: numero(l.toca, Date.now()),
     };
   }
 

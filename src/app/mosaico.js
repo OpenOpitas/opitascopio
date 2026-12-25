@@ -175,7 +175,7 @@ Opitascopio.mosaico = (() => {
       if (!fotos.length) return null;
       try {
         const m = medido ?? await this.medir(fotos, opciones);
-        // solo hace falta después si es enorme: guardarlo ocupa unos 10 KB por foto
+        // solo hace falta después si es enorme: guardarlo ocupa unos 12 KB por foto
         this.medido = fotos.length > U.MUCHAS ? m : null;
         const otra = derecha ? await this.sinCurva(sigue, m) : null, si = Boolean(otra?.encaja);
         const S = await this.hacer(m, si ? otra : m.geo, opciones);
@@ -247,7 +247,8 @@ Opitascopio.mosaico = (() => {
     }
 
     /** Iguala la luz y arma el lienzo con las fotos en el lugar que dice geo. */
-    async hacer({ fotos, colores }, geo, { avance = () => {}, sigue = () => true, guardar = null, leerCuadro = null }) {
+    async hacer({ fotos, colores }, geo, opciones) {
+      const { avance = () => {}, sigue = () => true, guardar = null, leerCuadro = null } = opciones;
       const pocas = fotos.map(({ id, tej, nz, fija }) => ({ id, tej, nz, fija }));
       const luz = { ms: geo.ms, pares: geo.pares, verde: colores[1], fotos: pocas };
       const canales = U.completar(await Promise.all(colores.map(color => (

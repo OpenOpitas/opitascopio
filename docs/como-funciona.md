@@ -61,7 +61,15 @@ La regla: **lo que cuesta una foto no puede depender de cuántas hay**. Así se 
 
 Todo eso cambió **cómo** se calcula, no **qué**: con las mismas imágenes, cada posición y cada píxel salen iguales a los de la versión 1.1.2. [rendimiento.md](rendimiento.md) explica cómo se comprueba.
 
-**Un límite conocido:** en láminas enormes la forma general se deforma un poco. Donde dos fotos se enciman coinciden bien, pero el error de cada una se va sumando de punta a punta: con mil fotos, alrededor del 0,6 %. Ver [rendimiento.md](rendimiento.md#contra-la-verdad) y la idea «Enderezar láminas enormes» en [ideas.md](ideas.md).
+### Láminas enormes: enderezarlas
+
+En una lámina de cientos de fotos la forma general se deforma un poco. Donde dos fotos se enciman coinciden bien, pero el error de medir el giro de cada una se va sumando de vecina en vecina: con mil fotos, alrededor del 0,6 % de punta a punta.
+
+Se puede corregir (`quitarCurva`, en `nucleo/union.js`) si se sabe que el teléfono estuvo fijo en el ocular. Entonces el giro y el tamaño varían un poco de una foto a otra, pero no se van yendo. Cuánto varían se ve comparando vecinas; lo que se aparte más es error acumulado.
+
+La app **no lo hace sola**. Comprueba que los puntos iguales sigan coincidiendo, pero eso no basta: si el teléfono de verdad se movió mucho, a veces las dos formas encajan igual de bien. Eso solo lo sabe quien escaneó, así que `app/curva.js` muestra las dos y se lo pregunta. Con menos de 200 fotos ni aparece.
+
+Al cambiar la forma del lienzo, todo lo que la persona puso encima se mueve con las fotos que tiene más cerca (`mudanza`), y la lámina recuerda dónde quedó cada foto. Volver a como estaba usa los mismos números de la primera vez: queda idéntica.
 
 Los «obreros» (`app/obrero.js`) son otros hilos del navegador. Si no los permite, por ejemplo al abrir la app con doble clic desde una carpeta, el mismo trabajo se hace en la página, de a poco, con el mismo resultado.
 
