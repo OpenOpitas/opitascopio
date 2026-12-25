@@ -151,30 +151,14 @@ test('las ecuaciones de la unión dan lo mismo sin escribirlas completas', () =>
   }
 });
 
-/** Una lámina grande que llega doblada del escaneo: cada foto bien con sus vecinas, y el conjunto curvado. giro(k): cómo
-    estaba el teléfono al tomar la foto k. Devuelve la unión de siempre y la enderezada, contra la verdad. */
-async function unirDoblada(giro, { n = 300, columnas = 20, curva = 0.03 / 8000 } = {}) {
-  const azar = crearAzar(7), suelto = d => (azar() - 0.5) * 2 * d;
-  const V = Array.from({ length: n }, (_, k) => {
-    const fila = Math.floor(k / columnas), x = fila % 2 ? columnas - 1 - (k % columnas) : k % columnas;
-    return { x: x * 420, y: fila * 420, g: giro(k, n) };
+/** La unión de siempre y la enderezada de una lámina que llegó curvada, y a cuánto queda la peor foto de su lugar. */
+async function unirDoblada(giro) {
+  const n = 300, L = globalThis.crearLaminaDoblada({
+    azar: crearAzar(7), n, columnas: 20, curva: 0.03 / 8000, giro: k => giro(k, n),
   });
-  const fotos = V.map(({ x, y, g }, k) => ({
-    id: k + 1, isla: 1, gx: x - curva * x * y + suelto(3), gy: y + (curva * x * x) / 2 + suelto(3),
-    ang: g + curva * x, esc: -curva * y, forma: [0, 0, 0],
-  }));
-  const enFoto = (v, X, Y) => {
-    const c = Math.cos(-v.g), s = Math.sin(-v.g), x = X - v.x, y = Y - v.y;
-    return [c * x - s * y + suelto(1.2), s * x + c * y + suelto(1.2)];
-  };
-  const medir = async pares => Float64Array.from(pares.flatMap(([i, j], k) => Array.from({ length: 14 }, () => {
-    const X = (V[i].x + V[j].x) / 2 + suelto(100), Y = (V[i].y + V[j].y) / 2 + suelto(100);
-    return [k, ...enFoto(V[i], X, Y), ...enFoto(V[j], X, Y), 0.9];
-  }).flat()));
-  const geo = await union.geometria(fotos, { medir, afinar: union.afinar });
+  const geo = await union.geometria(L.fotos, { medir: L.medir, afinar: union.afinar });
   const otra = await union.quitarCurva(geo, union.afinar);
-  const contra = ms => globalThis.contraLaVerdad(ms.map((m, k) => ({ x: m.x, y: m.y, u: V[k].x, v: V[k].y }))).peor;
-  return { V, fotos, geo, otra, siempre: contra(geo.ms), derecha: contra(otra.ms) };
+  return { fotos: L.fotos, geo, otra, siempre: L.contra(geo.ms).peor, derecha: L.contra(otra.ms).peor };
 }
 
 test('una lámina enorme se endereza si el teléfono estuvo fijo o tembló un poco', async () => {
@@ -193,12 +177,12 @@ test('si el teléfono se volvió a montar a la mitad, la lámina enderezada no e
 });
 
 test('lo que se anotó sigue señalando el mismo lugar cuando la lámina cambia de forma', async () => {
-  const { V, fotos, geo, otra } = await unirDoblada(() => 0), azar = crearAzar(5);
+  const { fotos, geo, otra } = await unirDoblada(() => 0), azar = crearAzar(5);
   const lugares = ms => ms.map((m, k) => [fotos[k].id, m.x, m.y]);
   const ida = union.mudanza(lugares(geo.ms), lugares(otra.ms)), vuelta = union.mudanza(lugares(otra.ms), lugares(geo.ms));
   let corrida = 0;
   for (let q = 0; q < 200; q++) { // un punto cualquiera de una foto cualquiera, visto en las dos formas
-    const k = Math.floor(azar() * V.length), [px, py] = [azar(), azar()].map(v => (v - 0.5) * 400);
+    const k = Math.floor(azar() * fotos.length), [px, py] = [azar(), azar()].map(v => (v - 0.5) * 400);
     const en = m => [m.x + m.a * px + m.b * py, m.y + m.c * px + m.d * py], [x, y] = en(geo.ms[k]), [u, v] = en(otra.ms[k]);
     const [a, b] = ida(x, y), [c, d] = vuelta(a, b);
     assert.ok(Math.hypot(a - u, b - v) < 4, `en la foto ${k + 1} se apartó ${Math.hypot(a - u, b - v).toFixed(1)} píxeles`);

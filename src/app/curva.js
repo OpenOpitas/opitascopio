@@ -179,5 +179,5 @@ Opitascopio.curva = (() => {
     else comoEstaba(noPudo ? '<b>Esta vez no la pude enderezar:</b> con las fotos nuevas no encaja así.<br>' : '');
   }
 
-  return { ofrecer, comparar };
+  return { ofrecer, comparar, POCO };
 })();

@@ -24,10 +24,16 @@ Con otra versión del proyecto en otra carpeta, por ejemplo la publicada (`git w
 |---|---|
 | El motor y la unión, número por número | `node src/pruebas/gemelos.mjs ../publicada/src`. Agregar `--cinta <carpeta>` para usar imágenes reales |
 | La app en el navegador: posiciones, fotos guardadas y lámina final, píxel a píxel, con tiempos, memoria y datos escritos | `node src/pruebas/comparar.mjs ../publicada/src --fotos 200` |
-| Enderezar una lámina enorme, contra la verdad, y que al volver quede idéntica | `node src/pruebas/comparar.mjs --fotos 1000 --derecha` |
 | Pasar de una versión a otra con láminas guardadas, y seguir sin internet | `node src/pruebas/actualizar.mjs ../publicada/src` |
 
 Las tres terminan con error si algo no coincide. [rendimiento.md](rendimiento.md) explica cómo leer las cifras.
+
+La opción de enderezar láminas enormes se compara con la verdad, así que no necesita otra versión:
+
+| Qué se comprueba | Con qué |
+|---|---|
+| Que cada foto llegue a su lugar, y que al volver a como estaba la lámina quede idéntica | `node src/pruebas/comparar.mjs --fotos 1000 --derecha` |
+| Que con el teléfono fijo ninguna empeore, y cuántas empeoran si se había movido | `node src/pruebas/dobladas.mjs` |
 
 ## En el navegador
 

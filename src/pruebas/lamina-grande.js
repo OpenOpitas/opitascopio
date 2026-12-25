@@ -149,3 +149,29 @@ globalThis.medidasPara = (n, paso = 420) => {
   const columnas = Math.ceil(Math.sqrt(n * 1.7));
   return { ancho: columnas * paso + 1000, alto: Math.ceil(n / columnas) * paso + 1000 };
 };
+
+/** Una lámina grande sin imágenes, tal como llega de un escaneo largo: cada foto bien con sus vecinas y el conjunto
+    curvado. giro(k), tam(k): cómo estaba el teléfono en la foto k. ruido: el error de cada punto igual, en píxeles.
+    Devuelve las fotos, una función que mide puntos iguales y otra que compara unas posiciones con la verdad. */
+globalThis.crearLaminaDoblada = opciones => {
+  const { azar, n, columnas, curva, puntos = 14, ruido = 1.2, desorden = 0, giro = () => 0, tam = () => 0 } = opciones;
+  const suelto = d => (azar() - 0.5) * 2 * d;
+  const verdad = Array.from({ length: n }, (_, k) => {
+    const fila = Math.floor(k / columnas), x = fila % 2 ? columnas - 1 - (k % columnas) : k % columnas;
+    return { x: x * 420 + suelto(desorden), y: fila * 420 + suelto(desorden), g: giro(k), t: 1 + tam(k) };
+  });
+  const fotos = verdad.map(({ x, y, g, t }, k) => ({
+    id: k + 1, isla: 1, gx: x - curva * x * y + suelto(3), gy: y + (curva * x * x) / 2 + suelto(3),
+    ang: g + curva * x + suelto(0.002), esc: t - 1 - curva * y + suelto(0.002), forma: [0, 0, 0],
+  }));
+  const enFoto = (v, X, Y) => {
+    const c = Math.cos(-v.g) / v.t, s = Math.sin(-v.g) / v.t, x = X - v.x, y = Y - v.y;
+    return [c * x - s * y + suelto(ruido), s * x + c * y + suelto(ruido)];
+  };
+  const medir = async pares => Float64Array.from(pares.flatMap(([i, j], k) => Array.from({ length: puntos }, () => {
+    const a = verdad[i], b = verdad[j], X = (a.x + b.x) / 2 + suelto(100), Y = (a.y + b.y) / 2 + suelto(100);
+    return [k, ...enFoto(a, X, Y), ...enFoto(b, X, Y), 0.9];
+  }).flat()));
+  const contra = ms => contraLaVerdad(ms.map((m, k) => ({ x: m.x, y: m.y, u: verdad[k].x, v: verdad[k].y })));
+  return { fotos, medir, contra };
+};

@@ -50,8 +50,8 @@ const MEDIDAS = {
 };
 
 const antes = otra && await medir(otra), ahora = await medir(RAIZ);
-const nombre = `${cpus()[0]?.model.trim()}, ${cpus().length} hilos${freno > 1 ? `;
-const frenado ${freno} veces` : ''}`;
+const frenado = freno > 1 ? `, frenado ${freno} veces` : '';
+const nombre = `${cpus()[0]?.model.trim()}, ${cpus().length} hilos${frenado}`;
 console.log(`\n${fotos} fotos en ${nombre}\n`);
 for (const [n, r] of [['la otra versión', antes], ['esta', ahora]]) if (r?.error) console.log(`${n}: ${r.error}`);
 if (antes) {
@@ -78,5 +78,7 @@ for (const [t, r] of [['otra', antes], ['esta', ahora]]) {
   console.log(`  ${t}, al volver a como estaba: ${r.huellaAlVolver === r.huellaUnion ? 'IDÉNTICA' : 'DISTINTA'} a la primera`);
 }
 if (op('json')) writeFileSync(op('json'), JSON.stringify({ fotos, equipo: nombre, antes, ahora }, null, 1));
-const mal = ahora.error || antes && Object.keys(HUELLAS).some(k => antes[k] && antes[k] !== ahora[k]);
+const distinta = antes && Object.keys(HUELLAS).some(k => antes[k] && antes[k] !== ahora[k]);
+const noVolvio = ahora.huellaAlVolver && ahora.huellaAlVolver !== ahora.huellaUnion;
+const mal = ahora.error || distinta || noVolvio;
 process.exit(mal ? 1 : 0);
