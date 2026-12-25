@@ -41,6 +41,9 @@ const TELEFONO = {
   },
 };
 const CASOS = Object.keys(TELEFONO);
+const PIEZAS = [
+  'nucleo/optica', 'nucleo/registro', 'nucleo/lente', 'nucleo/union', 'app/curva', 'pruebas/lamina-grande',
+];
 
 /* ---------- cada proceso prueba unas cuantas ---------- */
 
@@ -60,7 +63,7 @@ async function probar(k) {
 
 async function parte(cual, partes) {
   globalThis.Opitascopio = { app: {} };
-  for (const f of ['nucleo/optica', 'nucleo/registro', 'nucleo/lente', 'nucleo/union', 'app/curva', 'pruebas/lamina-grande']) {
+  for (const f of PIEZAS) {
     vm.runInThisContext(readFileSync(new URL(`../${f}.js`, import.meta.url), 'utf8'), { filename: `${f}.js` });
   }
   for (let k = cual; k < cuantas; k += partes) process.send(await probar(k));
@@ -69,17 +72,20 @@ async function parte(cual, partes) {
 /* ---------- el resumen ---------- */
 
 const num = v => v.toLocaleString('es', { maximumFractionDigits: v < 10 ? 1 : 0 });
+const ANCHOS = [22, 7, 8, 13, 8, 21, 8];
+const fila = celdas => console.log(celdas.map((c, i) => (
+  i === 0 || i === 5 ? String(c).padEnd(ANCHOS[i]) : String(c).padStart(ANCHOS[i]))).join('  '));
 
 function resumir(todas) {
-  console.log(`${todas.length} láminas de 210 a 460 fotos. «Veces mejor»: cuánto se acerca la peor foto a su lugar.\n`);
-  console.log(`${'El teléfono'.padEnd(22)} Láminas  No puede  No hace falta  Derechas  Veces mejor           Empeoran`);
+  console.log(`${todas.length} láminas de 210 a 460 fotos.`);
+  console.log('«Veces mejor»: cuánto se acerca la peor foto a su lugar.\n');
+  fila(['El teléfono', 'Láminas', 'No puede', 'No hace falta', 'Derechas', 'Veces mejor', 'Empeoran']);
   for (const caso of CASOS) {
     const L = todas.filter(q => q.caso === caso), D = L.filter(q => q.dice === 'derecha');
-    const veces = D.map(q => q.antes / q.despues).sort((a, b) => a - b), cuenta = d => L.filter(q => q.dice === d).length;
-    const rango = D.length ? `${num(veces[0])} a ${num(veces.at(-1))}, mitad ${num(veces[veces.length >> 1])}` : '';
-    const celdas = [[L.length, 7], [cuenta('no puede'), 8], [cuenta('no hace falta'), 13], [D.length, 8]];
-    const mal = D.filter(q => q.despues > q.antes);
-    console.log(`${caso.padEnd(22)} ${celdas.map(([v, a]) => String(v).padStart(a)).join('  ')}  ${rango.padEnd(21)} ${mal.length}`);
+    const veces = D.map(q => q.antes / q.despues).sort((a, b) => a - b), mal = D.filter(q => q.despues > q.antes);
+    const cuenta = d => L.filter(q => q.dice === d).length, mitad = veces[veces.length >> 1];
+    const rango = D.length ? `${num(veces[0])} a ${num(veces.at(-1))}, mitad ${num(mitad)}` : '';
+    fila([caso, L.length, cuenta('no puede'), cuenta('no hace falta'), D.length, rango, mal.length]);
     for (const q of mal) console.log(`    ${q.n} fotos: la peor pasó de ${num(q.antes)} a ${num(q.despues)} píxeles`);
   }
 }
