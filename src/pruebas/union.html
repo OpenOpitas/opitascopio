@@ -146,15 +146,10 @@ function geometria(a, b, w, h) {
   }
   if (L.length < 8) return null;
   const E = new Opitascopio.union.Ecuaciones();
-  const igualdad = (incognitas, factores, b) => {
-    const o = E.otra(b);
-    E.i.set(incognitas, o);
-    E.v.set(factores, o);
-  };
   for (const [x, y, u, v] of L) {
     const p = (x - w / 2) / 1000, q = (y - h / 2) / 1000;
-    igualdad([0, 2, 3], [1, p, -q], u);
-    igualdad([1, 2, 3], [1, q, p], v);
+    E.agregar([0, 2, 3], [1, p, -q], u);
+    E.agregar([1, 2, 3], [1, q, p], v);
   }
   const { x: s } = Opitascopio.union.resolver(4, E, new Float64Array(4).fill(1e-6), 3);
   const e = L.map(([x, y, u, v]) => {

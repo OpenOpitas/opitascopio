@@ -116,6 +116,56 @@ test('el mapa que se pone al día es igual al hecho desde cero, tras miles de ca
   }
 });
 
+test('las ecuaciones de la unión dan lo mismo sin escribirlas completas', () => {
+  const { Sistema, Puntos, Brillos } = union, { producto } = Sistema.prototype;
+  for (const s of SEMILLAS) {
+    const azar = crearAzar(s), fotos = 40, alguna = () => Math.floor(azar() * fotos), suelto = () => azar() * 2 - 1;
+    const comparar = (E, n, que) => {
+      const v = Float64Array.from({ length: n }, suelto), peso = Float64Array.from({ length: E.cuantas }, azar);
+      const inicial = Float64Array.from({ length: n }, suelto), lento = inicial.slice(), rapido = inicial.slice();
+      producto.call(E, lento, v, peso);
+      E.producto(rapido, v, peso);
+      mismos(rapido, lento, que);
+    };
+    const P = new Puntos(500, fotos);
+    P.c.forEach((_, k) => { P.c[k] = suelto(); });
+    for (let q = 0; q < 500; q++) {
+      const i = alguna();
+      P.ij.set([i * 4, ((i + 1 + Math.floor(azar() * (fotos - 1))) % fotos) * 4], q * 2);
+    }
+    comparar(P, fotos * 4 + 3, 'posición');
+    const M = { i: Int32Array.from({ length: 700 }, alguna), j: Int32Array.from({ length: 700 }, alguna) };
+    M.d = Float64Array.from({ length: 4900 }, suelto);
+    const B = new Brillos(fotos, M, 900);
+    for (let q = 0; q < 200; q++) B.vidrio(alguna(), Math.floor(azar() * 1600), suelto());
+    for (let q = 0; q < 700; q++) if (azar() > 0.2) B.par(q, suelto());
+    comparar(B, fotos + 8, 'brillo');
+  }
+});
+
+test('un color quemado se deduce igual que comparando con todas las fotos cada vez', () => {
+  for (const s of SEMILLAS) {
+    const azar = crearAzar(s), n = 60;
+    const crear = () => [0, 1, 2].map(() => ({ brillo: new Float64Array(n), datos: new Uint16Array(n) }));
+    const a = crear(), b = crear();
+    a.forEach((c, k) => {
+      c.datos.forEach((_, i) => { c.datos[i] = b[k].datos[i] = azar() < 0.4 ? azar() * 30 : 100 + azar() * 60; });
+      c.brillo.forEach((_, i) => { c.brillo[i] = b[k].brillo[i] = azar(); });
+    });
+    const firme = (c, k) => c.datos[k] >= 0.4 * Math.max(...a.map(q => q.datos[k]));
+    for (const c of a) {
+      for (let k = 0; k < n; k++) {
+        if (firme(c, k)) continue;
+        const guia = a.reduce((p, q) => (q.datos[k] > p.datos[k] ? q : p)), L = [];
+        for (let q = 0; q < n; q++) if (firme(c, q) && firme(guia, q)) L.push(c.brillo[q] - guia.brillo[q]);
+        L.sort((p, q) => p - q);
+        c.brillo[k] = guia.brillo[k] + (L.length ? L[L.length >> 1] : 0);
+      }
+    }
+    union.completar(b).forEach((c, k) => mismos(c.brillo, a[k].brillo, `color ${k}`));
+  }
+});
+
 test('reducir una foto por cuadros da lo mismo que píxel por píxel', () => {
   const { F, G, C } = union;
   for (const s of SEMILLAS) {

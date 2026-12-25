@@ -4,14 +4,48 @@
 Opitascopio.mosaico = (() => {
   const U = Opitascopio.union, F = U.F;
   const { Vivas, Piramide, padres, nivelesPara, T } = Opitascopio.teselas, Ob = Opitascopio.obreros;
-  const FILA = 460; // alto de una fila de fotos, para recorrerlas en zigzag
+  const FILA = 460; // alto de una fila de fotos
   const POR_TROZO = [3, 14]; // fotos que mide un obrero en cada encargo: mínimo y máximo
   const CUADROS_POR_TROZO = 8;
+  // ancho de la tira que recorre un obrero: lo justo para que dos filas quepan entre lo que tiene abierto
+  const TIRA_FOTOS = 12 * FILA, TIRA_CUADROS = 2;
   const ABIERTAS = 12; // fotos enderezadas que se tienen a la mano; cada una ocupa 1,6 MB
   let cuentas = 0;
 
-  const zigzag = (fotos, y0) => fotos.map((f, i) => ({ i, fila: Math.floor((f.gy - y0) / FILA), x: f.gx }))
-    .sort((a, b) => a.fila - b.fila || (a.fila % 2 ? b.x - a.x : a.x - b.x)).map(q => q.i);
+  const lado = (L, eje) => {
+    let a = Infinity, b = -Infinity;
+    for (const q of L) {
+      a = Math.min(a, q[eje]);
+      b = Math.max(b, q[eje]);
+    }
+    return { desde: a, mide: b - a };
+  };
+
+  /** Una zona por obrero, lo más cuadradas que se pueda: las vecinas casi siempre le tocan al mismo y no hay
+      que abrir la misma foto en dos sitios. L: [{ n, x, y }] */
+  function enZonas(L, cuantas) {
+    if (cuantas < 2 || L.length < 2) return [L];
+    const eje = lado(L, 'x').mide > lado(L, 'y').mide ? 'x' : 'y', antes = cuantas >> 1;
+    const orden = [...L].sort((a, b) => a[eje] - b[eje] || a.n - b.n);
+    const corte = Math.round((L.length * antes) / cuantas);
+    return [...enZonas(orden.slice(0, corte), antes), ...enZonas(orden.slice(corte), cuantas - antes)];
+  }
+
+  /** En qué orden recorrer una zona: por tiras de una punta a la otra y, en cada una, por filas que van y
+      vienen. ancho: el de una tira; alto: el de una fila. */
+  function enTiras(L, ancho, alto) {
+    const porX = lado(L, 'x'), porY = lado(L, 'y');
+    // las tiras van a lo largo de la zona
+    const [a, A, b, B] = porX.mide <= porY.mide ? ['x', porX, 'y', porY] : ['y', porY, 'x', porX];
+    const tira = (A.mide + 1) / Math.ceil((A.mide + 1) / ancho);
+    const orden = L.map(q => {
+      const t = Math.floor((q[a] - A.desde) / tira), fila = Math.floor((q[b] - B.desde) / alto);
+      return { n: q.n, t, fila: t % 2 ? -fila : fila, p: fila % 2 ? -q[a] : q[a] };
+    });
+    return orden.sort((p, q) => p.t - q.t || p.fila - q.fila || p.p - q.p || p.n - q.n).map(q => q.n);
+  }
+
+  const recorte = (L, cuales) => Object.fromEntries([...cuales].map(i => [i, L[i]]));
 
   const trozos = (L, n) => (
     Array.from({ length: Math.ceil(L.length / n) }, (_, k) => L.slice(k * n, k * n + n)));
@@ -137,45 +171,50 @@ Opitascopio.mosaico = (() => {
       const { hay = null, fuera = 0 } = opciones;
       const fotos = hay ? todas.filter(f => hay.has(f.id) || this.im.has(f.id)) : [...todas];
       if (!fotos.length) return null;
-      const orden = zigzag(fotos, fotos.reduce((m, f) => Math.min(m, f.gy), Infinity));
-      // tres encargos por obrero: el que termina antes toma otro, y nadie espera al más lento
-      const justo = Math.ceil(fotos.length / (Ob.cuantos() * 3)), [min, max] = POR_TROZO;
-      const cuantas = Math.max(min, Math.min(max, justo)), encargos = trozos(orden, cuantas);
-      const chicas = new Array(fotos.length).fill(null), ids = fotos.map(f => f.id), duenos = [];
+      // tres encargos por obrero, o más: el que termina antes ayuda a otro, y nadie espera al más lento
+      const justo = Math.ceil(fotos.length / (Ob.cuantos() * 3)), [min, max] = POR_TROZO, encargos = [];
+      const cuantas = Math.max(min, Math.min(max, justo)), lugar = new Map();
+      enZonas(fotos.map((f, n) => ({ n, x: f.gx, y: f.gy })), Ob.cuantos()).forEach((zona, dueno) => {
+        const orden = enTiras(zona, TIRA_FOTOS, FILA);
+        for (const cuales of trozos(orden, cuantas)) encargos.push({ dueno, cuales });
+      });
+      encargos.forEach((e, k) => { for (const i of e.cuales) lugar.set(i, k); });
+      const POR_FOTO = U.C * U.C, colores = [0, 1, 2].map(() => new Uint16Array(fotos.length * POR_FOTO));
+      const ids = fotos.map(f => f.id);
       let hechos = 0;
 
       const medir = async (pares, ms, alcance) => {
-        const lugar = new Map(orden.map((i, k) => [i, Math.floor(k / cuantas)]));
-        const por = encargos.map(() => []);
-        const primera = alcance === 14, partes = [];
+        const por = encargos.map(() => []), primera = alcance === 14, partes = [];
         pares.forEach(([i, j], n) => por[lugar.get(i)].push([n, i, j]));
-        await this.porTurnos(encargos.length, primera ? null : duenos, async (n, quien) => {
-          const suyas = primera ? encargos[n] : [];
-          const datos = { lam: this.nombre, ids, ms, pares: por[n], alcance, suyas };
-          const q = await this.pedir('medir', datos, { quien }, sigue);
+        await this.porTurnos(encargos.map(e => e.dueno), async (n, quien) => {
+          const suyas = primera ? encargos[n].cuales : [], suyos = por[n];
+          const usa = new Set([...suyas, ...suyos.flatMap(([, i, j]) => [i, j])]);
+          const datos = { ids: recorte(ids, usa), ms: recorte(ms, usa), pares: suyos, alcance, suyas };
+          const q = await this.pedir('medir', { lam: this.nombre, ...datos }, { quien }, sigue);
           if (q.ilegibles.length) {
             throw Object.assign(new Error('Hay fotos dañadas'), { danadas: q.ilegibles });
           }
           if (primera) {
-            encargos[n].forEach((i, k) => { chicas[i] = q.chicas[k]; });
-            duenos[n] = quien;
+            suyas.forEach((i, k) => colores.forEach((c, canal) => {
+              c.set(q.colores[canal].subarray(k * POR_FOTO, (k + 1) * POR_FOTO), i * POR_FOTO);
+            }));
+            encargos[n].dueno = quien; // la segunda vez, el mismo: quizá todavía tenga abiertas esas fotos
           }
           partes[n] = q.puntos;
           avance(0, ++hechos / (encargos.length * 2));
         });
-        return this.enOrden(partes, pares);
+        return U.enOrden(partes, pares.length);
       };
-      const afinar = (ms, puntos, pares) => (
-        this.pedir('afinar', { ms, pares, puntos: this.plegar(puntos, pares) }, {}, sigue)
-      );
+      const afinar = (ms, puntos, pares) => this.pedir('afinar', { ms, pares, puntos }, {}, sigue);
 
       try {
         const geo = await U.geometria(fotos, { medir, afinar });
         avance(0, 1);
         const pocas = fotos.map(({ id, tej, nz, fija }) => ({ id, tej, nz, fija }));
-        const luz = { ms: geo.ms, pares: geo.pares, chicas, fotos: pocas };
-        const canales = U.completar(await Promise.all([0, 1, 2].map(canal => (
-          this.pedir('luz', { ...luz, canal }, {}, sigue)))));
+        const luz = { ms: geo.ms, pares: geo.pares, verde: colores[1], fotos: pocas };
+        const canales = U.completar(await Promise.all(colores.map(color => (
+          this.pedir('luz', { ...luz, color }, {}, sigue)))));
+        colores.length = 0;
         avance(1, 1);
         const obra = { lam: this.nombre, fotos: pocas, geo: { ms: geo.ms }, canales };
         const partes = U.preparar(pocas, geo, canales).map(q => q.caja);
@@ -193,7 +232,8 @@ Opitascopio.mosaico = (() => {
       } catch (e) {
         if (e.cancelada) return null;
         if (e.danadas) { // sin las que no se pueden leer: mejor una lámina con un hueco que ninguna
-          const malas = new Set(e.danadas.map(i => fotos[i].id)), buenas = fotos.filter(f => !malas.has(f.id));
+          const malas = new Set(e.danadas.map(i => fotos[i].id));
+          const buenas = fotos.filter(f => !malas.has(f.id));
           const otra = { avance, sigue, guardar, leerCuadro, fuera: fuera + todas.length - buenas.length };
           return this.unir(buenas, otra);
         }
@@ -210,45 +250,26 @@ Opitascopio.mosaico = (() => {
       return q;
     }
 
-    /** Reparte n encargos: cada obrero toma el siguiente cuando termina. duenos: si se da, cada uno empieza
-        por los que ya hizo antes, porque todavía tiene abiertas esas fotos, y después ayuda con los de
-        otros. Si uno falla, los demás no toman más, y solo se avisa cuando ya nadie está escribiendo. */
-    async porTurnos(n, duenos, hacer) {
-      const quedan = new Set(Array.from({ length: n }, (_, i) => i)), fallos = [];
+    /** Cada obrero hace los encargos que le tocan y, si termina, ayuda al más atrasado empezando por el
+        final: lo último a lo que este iba a llegar. duenos: de quién es cada encargo. Si uno falla, los
+        demás no toman más, y solo se avisa cuando ya nadie está escribiendo. */
+    async porTurnos(duenos, hacer) {
+      const quedan = Array.from({ length: Ob.cuantos() }, () => []), fallos = [];
+      duenos.forEach((d, n) => quedan[d % quedan.length].push(n));
       const tomar = quien => {
-        const [primero] = quedan, mio = duenos ? [...quedan].find(i => duenos[i] === quien) : undefined;
-        const i = mio ?? primero;
-        quedan.delete(i);
-        return i;
+        if (quedan[quien].length) return quedan[quien].shift();
+        return quedan.reduce((a, b) => (b.length > a.length ? b : a)).pop();
       };
-      const turno = async quien => {
+      await Promise.all(quedan.map(async (_, quien) => {
         try {
-          while (quedan.size) await hacer(tomar(quien), quien, () => !fallos.length);
+          for (let n = tomar(quien); n !== undefined && !fallos.length; n = tomar(quien)) {
+            await hacer(n, quien, () => !fallos.length);
+          }
         } catch (e) {
           fallos.push(e);
-          quedan.clear();
         }
-      };
-      await Promise.all(Array.from({ length: Ob.cuantos() }, (_, quien) => turno(quien)));
+      }));
       if (fallos.length) throw fallos[0];
-    }
-
-    /** Los puntos llegan por grupos y en cualquier orden, pero se usan en el orden de las parejas: sumar lo
-        mismo en otro orden daría un resultado apenas distinto. */
-    enOrden(partes, pares) {
-      const por = pares.map(() => []);
-      for (const p of partes) for (const q of trozosDe(p)) por[q[0]].push(q);
-      const L = [];
-      por.forEach((suyos, n) => {
-        const [i, j] = pares[n];
-        for (const q of suyos) L.push({ i, j, px: q[1], py: q[2], qx: q[3], qy: q[4], v: q[5] });
-      });
-      return L;
-    }
-    plegar(puntos, pares) {
-      const n = new Map(pares.map(([i, j], k) => [i * 1e6 + j, k])), o = new Float64Array(puntos.length * 6);
-      puntos.forEach((p, k) => o.set([n.get(p.i * 1e6 + p.j), p.px, p.py, p.qx, p.qy, p.v], k * 6));
-      return o;
     }
 
     /** Pinta y guarda cuadro por cuadro: nunca hace falta tener todo el lienzo en memoria. */
@@ -264,18 +285,23 @@ Opitascopio.mosaico = (() => {
           }
         }
       });
-      // en zigzag, para volver a usar las fotos ya abiertas
-      const orden = [...por.values()].sort((a, b) => a.j - b.j || (a.j % 2 ? b.i - a.i : a.i - b.i));
-      const claves = orden.map(q => `${q.i},${q.j}`), enMemoria = new Map();
+      const todos = [...por.values()].sort((a, b) => a.j - b.j || a.i - b.i);
+      const claves = todos.map(q => `${q.i},${q.j}`), enMemoria = new Map(), grupos = [], duenos = [];
+      enZonas(todos.map((q, n) => ({ n, x: q.i, y: q.j })), Ob.cuantos()).forEach((zona, dueno) => {
+        for (const cuales of trozos(enTiras(zona, TIRA_CUADROS, 1), CUADROS_POR_TROZO)) {
+          grupos.push(cuales.map(n => todos[n]));
+          duenos.push(dueno);
+        }
+      });
       const poner = guardar ?? (async (nivel, k, b) => { enMemoria.set(`${nivel}/${k}`, b); });
-      const niveles = new Niveles(claves, poner), grupos = trozos(orden, CUADROS_POR_TROZO);
+      const niveles = new Niveles(claves, poner);
       let hechos = 0;
-      await this.porTurnos(grupos.length, null, async (n, quien, vamos) => {
+      await this.porTurnos(duenos, async (n, quien, vamos) => {
         for (const q of grupos[n]) {
           if (!vamos()) return;
           const { png, mitad } = await this.cuadro(q, obra, quien, sigue);
           await niveles.poner(0, q.i, q.j, png, mitad);
-          avance(++hechos / orden.length);
+          avance(++hechos / todos.length);
         }
       });
       const leer = guardar ? leerCuadro : async (nivel, k) => enMemoria.get(`${nivel}/${k}`);
@@ -311,8 +337,6 @@ Opitascopio.mosaico = (() => {
     f.mini = mini;
     f.miniDe = String(formaDe(f)); // si cambia lo que se sabe del lente, hay que hacerla otra vez
   }
-
-  const trozosDe = p => Array.from({ length: p.length / 6 }, (_, k) => p.subarray(k * 6, k * 6 + 6));
 
   /** Los cuadros más pequeños, para ver el lienzo de lejos. Cada uno se arma con cuatro del nivel anterior, a
       medida que se terminan: en la memoria solo están los que tienen alguno pendiente. */

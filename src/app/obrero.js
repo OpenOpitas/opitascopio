@@ -14,7 +14,7 @@ if (!globalThis.Opitascopio?.taller) {
     esperando.set(++pedidas, ok);
     postMessage({ pide: pedidas, lam, id });
   });
-  const taller = new Opitascopio.taller.Taller(leer, { abiertas: 9, grises: 36 });
+  const taller = new Opitascopio.taller.Taller(leer, { abiertas: 12, grises: 36 });
 
   addEventListener('message', async ({ data }) => {
     if (data.trae) {

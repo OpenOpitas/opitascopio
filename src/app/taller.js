@@ -154,7 +154,8 @@ Opitascopio.taller = (() => {
     /* ---------- medir ---------- */
 
     /** Busca puntos iguales en unas parejas de fotos. pares: [número de pareja, i, j]. ids: el de cada foto.
-        suyas: fotos de las que además se pide el color reducido. Cada punto son seis números corridos. */
+        suyas: fotos de las que además se pide el color reducido: tres listas, una por color, con todas seguidas.
+        Cada punto son seis números corridos. */
     async medir({ lam, ids, ms, pares, alcance, suyas = [] }) {
       const chicas = [], puntos = [], ilegibles = [];
       for (const i of suyas) if (!await this.gris(lam, ids[i], chicas)) ilegibles.push(i);
@@ -165,17 +166,18 @@ Opitascopio.taller = (() => {
           puntos.push(n, p.px, p.py, p.qx, p.qy, p.v);
         }
       }
-      const salida = { puntos: Float64Array.from(puntos), chicas, ilegibles };
-      return { salida, pasar: [salida.puntos.buffer, ...chicas.map(c => c.buffer)] };
+      const colores = [0, 1, 2].map(ch => U.empacarColor(chicas, ch));
+      const salida = { puntos: Float64Array.from(puntos), colores, ilegibles };
+      return { salida, pasar: [salida.puntos.buffer, ...colores.map(c => c.buffer)] };
     }
 
     async afinar({ ms, pares, puntos }) {
-      return { salida: U.afinar(ms, U.desplegar(puntos, pares)) };
+      return { salida: U.afinar(ms, puntos, pares) };
     }
 
-    /** El brillo y la sombra de un color: 0 rojo, 1 verde, 2 azul. */
-    async luz({ ms, pares, chicas, fotos, canal }) {
-      return { salida: U.luzDeCanal(U.prepararLuz(ms, pares, chicas, fotos), chicas, canal) };
+    /** El brillo y la sombra de un color. verde: con él se sabe dónde hay vidrio. */
+    async luz({ ms, pares, fotos, color, verde }) {
+      return { salida: U.luzDeCanal(U.prepararLuz(ms, pares, verde, fotos), color) };
     }
 
     /* ---------- armar ---------- */

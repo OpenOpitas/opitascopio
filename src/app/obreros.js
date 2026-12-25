@@ -121,7 +121,7 @@ Opitascopio.obreros = (() => {
     c.port2.postMessage(0);
   });
   function aqui(t) {
-    local ??= new Taller(leer, { abiertas: 10, grises: 24 });
+    local ??= new Taller(leer, { abiertas: 12, grises: 36 });
     turno = turno.then(respirar).then(() => local.hacer(t.tarea, t.datos)).then(q => t.ok(q.salida), t.mal);
   }
 
