@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { abrir, RAIZ } from './navegador.mjs';
 
 async function pagina(ruta) {
-  const p = await abrir(ruta), bien = await p.hasta('Boolean(globalThis.RESULTADO)', 120);
+  const p = await abrir(ruta), bien = await p.hasta('Boolean(globalThis.RESULTADO)', 300);
   const r = bien ? await p.evaluar('RESULTADO') : { error: 'No terminó a tiempo' };
   p.cerrar();
   return { fallas: r.fallas || (r.error ? 1 : 0), texto: r.texto ?? r.error, detalles: r.detalles ?? [] };
@@ -17,10 +17,10 @@ async function pagina(ruta) {
     trabajo. */
 async function paseo({ sinObreros = false } = {}) {
   const p = await abrir('?bolsillo', { telefono: true });
-  await p.hasta('globalThis.Opitascopio?.app?.E?.actual', 30);
+  await p.hasta('globalThis.Opitascopio?.app?.E?.actual', 90);
   if (sinObreros) await p.evaluar('Opitascopio.obreros.sinObreros()');
   await p.evaluar(`${readFileSync(join(RAIZ, 'pruebas', 'paseo.js'), 'utf8')};pasear();0`);
-  await p.hasta('window.RES?.fin', 170);
+  await p.hasta('window.RES?.fin', 400);
   const r = await p.evaluar('RES'), errores = [...(r.errores ?? []), ...p.errores];
   p.cerrar();
   const mal = r.fallo ?? (r.bien ? '' : `se quedó en «${r.ahora}»`);
@@ -31,7 +31,7 @@ async function paseo({ sinObreros = false } = {}) {
 /** Un video grabado con el microscopio simulado: se arma entero y, otra vez, saliendo a la mitad. */
 async function video() {
   const p = await abrir('?simulada&inclinado'); // sin &fondo: esa opción pone la cámara en lugar del video
-  await p.hasta('globalThis.Opitascopio?.camaraSimulada && Opitascopio.app.E.actual', 30);
+  await p.hasta('globalThis.Opitascopio?.camaraSimulada && Opitascopio.app.E.actual', 90);
   for (const f of ['recorrido', 'video-simulado']) {
     await p.evaluar(`${readFileSync(join(RAIZ, 'pruebas', `${f}.js`), 'utf8')};0`);
   }

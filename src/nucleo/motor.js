@@ -124,8 +124,18 @@ Opitascopio.motor = (() => {
       this.tQuieto = this.quieto ? (this.tQuieto || 0) + dt : 0;
       const zona = this.zonas(tej, this.desvUsado); this.desvUsado = this.desv = this.elegirParches(tej);
       let m = this.m; if (lec.parches) { m = this.m = this.med.medir(lec.parches, { quieto: this.quieto && !this.foco.barrido, hay: zona }); }
-      if (Math.hypot(this.pos.x - this.sitio.x, this.pos.y - this.sitio.y) > (this.aj.calmado ? 5 : 16) || this.estado !== this.estPrev) { this.sitio = { ...this.pos }; this.foco.nuevoSitio(t); this.foco.V = this.foco.V || 0; } this.estPrev = this.estado;
-      const s = this.sen = this.det.mirar({ g128: lec.crudo128, g64: lec.g64, liso: lec.plano }, { mov: e0 === 'siguiendo' && this.estado === e0 && this.fallos === 0 ? { dx: (this.pos.x - p0.x) / E128, dy: (this.pos.y - p0.y) / E128 } : this.quieto ? { dx: 0, dy: 0 } : null, dt, borroso: m?.n != null && m.n < .3 }), v = this.v = Pl.vista(this.plan.mapa, this.pos.x, this.pos.y, tej);
+      const borroso = m?.n != null && m.n < .3;
+      // ¿la muestra cambió de lugar? sinTemblor: muy borrosa, la posición tiembla unos píxeles aunque esté quieta.
+      // Si eso contara como moverse, la guía del enfoque volvería a empezar cada segundo y nunca diría qué girar
+      const corrida = Math.hypot(this.pos.x - this.sitio.x, this.pos.y - this.sitio.y);
+      const margen = this.aj.calmado && !(borroso && this.aj.sinTemblor) ? 5 : 16;
+      if (corrida > margen || this.estado !== this.estPrev) {
+        this.sitio = { ...this.pos };
+        this.foco.nuevoSitio(t);
+        this.foco.V = this.foco.V || 0;
+      }
+      this.estPrev = this.estado;
+      const s = this.sen = this.det.mirar({ g128: lec.crudo128, g64: lec.g64, liso: lec.plano }, { mov: e0 === 'siguiendo' && this.estado === e0 && this.fallos === 0 ? { dx: (this.pos.x - p0.x) / E128, dy: (this.pos.y - p0.y) / E128 } : this.quieto ? { dx: 0, dy: 0 } : null, dt, borroso }), v = this.v = Pl.vista(this.plan.mapa, this.pos.x, this.pos.y, tej);
       this.bloqueo = s.telefono ? 'telefono' : s.fija?.tipo === 'burbuja' && !this.aceptada?.burbuja ? 'burbuja' : s.fija?.tipo === 'mota' && !this.aceptada?.mota ? 'mota' : s.brillo < 34 ? 'oscuro' : s.parpadeo && !this.aceptada?.parpadeo ? 'parpadeo' : this.luzCambio && !this.aceptada?.luz ? 'luz' : null;
       const lugar = this.enLugar = this.estado === 'siguiendo' && !this.bloqueo && !this.pregunta && this.conviene(v), vel = Math.hypot(this.vel.x, this.vel.y); this.rapidez = vel;
       const f = this.f = lec.parches ? this.foco.evaluar(m, { t, dt, textura: this.textura, refTextura: this.refTex, quieto: this.cq > 1 && vel < 60, exigir: lugar && vel < 120 || this.estado === 'perdido' && hay > .1 && (m.n ?? 0) < .4 }) : { ...this.f, orden: null, copiar: [] };

@@ -32,7 +32,7 @@ function leer(i) {
   return { g128, g64, rgb: Float32Array.from(d), parches: null };
 }
 
-const ajustes = { calmado: true, seriados: null };
+const ajustes = { calmado: true, sinTemblor: true, seriados: null };
 const motor = new Opitascopio.motor.Motor({ M: 40, upp: 0.5, capacidades: { enfoque: 'sistema' }, ajustes });
 const enfocado = { listo: true, copiar: [], orden: null, fase: 'ok' };
 motor.foco.evaluar = () => enfocado;

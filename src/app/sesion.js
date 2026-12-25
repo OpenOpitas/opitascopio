@@ -35,7 +35,15 @@ Opitascopio.sesion = (() => {
   }
 
   const crearFuente = async (l) => l.real ? abrirCamara(l) : l.simD ? Opitascopio.microscopio.Microscopio.abrir(l.simD) : new Opitascopio.microscopio.Microscopio({ ...l.sim, objetivo: l.M, centro: l.centro, semilla: (Date.now() % 997) + 3 });
-  const opMotor = (l, sim) => ({ capacidades: sim.capacidades, ajustes: { auto: aj.auto, planos: aj.planos, dedo: l.dedo || l.aMano, calmado: !!l.real, seriados: l.seriados ?? null } });
+  /** calmado: con una cámara de verdad, solo se toma la foto con la imagen quieta. sinTemblor: que una imagen muy
+      borrosa tiemble no cuenta como que la muestra se movió. */
+  const opMotor = (l, sim) => ({
+    capacidades: sim.capacidades,
+    ajustes: {
+      auto: aj.auto, planos: aj.planos, dedo: l.dedo || l.aMano,
+      calmado: Boolean(l.real), sinTemblor: Boolean(l.real), seriados: l.seriados ?? null,
+    },
+  });
 
   /** Para unir en casa lo que se escaneó en el laboratorio: hace de microscopio, pero no ve nada. */
   const fuenteQuieta = l => ({

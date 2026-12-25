@@ -45,7 +45,7 @@ function decir(texto) {
   for (const [n, [semilla, q]] of todo.entries()) {
     if (n % partes !== parte) continue;
     if (solo && !solo.includes(`${semilla}:${q.id}`)) continue;
-    const ajustes = { ...q.motor?.ajustes, calmado: true };
+    const ajustes = { ...q.motor?.ajustes, calmado: true, sinTemblor: true };
     const motor = p.has('calmado') ? { ...q.motor, ajustes } : q.motor;
     try {
       const r = await Opitascopio.banco.situacion({ ...q, motor, sim: { ...q.sim, semilla } });

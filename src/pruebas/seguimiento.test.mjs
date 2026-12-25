@@ -71,7 +71,7 @@ function mirar(tejido, lugar, forma, r) {
 /** Prepara y escanea como lo haría una persona: mueve la lámina hacia el hueco y se detiene. */
 function escanear({ semilla, forma, segundos = 45, fotos = 9 }) {
   const tejido = crearTejido(semilla), r = azar(semilla + 1), lugar = { x: 0, y: 0 }, DT = 1 / 15;
-  const ajustes = { calmado: true, seriados: null };
+  const ajustes = { calmado: true, sinTemblor: true, seriados: null };
   const motor = new Opitascopio.motor.Motor({ M: 10, upp: 2, capacidades: { enfoque: 'sistema' }, ajustes });
   const enfocado = { listo: true, copiar: [], orden: null, fase: 'ok' };
   motor.foco.evaluar = () => enfocado; // el enfoque se prueba aparte, en el navegador

@@ -174,7 +174,7 @@ $('#repetir').onclick = async () => {
   const propias = s.camara.filter(n => n.startsWith('c-') && instante(n) >= (s.motor[0]?.[0] ?? 0));
   const camara = { M: 10, upp: 2, capacidades: { enfoque: 'sistema' }, enfocar() {}, reiniciarEnfoque() {} };
   const m = new Opitascopio.medidasCamara.Movimiento(camara);
-  m.motor.aj.calmado = true;
+  m.motor.aj.calmado = m.motor.aj.sinTemblor = true;
   for (const [i, n] of propias.entries()) {
     const mapa = await createImageBitmap(await (await fetch(url(n))).blob());
     const c = Object.assign(document.createElement('canvas'), { width: 640, height: 640 });

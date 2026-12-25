@@ -82,10 +82,13 @@ async function direccionDe(perfil) {
   throw new Error('El navegador no arrancó');
 }
 
-/** Abre una página. Devuelve { evaluar, hasta, foto, pedir, errores, cerrar, servirDesde }.
-    telefono: con el tamaño y el toque de un celular. freno: cuántas veces más lento, para parecerse a uno. */
-export async function abrir(ruta, { carpeta = RAIZ, propias = [], telefono = false, freno = 1 } = {}) {
-  const donde = { carpeta }, servidor = await servir(donde, propias), perfil = crearPerfil();
+const abiertos = new Set(); // lo que hay que cerrar si el programa termina antes de tiempo
+process.on('exit', () => { for (const cerrar of [...abiertos]) cerrar(); });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(s, () => process.exit(1));
+
+/** Arranca un navegador sin ventana. Devuelve su perfil y cómo cerrarlo. */
+function arrancar(servidor) {
+  const perfil = crearPerfil();
   const opciones = [
     '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--mute-audio',
     '--enable-precise-memory-info', '--remote-debugging-port=0', `--user-data-dir=${perfil}`,
@@ -95,7 +98,7 @@ export async function abrir(ruta, { carpeta = RAIZ, propias = [], telefono = fal
   // El navegador se vuelve a lanzar a sí mismo con otro número de proceso, así que cerrar el que se abrió aquí no
   // basta: se busca por su perfil, que no comparte con nadie. Solo se cierran los de esta corrida.
   const cerrar = () => {
-    process.off('exit', cerrar);
+    if (!abiertos.delete(cerrar)) return;
     if (process.platform === 'win32') {
       const suyos = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${basename(perfil)}*' `
         + "-and $_.Name -notlike 'powershell*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }";
@@ -110,13 +113,17 @@ export async function abrir(ruta, { carpeta = RAIZ, propias = [], telefono = fal
       rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     } catch { /* Windows tarda en soltarlo: queda en la carpeta temporal */ }
   };
-  process.on('exit', cerrar); // un error tampoco puede dejar un navegador abierto
-  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(s, () => process.exit(1));
+  abiertos.add(cerrar);
+  return { perfil, cerrar };
+}
 
-  const ws = new WebSocket(await direccionDe(perfil));
-  await new Promise(ok => { ws.onopen = ok; });
-
-  const pendientes = new Map(), errores = new Set();
+/** Se conecta con el navegador. errores: lo que la página haya dicho que salió mal. */
+async function conectar(perfil) {
+  const ws = new WebSocket(await direccionDe(perfil)), pendientes = new Map(), errores = new Set();
+  await new Promise((ok, mal) => {
+    ws.onopen = ok;
+    ws.onerror = () => mal(new Error('El navegador no contestó'));
+  });
   let numero = 0;
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data), { params: p } = m;
@@ -138,6 +145,33 @@ export async function abrir(ruta, { carpeta = RAIZ, propias = [], telefono = fal
     pendientes.set(++numero, { ok, mal });
     ws.send(JSON.stringify({ id: numero, method, params }));
   });
+  return { pedir, errores };
+}
+
+const conTope = (tarea, segundos, que) => Promise.race([
+  tarea, espera(segundos * 1000).then(() => { throw new Error(que); }),
+]);
+
+/** Abre una página. Devuelve { evaluar, hasta, foto, pedir, errores, cerrar, servirDesde }.
+    telefono: con el tamaño y el toque de un celular. freno: cuántas veces más lento, para parecerse a uno.
+    En un equipo muy ocupado un navegador puede quedarse a medio abrir: se cierra y se prueba con otro. */
+export async function abrir(ruta, opciones = {}) {
+  for (let intento = 1; ; intento++) {
+    const { carpeta = RAIZ, propias = [] } = opciones, donde = { carpeta }, servidor = await servir(donde, propias);
+    const { perfil, cerrar } = arrancar(servidor);
+    const url = ruta.startsWith('file:') ? ruta : `http://127.0.0.1:${servidor.address().port}/${ruta}`;
+    try {
+      const p = await conTope(preparar(perfil, url, opciones), 90, 'El navegador no terminó de abrir la página');
+      return { ...p, cerrar, servirDesde: c => { donde.carpeta = c; } };
+    } catch (e) {
+      cerrar();
+      if (intento === 3) throw e;
+    }
+  }
+}
+
+async function preparar(perfil, url, { telefono = false, freno = 1 }) {
+  const { pedir, errores } = await conectar(perfil);
   /** Corre algo dentro de la página y devuelve su resultado. */
   const evaluar = async expression => {
     const r = await pedir('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
@@ -163,9 +197,11 @@ export async function abrir(ruta, { carpeta = RAIZ, propias = [], telefono = fal
     await pedir('Emulation.setTouchEmulationEnabled', { enabled: true });
   }
   if (freno > 1) await pedir('Emulation.setCPUThrottlingRate', { rate: freno });
-  await pedir('Page.navigate', { url: ruta.startsWith('file:') ? ruta : `http://127.0.0.1:${servidor.address().port}/${ruta}` });
-  const servirDesde = c => { donde.carpeta = c; };
-  return { evaluar, hasta, foto, pedir, errores, cerrar, servirDesde };
+  await pedir('Page.navigate', { url });
+  if (!await hasta(`location.href !== 'about:blank' && document.readyState !== 'loading'`, 60)) {
+    throw new Error('La página no cargó');
+  }
+  return { evaluar, hasta, foto, pedir, errores };
 }
 
 /** Las páginas de prueba dejan lo que encontraron en RESULTADO. */
