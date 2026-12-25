@@ -105,6 +105,40 @@ Opitascopio.espacio = (() => {
     };
   }
 
+  /* ---------- fotos que no cupieron ---------- */
+
+  /** Hay fotos que solo están en la memoria y se iba a cerrar su lámina: decide la persona. seguir: lo que quería
+      hacer. */
+  function preguntarSinGuardar({ l, cuantas, motivo }, seguir) {
+    const fotos = plural(cuantas, 'foto', 'fotos'), una = cuantas === 1, ventana = motivo === 'ventana';
+    const porque = ventana ? 'Esta lámina se cambió en otra ventana, así que aquí ya no se pueden guardar.'
+      : `No ${una ? 'cupo' : 'cupieron'} en el teléfono y solo ${una ? 'está' : 'están'} en la memoria de la app.`;
+    raiz.innerHTML = `${A.cab('Faltan fotos por guardar', 'revisar')}<div class="cu"><p class="caja ojo" role="alert">
+      <b>${fotos} de «${esc(l.nombre)}» sin guardar.</b><br>${porque} Si cierras esa lámina,
+      ${una ? 'se pierde' : 'se pierden'}.</p></div><div class="pie">
+      ${ventana ? '' : '<button class="b" data-a="guardarYa">Ya liberé espacio</button>'}
+      <button class="b s" data-a="ir" data-ir="revisar">Volver a esa lámina</button>
+      ${ventana ? '' : '<button class="b s" data-a="ir" data-ir="ajustes">Ver qué puedo liberar</button>'}
+      <button class="b t" data-a="perderlas">Seguir sin ${una ? 'esa foto' : `esas ${fotos}`}</button></div>`;
+    E.acc.guardarYa = seguir;
+    E.acc.perderlas = async () => {
+      await Se.cerrar({ perder: true });
+      seguir();
+    };
+  }
+
+  /** Cierra la lámina abierta antes de empezar otra cosa. Devuelve false si primero tiene que decidir la persona. */
+  async function dejarLibre(seguir) {
+    try {
+      await Se.cerrar();
+      return true;
+    } catch (e) {
+      if (!(e instanceof Se.FaltaGuardar)) throw e;
+      preguntarSinGuardar(e, seguir);
+      return false;
+    }
+  }
+
   /** ¿Cabe lo que se va a hacer? Devuelve el aviso, o null si no hay problema o no se sabe. */
   async function aviso(fotos = 0) {
     const e = await Al.espacio();
@@ -113,5 +147,5 @@ Opitascopio.espacio = (() => {
     return `Quedan ${peso(e.libre)} en el teléfono: alcanzan para unas ${caben} fotos`;
   }
 
-  return { pintar, aviso, peso, enSafariSinInstalar };
+  return { pintar, aviso, peso, enSafariSinInstalar, preguntarSinGuardar, dejarLibre };
 })();

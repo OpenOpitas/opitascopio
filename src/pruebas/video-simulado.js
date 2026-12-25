@@ -2,6 +2,7 @@
 /* Graba un video con el microscopio simulado y arma la lámina con él, como haría una persona con su teléfono.
    Uso, con /?simulada&inclinado&pulso abierto y la ventana a la vista:
      await probarVideo({ columnas: 4, filas: 3 })
+     await salirDelVideo({ columnas: 3, filas: 2 })
    Devuelve cuántas fotos colocó y cuánto se aparta cada una de su lugar verdadero. */
 
 /** Recorre una cuadrícula ida y vuelta. pausa y viaje: segundos quieto y en movimiento en cada paso. */
@@ -39,6 +40,32 @@ window.grabarVideo = async ({ columnas = 4, filas = 3, paso = 250, pausa = 0.6, 
   const nombre = `simulado.${tipo.includes('mp4') ? 'mp4' : 'webm'}`;
   const fichero = new File(trozos, nombre, { type: tipo.split(';')[0] });
   return { fichero, verdad, total };
+};
+
+/** Empieza a armar la lámina, sale de la pantalla a la mitad y el video deja de responder: lo que ya estaba no se
+    puede perder. */
+window.salirDelVideo = async opciones => {
+  const { app: A, sesion: Se, almacen: Al } = Opitascopio, { fichero } = await grabarVideo(opciones);
+  const antes = new Set(Se.L), nueva = () => Se.L.find(l => !antes.has(l)), cuantas = () => nueva()?.n ?? 0;
+  const V = Opitascopio.video.MicroscopioVideo.prototype, { irA } = V;
+  let salir;
+  const alSalir = new Promise(ok => { salir = ok; });
+  V.irA = async function (t) { // el cuadro que se estaba buscando al salir no llega nunca
+    await irA.call(this, t);
+    if (cuantas() < 2) return;
+    A.ir('laminas');
+    await Se.cerrar(); // como al abrir otra lámina
+    salir(cuantas());
+    throw new Error('El video dejó de responder');
+  };
+  const armando = Opitascopio.video.armar(fichero, 10);
+  const habia = await Promise.race([alSalir, armando.then(() => 0)]), l = nueva();
+  await armando;
+  V.irA = irA;
+  const disco = (await Al.todas()).find(q => q.id === l?.id);
+  const R = { habia, quedan: disco?.n ?? 0, fotos: disco ? (await Al.fotosGuardadas(l.id)).size : 0 };
+  R.bien = habia >= 2 && Se.L.includes(l) && R.quedan === habia && R.fotos === habia;
+  return R;
 };
 
 window.probarVideo = async opciones => {

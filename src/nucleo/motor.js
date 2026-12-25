@@ -210,7 +210,8 @@ Opitascopio.motor = (() => {
         miles de fotos se nota un tirón. Deja anotadas las que más se parecen. */
     mirarPorEncima() {
       const L = this.fotos, i0 = this.iBusca || 0;
-      if (L.length <= TANDA) return;
+      if (this.hay < .1) this.parecidas = []; // sobre vidrio no hay nada que reconocer
+      if (L.length <= TANDA || this.hay < .1) return;
       const yo = this.k32 = c32.preparar(reducir(this.gEnderezada, 64, this.g32), null, false, this.k32);
       for (let j = 0; j < Math.min(VISTAZO, L.length); j++) {
         const f = L[(i0 + j) % L.length];

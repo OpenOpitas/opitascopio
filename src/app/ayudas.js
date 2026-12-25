@@ -31,7 +31,7 @@ Opitascopio.ayudas = (() => {
     },
     ventana: {
       b: 'Esta lámina está abierta en otra ventana',
-      m: 'Allí hay fotos más nuevas. Cierra la otra y abre lo más reciente, para no mezclarlas',
+      m: 'Allí hay fotos más nuevas. Cierra la otra y abre lo más reciente: la última foto de aquí no se guardará',
       acc: [['recarga', 'Abrir lo más reciente']],
     },
     memoria: {

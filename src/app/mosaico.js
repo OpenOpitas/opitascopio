@@ -130,9 +130,11 @@ Opitascopio.mosaico = (() => {
 
     /** avance(parte, fracción): 0 medir, 1 luz, 2 armar y guardar. guardar(nivel, clave, png): qué hacer con
         cada cuadro terminado; sin él se quedan en la memoria. hay: números de las fotos que de verdad están.
-        Devuelve la pirámide del lienzo, o null si se canceló. */
+        fuera: cuántas se dejaron ya por no poderse leer. Devuelve la pirámide del lienzo, o null si se
+        canceló. */
     async unir(todas, opciones = {}) {
-      const { avance = () => {}, sigue = () => true, guardar = null, leerCuadro = null, hay = null } = opciones;
+      const { avance = () => {}, sigue = () => true, guardar = null, leerCuadro = null } = opciones;
+      const { hay = null, fuera = 0 } = opciones;
       const fotos = hay ? todas.filter(f => hay.has(f.id) || this.im.has(f.id)) : [...todas];
       if (!fotos.length) return null;
       const orden = zigzag(fotos, fotos.reduce((m, f) => Math.min(m, f.gy), Infinity));
@@ -184,15 +186,16 @@ Opitascopio.mosaico = (() => {
           forma: geo.forma, antes: geo.antes, despues: geo.despues,
           brillos: canales.map(c => Array.from(c.brillo)),
           fotos: fotos.map((f, n) => ({ id: f.id, ...geo.ms[n] })),
-          faltan: todas.length - fotos.length,
+          faltan: fuera + todas.length - fotos.length,
         };
         this.final?.vaciar();
         return (this.final = S);
       } catch (e) {
         if (e.cancelada) return null;
         if (e.danadas) { // sin las que no se pueden leer: mejor una lámina con un hueco que ninguna
-          const malas = new Set(e.danadas.map(i => fotos[i].id));
-          return this.unir(fotos.filter(f => !malas.has(f.id)), { avance, sigue, guardar, leerCuadro });
+          const malas = new Set(e.danadas.map(i => fotos[i].id)), buenas = fotos.filter(f => !malas.has(f.id));
+          const otra = { avance, sigue, guardar, leerCuadro, fuera: fuera + todas.length - buenas.length };
+          return this.unir(buenas, otra);
         }
         throw e;
       } finally {
@@ -209,17 +212,25 @@ Opitascopio.mosaico = (() => {
 
     /** Reparte n encargos: cada obrero toma el siguiente cuando termina. duenos: si se da, cada uno empieza
         por los que ya hizo antes, porque todavía tiene abiertas esas fotos, y después ayuda con los de
-        otros. */
+        otros. Si uno falla, los demás no toman más, y solo se avisa cuando ya nadie está escribiendo. */
     async porTurnos(n, duenos, hacer) {
-      const quedan = new Set(Array.from({ length: n }, (_, i) => i));
+      const quedan = new Set(Array.from({ length: n }, (_, i) => i)), fallos = [];
       const tomar = quien => {
         const [primero] = quedan, mio = duenos ? [...quedan].find(i => duenos[i] === quien) : undefined;
         const i = mio ?? primero;
         quedan.delete(i);
         return i;
       };
-      const turno = async quien => { while (quedan.size) await hacer(tomar(quien), quien); };
+      const turno = async quien => {
+        try {
+          while (quedan.size) await hacer(tomar(quien), quien, () => !fallos.length);
+        } catch (e) {
+          fallos.push(e);
+          quedan.clear();
+        }
+      };
       await Promise.all(Array.from({ length: Ob.cuantos() }, (_, quien) => turno(quien)));
+      if (fallos.length) throw fallos[0];
     }
 
     /** Los puntos llegan por grupos y en cualquier orden, pero se usan en el orden de las parejas: sumar lo
@@ -259,8 +270,9 @@ Opitascopio.mosaico = (() => {
       const poner = guardar ?? (async (nivel, k, b) => { enMemoria.set(`${nivel}/${k}`, b); });
       const niveles = new Niveles(claves, poner), grupos = trozos(orden, CUADROS_POR_TROZO);
       let hechos = 0;
-      await this.porTurnos(grupos.length, null, async (n, quien) => {
+      await this.porTurnos(grupos.length, null, async (n, quien, vamos) => {
         for (const q of grupos[n]) {
+          if (!vamos()) return;
           const { png, mitad } = await this.cuadro(q, obra, quien, sigue);
           await niveles.poner(0, q.i, q.j, png, mitad);
           avance(++hechos / orden.length);
@@ -334,8 +346,8 @@ Opitascopio.mosaico = (() => {
       }
       if (--q.cuantos) return;
       this.faltan.delete(k);
-      const { pixeles } = q, como = { pasar: [pixeles.buffer], pronto: true };
-      const hecho = await Ob.hacer('comprimir', { pixeles }, como);
+      // se manda una copia, no el original: si ese obrero se cae, hay que poder repetirlo
+      const hecho = await Ob.hacer('comprimir', { pixeles: q.pixeles }, { pronto: true });
       await this.poner(nivel + 1, a, b, hecho.png, hecho.mitad);
     }
   }

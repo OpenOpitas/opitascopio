@@ -28,14 +28,33 @@ async function paseo({ sinObreros = false } = {}) {
   return { fallas: mal || errores.length ? 1 : 0, texto, detalles: errores.map(error => ({ nombre: 'aviso', error })) };
 }
 
+/** Un video grabado con el microscopio simulado: se arma entero y, otra vez, saliendo a la mitad. */
+async function video() {
+  const p = await abrir('?simulada&inclinado'); // sin &fondo: esa opción pone la cámara en lugar del video
+  await p.hasta('globalThis.Opitascopio?.camaraSimulada && Opitascopio.app.E.actual', 30);
+  for (const f of ['recorrido', 'video-simulado']) {
+    await p.evaluar(`${readFileSync(join(RAIZ, 'pruebas', `${f}.js`), 'utf8')};0`);
+  }
+  const op = '{ columnas: 3, filas: 2 }', L = [];
+  const todo = await p.evaluar(`probarVideo(${op})`), salir = await p.evaluar(`salirDelVideo(${op})`);
+  const bien = todo.fotos >= 6 && todo.lugar?.every(q => q.peor < 25);
+  L.push(`${bien ? '✔' : '✖'} ${todo.fotos} fotos de un video de ${todo.dura} s, la peor a ${todo.lugar?.[0]?.peor} píxeles`);
+  L.push(`${salir.bien ? '✔' : '✖'} al salir a la mitad se conservan las ${salir.habia} fotos que ya estaban`);
+  p.cerrar();
+  const detalles = [todo, salir].map(q => ({ nombre: 'video', error: JSON.stringify(q) }));
+  return { fallas: (bien ? 0 : 1) + (salir.bien ? 0 : 1), texto: L.join('\n'), detalles };
+}
+
 const TODO = {
   'Guardado y copias': () => pagina('pruebas/almacen.html'),
   'Exportación a tamaño real': () => pagina('pruebas/exportar.html'),
   'Paseo por la app': () => paseo(),
   'Paseo por la app, sin obreros': () => paseo({ sinObreros: true }),
+  'Desde un video': video,
 };
+const solo = process.argv[2]; // el comienzo de un nombre, para correr solo esa
 let fallas = 0;
-for (const [nombre, hacer] of Object.entries(TODO)) {
+for (const [nombre, hacer] of Object.entries(TODO).filter(([n]) => !solo || n.startsWith(solo))) {
   const r = await hacer().catch(e => ({ fallas: 1, texto: `✖ ${e.message}`, detalles: [] }));
   fallas += r.fallas;
   console.log(`\n${nombre}\n${r.texto.trim()}`);

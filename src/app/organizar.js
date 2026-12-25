@@ -179,15 +179,17 @@
   /** Crea la lámina con las que encontraron lugar. */
   async function armar(ok, uniones, viva) {
     cargando('Armando el lienzo');
-    await Se.cerrar();
+    if (!await Opitascopio.espacio.dejarLibre(() => armar(ok, uniones, viva))) return;
     const sim = { muestra: 'colon', equipo: 'investigacion', telefono: 'fijo' };
     const datos = { nombre: 'Fotos organizadas', tin: 'Otra', M: 20, guiado: true, sinFuente: true, sim };
     const l = Se.nueva(datos);
-    const S = await Se.abrir(l), m = S.motor, medidor = new Opitascopio.nitidez.Medidor();
+    // no se sabe con qué aumento se tomaron: la escala es la que daría la cámara, y siempre se muestra como aproximada
+    const upp = (Se.perfil().fn / l.M) * 1000 / F / 1.4;
+    const S = await Se.abrir(l, { ...Se.fuenteQuieta(l), upp });
+    const m = S.motor, medidor = new Opitascopio.nitidez.Medidor();
     const numero = new Map(ok.map((q, i) => [q.i, i + 1]));
-    let fallas = 0;
     for (const [n, q] of ok.entries()) {
-      if (!viva()) return;
+      if (Se.S !== S) return; // se abrió otra; si solo se cambió de pantalla, se termina igual
       const cv = await q.f.abrir(), lec = Opitascopio.lector.leer(cv);
       const nz = medidor.medir(lec.parches, {}).zonas.map(v => v.v);
       const suyas = uniones.filter(u => u.j === q.i && numero.has(u.i));
@@ -199,17 +201,16 @@
       };
       m.fotos.push(f);
       m.sig = n + 2;
-      const g = await Se.guardarFoto(f, cv, S);
+      await Se.guardarFoto(f, cv, S);
       cv.width = 0;
-      if (!g.ok) fallas++;
-      if (n % 10 === 9) cargando(`Armando el lienzo, ${n + 1} de ${ok.length} fotos`);
+      if (n % 10 === 9 && viva()) cargando(`Armando el lienzo, ${n + 1} de ${ok.length} fotos`);
     }
     m.replan();
-    await Se.guardar().catch(() => { fallas++; });
+    await Se.guardar().catch(() => {});
     if (!viva()) return;
     ir('revisar');
-    if (fallas) {
-      const cuantas = plural(fallas, 'foto', 'fotos');
+    if (S.sinGuardar.size) {
+      const cuantas = plural(S.sinGuardar.size, 'foto', 'fotos');
       avisar(`No se pudieron guardar ${cuantas}. No cierres la app: libera espacio y une`);
     }
   }

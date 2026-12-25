@@ -3,7 +3,7 @@
    Importa porque el navegador puede borrar lo guardado si falta espacio o si se borra su historial.
 
    Dos promesas:
-   - Recuperar nunca pisa ni borra lo que ya está en el teléfono.
+   - Recuperar nunca borra lo que ya está en el teléfono, ni pone una foto encima de otra.
    - Una lámina dañada o incompleta no impide recuperar las demás, y siempre se dice qué pasó con cada una. */
 Opitascopio.copias = (() => {
   const Se = Opitascopio.sesion, Al = Opitascopio.almacen, Z = Opitascopio.zip;
@@ -61,13 +61,13 @@ Opitascopio.copias = (() => {
   const pendientes = () => Se.visibles().filter(l => tieneFotos(l) && !copiada(l));
 
   /** cuales: láminas que se quieren copiar, con sus detalles; sin decirlo, todas. Devuelve una o varias
-      partes, y cada parte se puede recuperar por separado. */
+      partes, y cada parte se puede recuperar por separado. copiadas: qué láminas van en cada una. */
   async function crear({ cuales = null, avance = () => {} } = {}) {
     if (Se.S?.motor.fotos.length) await Se.guardar();
     const L = conDetalles(cuales ?? Se.visibles());
     if (!L.length) throw new Error('Todavía no tienes láminas propias');
-    const partes = [], sinImagen = [];
-    let z = null, dentro = [], hechas = 0;
+    const partes = [], sinImagen = [], copiadas = [];
+    let z = null, dentro = [], suyas = [], hechas = 0;
     const cerrar = async () => {
       if (!z) return;
       const datos = {
@@ -76,19 +76,22 @@ Opitascopio.copias = (() => {
       };
       await z.agregar(DATOS, JSON.stringify(datos, empacar));
       partes.push(z.terminar());
+      copiadas.push(suyas);
       z = null;
       dentro = [];
+      suyas = [];
     };
     for (const l of L) {
       if (z && z.bytes + (l.n || 0) * POR_FOTO > PARTE) await cerrar();
       z ??= new Z.Escritor();
       const { ficha, faltan } = await meter(z, l);
       dentro.push(ficha);
+      suyas.push([l.id, ficha.toca]);
       if (faltan) sinImagen.push({ nombre: l.nombre, faltan });
       avance(++hechas / L.length);
     }
     await cerrar();
-    return { partes, laminas: L.length, sinImagen, copiadas: L.map(l => [l.id, l.toca]) };
+    return { partes, laminas: L.length, sinImagen, copiadas };
   }
 
   /** Mete una lámina: sus fotos, lo que se sabe de cada una y su lienzo unido. */
@@ -142,11 +145,12 @@ Opitascopio.copias = (() => {
     const teselas = Array.isArray(l.teselas) ? l.teselas.filter(k => /^-?\d{1,5},-?\d{1,5}$/.test(k)) : null;
     const detalles = (Array.isArray(l.detalles) ? l.detalles : []).filter(d => ID.test(d?.lam)
       && [d.M, d.x, d.y, d.w, d.h].every(Number.isFinite));
-    const notas = (Array.isArray(l.notas) ? l.notas : []).filter(q => typeof q?.n === 'string'
-      && Number.isFinite(q.x) && Number.isFinite(q.y));
-    const { rev, gen, niveles, borrada, ...resto } = l;
+    const punto = q => Number.isFinite(q?.x) && Number.isFinite(q.y);
+    const notas = (Array.isArray(l.notas) ? l.notas : []).filter(q => typeof q?.n === 'string' && punto(q));
+    const medidas = (Array.isArray(l.medidas) ? l.medidas : []).filter(m => punto(m?.[0]) && punto(m[1]));
+    const { rev, gen, niveles, borrada, notasBorradas, ...resto } = l;
     return {
-      ...resto, teselas, detalles, notas, padre: ID.test(l.padre ?? '') ? l.padre : undefined,
+      ...resto, teselas, detalles, notas, medidas, padre: ID.test(l.padre ?? '') ? l.padre : undefined,
       nombre: String(l.nombre ?? 'Lámina').slice(0, 60), tin: String(l.tin ?? 'Otra').slice(0, 30),
       apuntes: String(l.apuntes ?? '').slice(0, 2000),
       n: numero(l.n), fecha: numero(l.fecha, Date.now()), toca: numero(l.toca, Date.now()), demo: false,
@@ -228,7 +232,7 @@ Opitascopio.copias = (() => {
     return l.motorD.fotos.length - buenas.length;
   }
 
-  /** ¿Dónde se guarda? null si ya está aquí igual o más reciente. Si la de la copia es más nueva, se
+  /** ¿Dónde se guarda? null si ya está aquí igual o más reciente. Si la de la copia trae otras fotos, se
       conservan las dos: mezclarlas podría poner mal una foto. */
   async function destinoDe(l) {
     if (!await Al.existe(l.id)) return l.id;
@@ -238,16 +242,66 @@ Opitascopio.copias = (() => {
     return await Al.existe(otro) ? null : otro;
   }
 
+  /** ¿Son las mismas fotos en el mismo lugar? Entonces solo pudo cambiar lo que escribió la persona. */
+  async function mismasFotos(mia, l, dentro) {
+    const mias = new Map((mia?.motorD?.fotos ?? []).map(f => [f.id, f]));
+    if (!mia || mias.size !== l.motorD.fotos.length) return false;
+    if (l.lista && !mia.lista && l.toca > (mia.toca || 0)) return false; // la copia trae además el lienzo unido
+    const fotos = await fichasDe(l, dentro);
+    return fotos.length === mias.size && fotos.every(f => {
+      const m = mias.get(f.id);
+      return m && Math.hypot(m.gx - f.gx, m.gy - f.gy) < 0.01;
+    });
+  }
+
+  const juntarTexto = (a, b, entre) => {
+    if (!a || b?.includes(a)) return b ?? '';
+    return !b || a.includes(b) ? a : `${a}${entre}${b}`;
+  };
+  const nada = v => v == null || v === false || v.length === 0;
+  const distinto = (a, b) => !(nada(a) && nada(b)) && JSON.stringify(a) !== JSON.stringify(b);
+
+  /** Suma lo que trae la copia a lo que hay aquí, sin quitar nada: etiquetas, medidas, apuntes y detalles. Del
+      nombre, la tinción y si es favorita vale lo último que se puso. Devuelve si había algo que sumar. */
+  async function sumarAnotado(mia, l, cambios) {
+    const notas = [...(mia.notas ?? [])], medidas = [...(mia.medidas ?? [])], detalles = [...(mia.detalles ?? [])];
+    for (const q of l.notas) {
+      const i = notas.findIndex(o => o.n === q.n && Math.hypot(o.x - q.x, o.y - q.y) < 1);
+      if (i < 0) notas.push(q);
+      else if (q.d) notas[i] = { ...notas[i], d: juntarTexto(notas[i].d, q.d, ' / ') };
+    }
+    const deMedida = m => JSON.stringify([m[0].x, m[0].y, m[1].x, m[1].y]), hay = new Set(medidas.map(deMedida));
+    medidas.push(...l.medidas.filter(m => !hay.has(deMedida(m))));
+    for (const d of l.detalles.map(q => ({ ...q, lam: cambios.get(q.lam) ?? q.lam }))) {
+      if (!detalles.some(q => q.lam === d.lam) && Se.L.some(q => q.id === d.lam)) detalles.push(d);
+    }
+    const ultimo = l.toca > (mia.toca || 0) ? { nombre: l.nombre, tin: l.tin, favorita: l.favorita } : {};
+    const campos = { notas, medidas, detalles, apuntes: juntarTexto(mia.apuntes, l.apuntes, '\n\n'), ...ultimo };
+    if (!Object.keys(campos).some(k => distinto(campos[k], mia[k]))) return false;
+    await Al.cambiar(mia, campos);
+    return true;
+  }
+
   async function recuperar(fichero, avance = () => {}) {
     if (Se.falla) throw new Error('Primero hay que poder leer las láminas de este teléfono');
     const { dentro, datos } = await abrir(fichero);
-    const r = { nuevas: 0, estaban: 0, incompletas: 0, danadas: [], sinEspacio: false }, cambios = new Map();
+    const r = { nuevas: 0, anotadas: 0, estaban: 0, incompletas: 0, danadas: [], sinEspacio: false };
+    const cambios = new Map(), porSumar = [];
     for (const [i, cruda] of datos.laminas.entries()) {
       avance(i / datos.laminas.length);
       let destino = null;
       try {
-        const l = sanear(cruda);
+        const l = sanear(cruda), mia = Se.L.find(q => q.id === l.id);
+        if (await mismasFotos(mia, l, dentro)) {
+          porSumar.push([mia, l]);
+          continue;
+        }
         destino = await destinoDe(l);
+        if (!destino && mia?.borrada) {
+          await Se.recuperar(mia);
+          r.nuevas++;
+          continue;
+        }
         if (!destino) {
           r.estaban++;
           continue;
@@ -270,6 +324,12 @@ Opitascopio.copias = (() => {
       }
     }
     await reenlazar(cambios);
+    for (const [mia, l] of porSumar) { // al final, cuando ya llegaron sus detalles
+      const vuelve = Boolean(mia.borrada); // quien recupera una copia la quiere de vuelta
+      if (vuelve) await Se.recuperar(mia);
+      const algo = await sumarAnotado(mia, l, cambios);
+      r[vuelve ? 'nuevas' : algo ? 'anotadas' : 'estaban']++;
+    }
     if (datos.ajustes?.perfiles && !aj.perfiles) {
       aj.perfiles = datos.ajustes.perfiles;
       aj.perfil = datos.ajustes.perfil ?? aj.perfil;

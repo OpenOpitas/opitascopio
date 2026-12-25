@@ -122,8 +122,8 @@ Opitascopio.exportar = (() => {
       }
       if (--p.faltan) return;
       sig.arriba.delete(nombre);
-      const como = p.pixeles && { pasar: [p.pixeles.buffer], pronto: true };
-      await anotar(n + 1, a, b, p.pixeles && await Ob.hacer('paraTiff', { pixeles: p.pixeles }, como));
+      const { pixeles } = p;
+      await anotar(n + 1, a, b, pixeles && await Ob.hacer('paraTiff', { pixeles }, { pronto: true }));
     };
 
     const { cols, filas } = L[0];

@@ -189,9 +189,9 @@ Opitascopio.almacen = (() => {
 
   /* ---------- la ficha de una lámina ---------- */
 
-  /** Datos de la lámina sin lo que no se puede guardar. */
+  /** Datos de la lámina sin lo que no se puede guardar, ni lo que la persona borró. */
   function limpia(l) {
-    const { S, vivo, mini, ...r } = l;
+    const { S, vivo, mini, incompletas, notasBorradas, ...r } = l;
     if (r.detalles) r.detalles = r.detalles.map(({ cv, ...d }) => d);
     return r;
   }
@@ -237,13 +237,10 @@ Opitascopio.almacen = (() => {
       return !a || a.n !== f.uniones.length || LO_QUE_CAMBIA.some(k => a[k] !== f[k]);
     });
   }
-  function anotarEscritas(l, fotos) {
+  const marcaDe = f => ({ n: f.uniones.length, ...Object.fromEntries(LO_QUE_CAMBIA.map(k => [k, f[k]])) });
+  function anotarEscritas(l, fotos, marcas = fotos.map(marcaDe)) {
     const suyas = escritas.get(l);
-    for (const f of fotos) {
-      const a = { n: f.uniones.length };
-      for (const k of LO_QUE_CAMBIA) a[k] = f[k];
-      suyas.set(f.id, a);
-    }
+    fotos.forEach((f, i) => suyas?.set(f.id, marcas[i]));
   }
 
   const sinLugar = ({ gx, gy, isla, ...f }) => f;
@@ -268,6 +265,7 @@ Opitascopio.almacen = (() => {
       preparar?.();
       comprobarLleno();
       const r = ficha(l), fotos = cambiaron(l);
+      const marcas = fotos.map(marcaDe); // lo que cambie mientras se escribe irá en la próxima vez
       const escrita = await transaccion(['laminas', 'fotos'], 'readwrite', async t => {
         const nueva = await revisar(t, l, r);
         const tareas = fotos.map(f => t.fotos.poner(sinLugar(f), [l.id, 'f', f.id]));
@@ -277,12 +275,14 @@ Opitascopio.almacen = (() => {
         return nueva;
       });
       adoptar(l, escrita);
-      if (fotos.length) anotarEscritas(l, fotos);
+      if (fotos.length) anotarEscritas(l, fotos, marcas);
     });
   }
 
-  /** Cambia solo unos campos (nombre, etiquetas…) sin tocar lo demás, aunque otra ventana esté escaneando. */
-  function cambiar(l, campos) {
+  /** Cambia solo unos campos (nombre, etiquetas…) sin tocar lo demás, aunque otra ventana esté escaneando. Lo que
+      cambia la persona cuenta como nuevo para la copia de seguridad. */
+  function cambiar(l, cuales) {
+    const campos = PROPIOS.some(k => k in cuales) ? { toca: Date.now(), ...cuales } : cuales;
     Object.assign(l, campos);
     return enFila(l.id, async () => {
       comprobarLleno();
@@ -303,6 +303,7 @@ Opitascopio.almacen = (() => {
       if (l.motorD.ligera) return;
       await Promise.all(l.motorD.fotos.map(f => t.fotos.poner(sinLugar(f), [l.id, 'f', f.id])));
     });
+    l.rev ??= 1; // la misma que quedó escrita: si no, la primera foto nueva parecería venir de otra ventana
   }
 
   const existe = id => transaccion(['laminas'], 'readonly', async t => Boolean(await t.laminas.leer(id)));

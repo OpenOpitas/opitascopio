@@ -16,13 +16,16 @@ Hecha para láminas grandes. Con las mismas imágenes, cada posición y cada pí
 
 **Que no se pierda nada**
 
-- Mientras escaneas se ve «Guardado» con la hora. Si no se puede guardar, la foto espera en la memoria y se explica por qué.
+- Mientras escaneas se ve «Guardado» con la hora. Si no se puede guardar, la foto espera en la memoria, se explica por qué y se vuelve a intentar sola en cuanto haya espacio. La lámina no se cierra sin preguntarte.
 - Papelera: lo que borras se puede recuperar durante 30 días.
 - Si la app se cierra a la mitad, la lámina queda como estaba antes de esa foto, nunca a medias.
 - Dos ventanas abiertas ya no se pisan.
 - Volver a unir no toca el lienzo anterior hasta que el nuevo está completo.
+- Corregido: al salir mientras se armaba una lámina desde un video, un fallo del video podía borrarla entera.
 - Corregido: una copia de seguridad con una lámina vacía no se podía recuperar. Las copias ya hechas también se arreglan.
 - Copias de una sola lámina, solo de lo nuevo, o en varias partes si son muy grandes. Se pueden comprobar sin recuperarlas.
+- Al recuperar una copia en un teléfono que ya tenía la lámina, se suman las etiquetas, medidas, apuntes y detalles de los dos lados.
+- Una etiqueta que borraste ya no viaja dentro de la copia.
 - En Ajustes: si el teléfono puede borrar tus láminas, cuántas fotos caben todavía y qué se puede liberar.
 
 **Además**

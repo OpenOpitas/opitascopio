@@ -126,11 +126,16 @@ export async function abrir(ruta, { carpeta = RAIZ, propias = [], telefono = fal
     if (m.method === 'Runtime.consoleAPICalled' && ['warning', 'error'].includes(p.type)) {
       errores.add(`${p.type}: ${p.args.map(a => a.value ?? a.description).join(' ').slice(0, 300)}`);
     }
-    pendientes.get(m.id)?.(m.result ?? m.error);
+    pendientes.get(m.id)?.ok(m.result ?? m.error);
     pendientes.delete(m.id);
   };
-  const pedir = (method, params = {}) => new Promise(ok => {
-    pendientes.set(++numero, ok);
+  ws.onclose = () => { // si el navegador se cae, quien esperaba se entera
+    for (const { mal } of pendientes.values()) mal(new Error('El navegador se cerró'));
+    pendientes.clear();
+  };
+  const pedir = (method, params = {}) => new Promise((ok, mal) => {
+    if (ws.readyState !== WebSocket.OPEN) throw new Error('El navegador se cerró');
+    pendientes.set(++numero, { ok, mal });
     ws.send(JSON.stringify({ id: numero, method, params }));
   });
   /** Corre algo dentro de la página y devuelve su resultado. */
@@ -139,10 +144,10 @@ export async function abrir(ruta, { carpeta = RAIZ, propias = [], telefono = fal
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result?.value;
   };
-  /** Espera a que algo sea cierto dentro de la página. */
+  /** Espera a que algo sea cierto dentro de la página. Si la página se congela, también se deja de esperar. */
   const hasta = async (expression, segundos = 60) => {
     for (const fin = Date.now() + segundos * 1000; Date.now() < fin; await espera(250)) {
-      if (await evaluar(expression)) return true;
+      if (await Promise.race([evaluar(expression), espera(fin - Date.now())])) return true;
     }
     return false;
   };

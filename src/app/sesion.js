@@ -59,7 +59,8 @@ Opitascopio.sesion = (() => {
     const leer = n => Al.leerFoto(l.id, n);
     S = {
       l, sim, motor, mos: new Mosaico(leer), leer, retoma: motor.fotos.length > 0,
-      pendientes: new Set(), sinGuardar: new Map(), estado: null, perdidas: 0,
+      pendientes: new Set(), sinGuardar: new Map(), fallidas: new Set(), enCurso: new Set(),
+      estado: null, motivo: '', perdidas: 0, firma: firmaDe(l.motorD),
     };
     if (motor.fotos.length) {
       await quitarSinImagen(S);
@@ -67,7 +68,7 @@ Opitascopio.sesion = (() => {
     } else if (l.inicio) {
       sim.ir(...l.inicio);
       sim.z = sim.plano(sim.x, sim.y) + Opitascopio.optica.campo(sim.M) * .3;
-    } else if (l.real) { /* la persona ya puso y enfocó la muestra */
+    } else if (l.real || sim.quieta) { /* la persona ya puso y enfocó la muestra, o no hay microscopio */
     } else if (l.padre) sim.z = sim.plano(sim.x, sim.y) + Opitascopio.optica.campo(sim.M) * .3;
     else colocarInicio(sim);
     return S;
@@ -92,9 +93,26 @@ Opitascopio.sesion = (() => {
   /* ---------- guardar ---------- */
 
   const alGuardar = new Set(); // quien quiera saber si ya está a salvo
+  /** Si alguna foto no cupo, eso es lo que se muestra, aunque otra más nueva sí haya entrado. */
   function marcar(s, estado, motivo = '') {
-    s.estado = { estado, motivo, cuando: Date.now(), faltan: s.sinGuardar.size };
+    if (motivo) s.motivo = motivo;
+    if (s.fallidas.size) estado = 'mal';
+    else if (estado === 'bien' && s.pendientes.size) estado = 'guardando';
+    s.estado = { estado, motivo: s.motivo, cuando: Date.now(), faltan: s.fallidas.size };
     for (const f of alGuardar) f(s);
+  }
+
+  /** Un número que cambia si cambian las fotos o su lugar. Guardar sin que nada haya cambiado no convierte a la
+      lámina en «nueva» para la copia de seguridad. */
+  function firmaDe(d) {
+    if (!d?.fotos) return 0;
+    let h = d.fotos.length;
+    const meter = v => { h = (h * 31.7 + (v || 0)) % 1e12; };
+    for (const f of d.fotos) {
+      for (const v of [f.id, f.gx, f.gy, f.isla, f.ang, f.esc, f.mala, f.fija, f.tapada]) meter(+v);
+    }
+    meter(d.omitidos?.length);
+    return h;
   }
 
   /** Lo que se va a escribir. Una foto cuya imagen aún no está a salvo no se nombra todavía: si la app se cerrara
@@ -110,7 +128,9 @@ Opitascopio.sesion = (() => {
     l.simD = sim.guardar();
     l.n = d.fotos.length;
     l.estado = motor.plan.estado;
-    l.toca = Date.now();
+    const firma = firmaDe(d);
+    if (firma !== s.firma) l.toca = Date.now();
+    s.firma = firma;
     l.mini = null;
   }
 
@@ -122,19 +142,24 @@ Opitascopio.sesion = (() => {
     e?.name === 'QuotaExceededError' ? 'lleno' : e instanceof Al.OtraVentana ? 'ventana' : 'fallo'
   );
 
+  function yaNoFalta(s, n) {
+    s.pendientes.delete(n);
+    s.sinGuardar.delete(n);
+    s.fallidas.delete(n);
+  }
+
   /** Escribe una foto y su lámina en un solo paso. Si falla, la foto no se pierde: queda en la memoria. */
   async function escribir(s, n) {
     for (let intento = 0; ; intento++) {
-      if (!s.motor.fotos.some(f => f.id === n)) { // se deshizo mientras tanto
-        s.pendientes.delete(n);
-        s.sinGuardar.delete(n);
+      const bytes = s.sinGuardar.get(n);
+      if (!bytes || !s.motor.fotos.some(f => f.id === n)) { // otro intento ya la guardó, o se deshizo
+        yaNoFalta(s, n);
+        marcar(s, 'bien');
         return { ok: true };
       }
       try {
-        const foto = { n, bytes: s.sinGuardar.get(n) };
-        await Al.guardarLamina(s.l, { foto, preparar: () => resumir(s, n) });
-        s.pendientes.delete(n);
-        s.sinGuardar.delete(n);
+        await Al.guardarLamina(s.l, { foto: { n, bytes }, preparar: () => resumir(s, n) });
+        yaNoFalta(s, n);
         s.mos.aSalvo(n);
         marcar(s, 'bien');
         return { ok: true };
@@ -142,6 +167,7 @@ Opitascopio.sesion = (() => {
         const motivo = motivoDe(e);
         console.warn('No se guardó la foto', e?.name);
         if (motivo !== 'fallo' || intento > 1) {
+          s.fallidas.add(n);
           marcar(s, 'mal', motivo);
           return { ok: false, motivo };
         }
@@ -151,7 +177,13 @@ Opitascopio.sesion = (() => {
   }
 
   /** Guarda una foto recién tomada. Devuelve { ok, motivo }: lleno, ventana, memoria o fallo. */
-  async function guardarFoto(f, cv, s = S) {
+  function guardarFoto(f, cv, s = S) {
+    const tarea = guardarUna(f, cv, s).finally(() => s.enCurso.delete(tarea));
+    s.enCurso.add(tarea);
+    return tarea;
+  }
+
+  async function guardarUna(f, cv, s) {
     s.pendientes.add(f.id);
     marcar(s, 'guardando');
     try {
@@ -167,7 +199,7 @@ Opitascopio.sesion = (() => {
     s.mos.repintar(s.motor.fotos);
     const r = await escribir(s, f.id);
     if (r.ok && s.motor.fotos.length % 12 === 0) guardarMini(s).catch(() => {});
-    return r;
+    return r.ok && s.fallidas.size ? reintentar(s) : r; // si esta cupo, quizá ya quepan las que faltaban
   }
 
   /** Vuelve a intentar con todas las que no se pudieron guardar. */
@@ -179,23 +211,46 @@ Opitascopio.sesion = (() => {
     return { ok: true };
   }
 
-  async function cerrar() {
+  /** Hay fotos que solo están en la memoria: cerrar la lámina las perdería. */
+  class FaltaGuardar extends Error {
+    constructor({ l, sinGuardar }, motivo) {
+      super('Hay fotos sin guardar');
+      Object.assign(this, { name: 'FaltaGuardar', l, motivo, cuantas: sinGuardar.size });
+    }
+  }
+
+  let cerrando = null;
+  /** Cierra la lámina abierta. Si le quedan fotos que no caben en el teléfono, no la cierra y lanza FaltaGuardar.
+      perder: la persona ya decidió seguir sin ellas. */
+  function cerrar(opciones) {
+    cerrando ??= cerrarAhora(opciones).finally(() => { cerrando = null; });
+    return cerrando;
+  }
+
+  async function cerrarAhora({ perder = false } = {}) {
     if (!S) return;
-    const s = S;
-    S = null;
-    if (s.motor.fotos.length && !s.l.demo && !s.l.borrada) {
+    const s = S, { l } = s;
+    // la última foto puede estar todavía en camino; si algo se atascó, no se espera para siempre
+    await Promise.race([Promise.allSettled([...s.enCurso]), A.espera(8000)]);
+    let aSalvo = false;
+    if (s.motor.fotos.length && !l.demo && !l.borrada) {
+      const r = s.sinGuardar.size ? await reintentar(s) : { ok: true };
+      if (!r.ok && !perder) throw new FaltaGuardar(s, r.motivo);
       try {
-        if (s.sinGuardar.size) await reintentar(s);
         await guardar(s);
+        aSalvo = true;
         await guardarMini(s);
-        await Al.soltarFotos(s.l.id, new Set([...s.motor.fotos.map(f => f.id), ...s.pendientes]));
+        // también se conservan las que nombra la ficha: si la nueva no cupo, la anterior sigue siendo la buena
+        const vivas = [...s.motor.fotos, ...l.motorD.fotos].map(f => f.id);
+        await Al.soltarFotos(l.id, new Set([...vivas, ...s.pendientes]));
       } catch (e) {
         console.warn('Al cerrar', e?.name);
       }
     }
+    if (S === s) S = null;
     s.sim.liberar();
     s.mos.vaciar();
-    if (!s.sinGuardar.size) Al.aligerar(s.l);
+    if (aSalvo || !s.sinGuardar.size) Al.aligerar(l);
   }
 
   const nueva = d => { const l = { id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), fecha: Date.now(), toca: Date.now(), lista: false, n: 0, notas: [], detalles: [], perfil: aj.perfil, ...d }; L.unshift(l); return l; };
@@ -236,7 +291,7 @@ Opitascopio.sesion = (() => {
   /** A la papelera, con sus detalles. Se puede recuperar durante 30 días. */
   async function borrar(l) {
     if (!l.n && !l.motorD?.fotos?.length) return quitarDelTodo(l);
-    if (S && suyas(l).includes(S.l)) await cerrar();
+    if (S && suyas(l).includes(S.l)) await cerrar({ perder: true });
     const borrada = Date.now();
     for (const q of suyas(l)) await Al.cambiar(q, { borrada });
     return undefined;
@@ -249,6 +304,8 @@ Opitascopio.sesion = (() => {
   /** Sin vuelta atrás. */
   async function quitarDelTodo(l) {
     for (const q of suyas(l)) {
+      // una foto a medio guardar la haría reaparecer
+      if (S?.l === q) await Promise.race([Promise.allSettled([...S.enCurso]), A.espera(8000)]);
       descartar(q);
       await Al.borrarLamina(q.id);
       const i = L.indexOf(q);
@@ -362,7 +419,7 @@ Opitascopio.sesion = (() => {
   }
   return {
     conCamara, soltarCamara, L, visibles, papelera, DEMOS, PERFILES, perfil, escalaMedida, fuenteQuieta,
-    abrir, cerrar, guardar, guardarFoto, reintentar, guardarMini, resumir, alGuardar,
+    abrir, cerrar, guardar, guardarFoto, reintentar, guardarMini, resumir, alGuardar, FaltaGuardar,
     nueva, cargar, borrar, recuperar, quitarDelTodo, miniatura, ejemplo, claveCuadro, lienzoDe, conNiveles,
     get S() { return S; }, get falla() { return falla; },
   };

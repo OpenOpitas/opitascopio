@@ -186,6 +186,7 @@ Opitascopio.video = (() => {
 
   async function armar(fichero, M, { sinBorde = false } = {}) {
     const viva = vigente();
+    if (!await Opitascopio.espacio.dejarLibre(() => armar(fichero, M, { sinBorde }))) return;
     raiz.innerHTML = `${cab('Armando la lámina', 'laminas')}<div class="cu">
       <canvas id="cv" class="deVideo"></canvas>
       <div class="barrap"><i id="pb" style="width:0"></i></div><p id="que" role="status">Abriendo el video</p>
@@ -228,9 +229,11 @@ Opitascopio.video = (() => {
       ir('revisar');
     } catch (e) {
       console.warn('Video', e?.message);
-      const fotos = Se.S?.l === l ? Se.S.motor.fotos.length : 0;
-      if (fotos > 1 && viva()) { // lo que ya está puesto vale: se puede unir y mirar
-        ir('revisar');
+      // la persona pudo salir mientras tanto: lo que ya está puesto vale, y no se borra nunca
+      const abiertas = Se.S && Se.S.l === l ? Se.S.motor.fotos.length : 0, fotos = Math.max(abiertas, l?.n ?? 0);
+      if (fotos > 1) {
+        if (!viva()) return;
+        ir('revisar'); // se puede unir y mirar
         avisar(`${e.message}. Quedaron ${plural(fotos, 'foto', 'fotos')}`);
         return;
       }

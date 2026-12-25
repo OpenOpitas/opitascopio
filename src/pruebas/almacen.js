@@ -78,6 +78,38 @@
     };
   });
   const quieta = l => Se.fuenteQuieta(l);
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+
+  /** Un lienzo cualquiera, como el que llega de la cámara. */
+  function lienzoDeFoto() {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 640;
+    cv.getContext('2d').fillRect(0, 0, 640, 640);
+    return cv;
+  }
+  /** Toma una foto más con la lámina abierta. */
+  function tomar(S, id, mas) {
+    const f = crearFoto(id, mas);
+    S.motor.fotos.push(f);
+    return Se.guardarFoto(f, lienzoDeFoto(), S);
+  }
+  const enDisco = async l => (await deDisco(l.id)).motorD.fotos.map(f => f.id);
+
+  /** Fotos de verdad, que se enciman, para poder unirlas. */
+  async function crearParaUnir(n) {
+    const lamina = crearLaminaGrande({ semilla: 7, forma: [0, 0, 0], ...medidasPara(n) }), cv = lienzoDeFoto();
+    const l = await crearLamina(0), fotos = [];
+    for (const [i, q] of lamina.recorrido(n, 400).entries()) {
+      cv.getContext('2d').putImageData(new ImageData(lamina.foto(q), 640, 640), 0, 0);
+      const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.92));
+      await Al.guardarFoto(l.id, i + 1, b);
+      const lec = lamina.lectura(q), tej = new Uint8Array(256).fill(1);
+      fotos.push(crearFoto(i + 1, {
+        gx: q.x, gy: q.y, ang: 0, esc: 0, forma: [0, 0, 0], tej, blq: null, g128: Uint8Array.from(lec.g128), uniones: [],
+      }));
+    }
+    return { l, fotos, mos: new Opitascopio.mosaico.Mosaico(k => Al.leerFoto(l.id, k)) };
+  }
 
   /* ---------- las pruebas ---------- */
 
@@ -181,6 +213,78 @@
       await Se.cerrar();
     },
 
+    'una foto que no cupo se guarda en cuanto cabe la siguiente': async () => {
+      const l = await crearLamina(2), S = await Se.abrir(l, quieta(l));
+      Al.simularLleno = true;
+      igual((await tomar(S, 3)).motivo, 'lleno', 'la tercera no cabe');
+      igual([S.estado.estado, S.estado.faltan], ['mal', 1], 'no dice «Guardado»');
+      Al.simularLleno = false;
+      igual(await tomar(S, 4), { ok: true }, 'la cuarta sí');
+      igual(await enDisco(l), [1, 2, 3, 4], 'entraron las dos');
+      igual([S.estado.estado, S.estado.faltan], ['bien', 0], 'ahora sí');
+      await Se.cerrar();
+    },
+
+    'una lámina con fotos sin guardar no se cierra sin preguntar': async () => {
+      const l = await crearLamina(2), otra = await crearLamina(1), S = await Se.abrir(l, quieta(l));
+      Al.simularLleno = true;
+      await tomar(S, 3);
+      await falla(() => Se.abrir(otra, quieta(otra)), /FaltaGuardar/, 'abrir otra');
+      cierto(Se.S === S && S.sinGuardar.has(3), 'la foto tenía que seguir en la memoria');
+      Al.simularLleno = false;
+      await Se.abrir(otra, quieta(otra));
+      igual(await enDisco(l), [1, 2, 3], 'al haber espacio, se guarda sola');
+      await Se.cerrar();
+    },
+
+    'repetir una foto que no cabe no borra la anterior': async () => {
+      const l = await crearLamina(2), S = await Se.abrir(l, quieta(l)), { motor } = S, vieja = motor.fotos[1];
+      motor.fotos = [motor.fotos[0]];
+      motor.ops.push({ tipo: 'foto', id: 3, quitada: vieja });
+      const poner = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (v, k) { // cabe la ficha, que pesa poco, pero no la imagen
+        if (k?.length === 2 && k[1] === 3) throw new DOMException('Sin espacio', 'QuotaExceededError');
+        return k === undefined ? poner.call(this, v) : poner.call(this, v, k);
+      };
+      try {
+        igual((await tomar(S, 3)).motivo, 'lleno', 'la nueva no cabe');
+        await Se.cerrar({ perder: true });
+      } finally {
+        IDBObjectStore.prototype.put = poner;
+      }
+      igual(await enDisco(l), [1, 2], 'la lámina sigue como antes');
+      cierto(await Al.leerFoto(l.id, 2), 'y la imagen anterior también');
+    },
+
+    'cerrar espera a la foto que se está guardando': async () => {
+      const l = await crearLamina(1), S = await Se.abrir(l, quieta(l)), tarea = tomar(S, 2);
+      await Se.cerrar();
+      igual(await enDisco(l), [1, 2], 'en el disco');
+      igual(await tarea, { ok: true }, 'la foto');
+      cierto(await Al.leerFoto(l.id, 2), 'su imagen');
+    },
+
+    'lo que cambia mientras se escribe no se pierde': async () => {
+      const l = await crearLamina(2), f = l.motorD.fotos[0], leer = IDBObjectStore.prototype.get;
+      f.tej = lista(Uint8Array, 256, 2);
+      let tejido = null;
+      IDBObjectStore.prototype.get = function (k) { // justo cuando ya se decidió qué escribir
+        const r = leer.call(this, k);
+        if (!tejido) r.addEventListener('success', () => setTimeout(() => { f.tej = tejido; }));
+        tejido ??= lista(Uint8Array, 256, 2);
+        return r;
+      };
+      try {
+        await Al.guardarLamina(l);
+        await espera(20);
+      } finally {
+        IDBObjectStore.prototype.get = leer;
+      }
+      await Al.guardarLamina(l);
+      const d = await Al.completar(await deDisco(l.id));
+      igual(d.motorD.fotos[0].tej, tejido, 'lo último que se supo de la foto');
+    },
+
     'si falta la imagen de una foto, se nota al abrir': async () => {
       const l = await crearLamina(4);
       await directo('fotos', 'readwrite', t => t.delete([l.id, 3]));
@@ -232,6 +336,68 @@
       await Al.completar(d);
       for (const [i, f] of antes.entries()) for (const k of Object.keys(f)) igual(d.motorD.fotos[i][k], f[k], `foto ${f.id}, ${k}`);
       for (const n of [1, 2, 3]) igual(new Uint8Array(await (await Al.leerFoto(l.id, n)).arrayBuffer()), fotos[n - 1], `imagen ${n}`);
+    },
+
+    'una lámina recuperada se puede seguir escaneando': async () => {
+      const l = await crearLamina(2), { partes } = await Co.crear({ cuales: [l] });
+      await Se.quitarDelTodo(l);
+      await Co.recuperar(partes[0]);
+      const vuelta = Se.L.find(q => q.id === l.id), S = await Se.abrir(vuelta, quieta(vuelta));
+      igual(await tomar(S, 3), { ok: true }, 'una foto más');
+      igual(await enDisco(l), [1, 2, 3], 'en el disco');
+      await Se.cerrar();
+    },
+
+    'lo que se anota cuenta como nuevo y llega al otro teléfono': async () => {
+      const l = await crearLamina(2, { notas: [{ x: 1, y: 1, n: 'Túbulo', d: 'Redondo' }] }), { id } = l;
+      const una = await Co.crear({ cuales: [l] });
+      Co.anotar(una.copiadas[0]);
+      cierto(!Co.pendientes().includes(l), 'recién copiada no es nueva');
+      await espera(3);
+      const medida = [{ x: 1, y: 2 }, { x: 3, y: 4 }], hija = await crearLamina(1, { padre: id });
+      const detalles = [{ lam: hija.id, M: 40, x: 1, y: 1, w: 9, h: 9 }];
+      const notas = [{ x: 1, y: 1, n: 'Túbulo', d: 'Redondo, con luz' }, { x: 9, y: 9, n: 'Glomérulo' }];
+      await Al.cambiar(l, { nombre: 'Riñón', apuntes: 'De clase', medidas: [medida], notas, detalles });
+      cierto(Co.pendientes().includes(l), 'con etiquetas nuevas, sí');
+      const dos = await Co.crear({ cuales: [l] });
+      await Se.quitarDelTodo(l); // el otro teléfono: solo tenía la primera copia, y allí también anotaron
+      await Co.recuperar(una.partes[0]);
+      await Al.cambiar(Se.L.find(q => q.id === id), { notas: [{ x: 5, y: 5, n: 'Vaso' }], apuntes: 'Mirar el borde', toca: 2 });
+      const r = await Co.recuperar(dos.partes[0]), d = await deDisco(id);
+      igual([r.anotadas, r.nuevas, r.estaban], [1, 1, 0], 'se suma, y llega el detalle');
+      igual(d.notas.map(q => q.n), ['Vaso', 'Túbulo', 'Glomérulo'], 'las etiquetas de los dos lados');
+      igual([d.nombre, d.apuntes], ['Riñón', 'Mirar el borde\n\nDe clase'], 'nombre y apuntes');
+      igual([d.medidas, d.detalles.map(q => q.lam)], [[medida], [hija.id]], 'medidas y detalles');
+      igual((await Al.todas()).filter(q => q.id.startsWith(id)).length, 1, 'sin repetir la lámina');
+      igual((await Co.recuperar(dos.partes[0])).estaban, 2, 'la segunda vez ya no hay nada que sumar');
+    },
+
+    'una etiqueta borrada no viaja en la copia': async () => {
+      const l = await crearLamina(1);
+      l.notasBorradas = [{ x: 1, y: 1, n: 'Nombre del paciente' }];
+      await Al.guardarLamina(l);
+      const { partes } = await Co.crear({ cuales: [l] }), texto = await partes[0].text();
+      cierto(!texto.includes('paciente'), 'estaba en la copia');
+      cierto(!JSON.stringify(await directo('laminas', 'readonly', t => t.get(l.id))).includes('paciente'), 'y en el disco');
+    },
+
+    'abrir y cerrar sin cambiar nada no la vuelve nueva para la copia': async () => {
+      const l = await crearLamina(2), S = await Se.abrir(l, quieta(l));
+      Co.anotar((await Co.crear({ cuales: [l] })).copiadas[0]);
+      await espera(3);
+      await Se.guardar(S);
+      await Se.cerrar();
+      cierto(!Co.pendientes().includes(l), 'nada cambió');
+      await tomar(await Se.abrir(l, quieta(l)), 3);
+      cierto(Co.pendientes().includes(l), 'con una foto más, sí');
+      await Se.cerrar();
+    },
+
+    'recuperar una lámina que estaba en la papelera la trae de vuelta': async () => {
+      const l = await crearLamina(2), { partes } = await Co.crear({ cuales: [l] });
+      await Se.borrar(l);
+      igual((await Co.recuperar(partes[0])).nuevas, 1, 'recuperadas');
+      cierto(Se.visibles().some(q => q.id === l.id), 'tenía que verse otra vez');
     },
 
     'una lámina vacía o dañada no impide recuperar las demás': async () => {
@@ -299,6 +465,57 @@
       await Al.cambiarLienzo(l, { gen: 1, niveles: 1 });
       await Al.borrarTeselas(l.id, k => !k.startsWith('1/'));
       igual(await Al.clavesTeselas(l.id), ['1/0/0,0'], 'queda solo el nuevo');
+    },
+
+    'si un cuadro no cabe, nadie sigue escribiendo por detrás': async () => {
+      const { l, fotos, mos } = await crearParaUnir(12);
+      let escritos = 0;
+      const guardar = async (nivel, k, b) => {
+        if (++escritos === 4) throw new DOMException('Sin espacio', 'QuotaExceededError');
+        await espera(30);
+        await Al.guardarTesela(l.id, `1/${nivel}/${k}`, b);
+      };
+      const leerCuadro = (nivel, k) => Al.leerTesela(l.id, `1/${nivel}/${k}`);
+      await falla(() => mos.unir(fotos, { guardar, leerCuadro }), /QuotaExceededError/, 'unir');
+      const al = escritos;
+      await Al.borrarTeselas(l.id);
+      await espera(400);
+      igual([escritos, await Al.clavesTeselas(l.id)], [al, []], 'después de limpiar');
+      mos.vaciar();
+    },
+
+    'una foto que no se puede leer se deja fuera y se cuenta': async () => {
+      const { l, fotos, mos } = await crearParaUnir(6);
+      await Al.guardarFoto(l.id, 4, new Blob([new Uint8Array(500)]));
+      await Al.borrarFoto(l.id, 6);
+      cierto(await mos.unir(fotos, { hay: await Al.fotosGuardadas(l.id) }), 'tenía que unirse con las demás');
+      igual([mos.union.fotos.map(f => f.id), mos.union.faltan], [[1, 2, 3, 5], 2], 'las que entraron y las que faltan');
+      mos.vaciar();
+    },
+
+    'si un obrero se cae a mitad de la unión, el resultado es el mismo': async () => { // la última: después no hay obreros
+      const { fotos, mos } = await crearParaUnir(6), Ob = Opitascopio.obreros, { hacer } = Ob;
+      const unir = async () => {
+        const L = new Map(), guardar = async (nivel, k, b) => { L.set(`${nivel}/${k}`, new Uint8Array(await b.arrayBuffer())); };
+        await mos.unir(fotos, { guardar, leerCuadro: async (nivel, k) => new Blob([L.get(`${nivel}/${k}`)]) });
+        return new Map([...L].sort(([a], [b]) => (a < b ? -1 : 1)));
+      };
+      const bien = await unir();
+      let caidas = 0;
+      Ob.hacer = (tarea, ...a) => {
+        const p = hacer(tarea, ...a);
+        if (tarea === 'comprimir' && !caidas++) Ob.tumbar();
+        return p;
+      };
+      try {
+        const otra = await unir();
+        cierto(caidas && !Ob.aparte, 'el obrero tenía que caerse');
+        igual([...otra.keys()], [...bien.keys()], 'los cuadros');
+        for (const [k, b] of bien) igual(otra.get(k), b, `el cuadro ${k}`);
+      } finally {
+        Ob.hacer = hacer;
+        mos.vaciar();
+      }
     },
   };
 

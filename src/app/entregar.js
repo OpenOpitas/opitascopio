@@ -35,14 +35,17 @@ Opitascopio.entregar = (() => {
     AbortError: '',
   };
 
-  /** Se llama directamente desde el toque, sin ninguna espera antes de compartir. */
-  function compartir(fichero) {
+  /** Se llama directamente desde el toque, sin ninguna espera antes de compartir. alEntregar: si se compartió. */
+  function compartir(fichero, alEntregar) {
     const decir = texto => {
       const lugar = $('#entregado'); // la persona pudo cerrar esto mientras tanto
       if (lugar) lugar.textContent = texto;
     };
     navigator.share({ files: [fichero] }).then(
-      () => decir('Listo.'),
+      () => {
+        decir('Listo.');
+        alEntregar?.();
+      },
       e => {
         const texto = SIN_COMPARTIR[e.name] ?? `No se pudo compartir (${e.name}). Usa «Descargar».`;
         Opitascopio.grabadora?.anotar('compartir', `${e.name} ${fichero.type}`);
@@ -51,7 +54,7 @@ Opitascopio.entregar = (() => {
     );
   }
 
-  function ofrecer(blob, nombre) {
+  function ofrecer(blob, nombre, alEntregar) {
     const fichero = new File([blob], nombre, { type: blob.type });
     const url = URL.createObjectURL(blob), imagen = blob.type === 'image/png';
     const puede = sePuedeCompartir(fichero);
@@ -61,37 +64,44 @@ Opitascopio.entregar = (() => {
     hoja('Ya está listo', `${imagen ? vista : ''}
       <p style="margin:10px 0 14px;word-break:break-word"><b>${esc(nombre)}</b>, ${peso(blob)}</p>
       <div style="display:grid;gap:8px">${puede ? boton : ''}
-        <a class="b s" href="${url}" download="${esc(nombre)}">Descargar</a>
+        <a class="b s" href="${url}" download="${esc(nombre)}" data-a="bajado">Descargar</a>
         <button class="b t" data-a="cierraE">Cerrar</button></div>
       <p id="entregado" role="status" style="margin-top:10px"></p>`, { donde: raiz });
     const soltar = () => setTimeout(() => URL.revokeObjectURL(url), 60000); // la descarga puede seguir en curso
-    E.acc.compartirYa = () => compartir(fichero);
+    E.acc.compartirYa = () => compartir(fichero, alEntregar);
+    E.acc.bajado = () => alEntregar?.();
     E.acc.cierraE = () => {
       $('.velo', raiz)?.remove();
       soltar();
     };
   }
 
-  function entregar(blob, nombre, aviso) {
-    if (enTelefono()) return ofrecer(blob, nombre);
+  function entregar(blob, nombre, aviso, alEntregar) {
+    if (enTelefono()) return ofrecer(blob, nombre, alEntregar);
     const url = URL.createObjectURL(blob);
     bajar(url, nombre);
     setTimeout(() => URL.revokeObjectURL(url), 60000);
+    alEntregar?.();
     avisar(aviso);
   }
 
-  /** Entrega uno o varios ficheros. ficheros: [{ blob, nombre }]. Con varios, cada parte tiene su propio botón. */
-  async function varios(ficheros, aviso) {
-    if (ficheros.length === 1) return entregar(ficheros[0].blob, ficheros[0].nombre, aviso);
-    const L = ficheros.map(f => ({ ...f, url: URL.createObjectURL(f.blob), fichero: new File([f.blob], f.nombre, { type: f.blob.type }) }));
+  /** Entrega uno o varios ficheros. ficheros: [{ blob, nombre }]. Con varios, cada parte tiene su propio botón.
+      alEntregar(i): la persona compartió o descargó la parte i. */
+  async function varios(ficheros, aviso, alEntregar = () => {}) {
+    if (ficheros.length === 1) return entregar(ficheros[0].blob, ficheros[0].nombre, aviso, () => alEntregar(0));
+    const L = ficheros.map(f => (
+      { ...f, url: URL.createObjectURL(f.blob), fichero: new File([f.blob], f.nombre, { type: f.blob.type }) }
+    ));
     const puede = sePuedeCompartir(L[0].fichero);
     const fila = (f, i) => `<div class="enl"><span><b>Parte ${i + 1} de ${L.length}</b><small>${peso(f.blob)}</small></span>
       ${puede ? `<button class="ib" data-a="parte" data-i="${i}" aria-label="Compartir la parte ${i + 1}">${ic('comp')}</button>` : ''}
-      <a class="b s" href="${f.url}" download="${esc(f.nombre)}" style="flex:none">Descargar</a></div>`;
+      <a class="b s" href="${f.url}" download="${esc(f.nombre)}" data-a="bajada" data-i="${i}"
+        style="flex:none">Descargar</a></div>`;
     hoja('Ya está lista, en varias partes', `<p class="pq" style="margin-bottom:8px">Es grande. Guarda todas: cada una se
       recupera por separado.</p>${L.map(fila).join('')}<p id="entregado" role="status" style="margin:10px 0"></p>
       <button class="b t" data-a="cierraE" style="width:100%">Cerrar</button>`, { donde: raiz });
-    E.acc.parte = b => compartir(L[+b.dataset.i].fichero);
+    E.acc.parte = b => compartir(L[+b.dataset.i].fichero, () => alEntregar(+b.dataset.i));
+    E.acc.bajada = b => alEntregar(+b.dataset.i);
     E.acc.cierraE = () => {
       $('.velo', raiz)?.remove();
       setTimeout(() => L.forEach(f => URL.revokeObjectURL(f.url)), 60000);

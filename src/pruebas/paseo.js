@@ -33,6 +33,7 @@ window.pasear = async ({ alPaso = async () => {} } = {}) => {
     if (/zip|png|tiff|json|html/.test(b.type)) entregado = b;
     return crear.call(URL, b);
   };
+  addEventListener('click', e => { if (e.target.closest?.('a[download]')) e.preventDefault(); }, true);
   const elegir = async (campo, blob) => {
     const datos = new DataTransfer();
     datos.items.add(new File([blob], 'copia.zip', { type: 'application/zip' }));
@@ -117,8 +118,16 @@ window.pasear = async ({ alPaso = async () => {} } = {}) => {
     entregado = null;
     await toca('[data-a=copiaUna]');
     await hasta(() => entregado?.type === 'application/zip', 'la copia');
-    const copia = entregado;
-    $('[data-a=cierraE]')?.click();
+    const copia = entregado, sinCopiar = () => Opitascopio.copias.pendientes().includes(l);
+    if ($('[data-a=cierraE]')) { // en un teléfono, cerrar la hoja sin guardar nada no es tener una copia
+      await toca('[data-a=cierraE]');
+      cierto(sinCopiar(), 'se dio por copiada sin entregarla');
+      await menu(l.id);
+      await toca('[data-a=copiaUna]');
+      await toca('[data-a=bajado]');
+      cierto(!sinCopiar(), 'ya descargada, tenía que contar como copiada');
+      await toca('[data-a=cierraE]');
+    }
     await paso('copia');
 
     A.ir('laminas');
@@ -157,6 +166,7 @@ window.pasear = async ({ alPaso = async () => {} } = {}) => {
     await toca('[data-ir=unir]');
     await hasta(() => $('#ab') && !$('#ab').disabled, 'la segunda unión', 60000);
     cierto((await Al.clavesTeselas(l.id)).every(k => k.startsWith(`${l.gen}/`)), 'quedaron cuadros de la unión anterior');
+    cierto(sinCopiar(), 'con un lienzo nuevo, la copia anterior ya no está al día');
     await paso('unida otra vez');
 
     await Se.cerrar();

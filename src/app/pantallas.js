@@ -115,6 +115,7 @@
   /** Une sin cámara ni microscopio: basta con las fotos guardadas. */
   async function unirSinMicroscopio(l) {
     cargando('Abriendo las fotos');
+    if (Se.S?.l !== l && !await Opitascopio.espacio.dejarLibre(() => unirSinMicroscopio(l))) return;
     await Se.abrir(l, Se.fuenteQuieta(l));
     ir('revisar');
   }
@@ -315,7 +316,10 @@
       ab.disabled = false;
       ab.textContent = l.padre ? 'Ver en su lugar' : 'Abrir la lámina';
       tono(784, 1046);
-      if (!guardado) avisar('No hubo espacio para guardar el lienzo unido. Las fotos sí están');
+      const sueltas = S.sinGuardar.size;
+      if (sueltas) {
+        avisar(`${plural(sueltas, 'foto sigue', 'fotos siguen')} sin guardar. No cierres la app: libera espacio y une otra vez`);
+      } else if (!guardado) avisar('No hubo espacio para guardar el lienzo unido. Las fotos sí están');
       else if (mos.union.faltan) avisar(`${plural(mos.union.faltan, 'foto no se pudo leer', 'fotos no se pudieron leer')}`);
       if (l.serie) { const n = document.createElement('button'); n.className = 'b s'; n.dataset.a = 'otraS'; n.textContent = 'Siguiente lámina de la serie'; $('.pie', raiz).append(n); } E.acc.otraS = () => ir('nuevo'); E.acc.abre = () => { const p = Se.L.find(q => q.id === l.padre) || Se.DEMOS.find(q => q.id === l.padre); ir('visor', p || l, p ? l.id : null); };
     },
@@ -339,6 +343,7 @@
     const leerCuadro = (nivel, k) => Al.leerTesela(l.id, nombre(nivel, k));
     const limpiar = () => Al.borrarTeselas(l.id, mia).catch(() => {});
     let fin = null, guardado = true;
+    await Se.reintentar(S); // las que no cupieron al tomarlas: quizá ya se liberó espacio
     try {
       fin = await mos.unir(L, { ...op, guardar, leerCuadro });
     } catch (e) {
@@ -357,8 +362,9 @@
       fotos: L.length, malas: L.filter(f => f.mala).length, fragmentos,
       dejados: motor.plan.dejados + motor.omitidos.length,
     };
-    const campos = { marco: u.marco, lente: u.forma, lista: true, upp: motor.upp, conf };
+    const campos = { marco: u.marco, lente: u.forma, lista: true, upp: motor.upp, conf, toca: Date.now() };
     if (guardado) Object.assign(campos, { teselas: fin.claves, niveles: fin.hay.length, gen });
+    await Se.reintentar(S);
     Se.resumir(S);
     try {
       await Al.cambiarLienzo(l, campos);

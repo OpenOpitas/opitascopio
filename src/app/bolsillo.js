@@ -67,9 +67,12 @@ Opitascopio.bolsillo = (() => {
     const nota = c.sinImagen.length
       ? `Atención: a ${plural(c.sinImagen.length, 'lámina le falta', 'láminas les falta')} alguna foto en el teléfono`
       : `Copia con ${plural(c.laminas, 'lámina', 'láminas')}`;
-    await Opitascopio.entregar.varios(ficheros, nota);
-    Co.anotar(c.copiadas);
-    pintarCopias();
+    // cuenta como copiada cuando la persona la comparte o la descarga, no antes
+    const alEntregar = i => {
+      Co.anotar(c.copiadas[i]);
+      pintarCopias();
+    };
+    await Opitascopio.entregar.varios(ficheros, nota, alEntregar);
   }
 
   const copiarUna = l => copiar([l]).catch(e => avisar(`No se pudo: ${e.message}`));
@@ -80,6 +83,8 @@ Opitascopio.bolsillo = (() => {
     A.ir('laminas');
     const L = [
       `<b>${plural(r.nuevas, 'lámina recuperada', 'láminas recuperadas')}.</b>`,
+      r.anotadas ? `A ${plural(r.anotadas, 'lámina que ya estaba se le sumó', 'láminas que ya estaban se les sumó')} lo que
+        anotaste después: etiquetas, medidas, apuntes o detalles.` : '',
       r.estaban ? `${plural(r.estaban, 'ya estaba', 'ya estaban')} en este teléfono y no se ${r.estaban === 1 ? 'tocó' : 'tocaron'}.` : '',
       r.incompletas ? `A ${plural(r.incompletas, 'lámina le faltaban', 'láminas les faltaban')} fotos dentro de la copia: verás el hueco.` : '',
       r.danadas.length ? `No se ${r.danadas.length === 1 ? 'pudo' : 'pudieron'} leer: ${r.danadas.map(esc).join(', ')}.` : '',
