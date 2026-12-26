@@ -105,7 +105,7 @@
         }, 250);
       };
       E.acc.relee = async () => { await Se.cargar(); ir('laminas'); };
-      E.acc.seguir = b => { const l = de(b); ir(l.real && Se.S?.l !== l ? 'preparar' : 'escanear', l); };
+      E.acc.seguir = b => ir('escanear', de(b));
       E.acc.ver = b => ir('visor', de(b));
       E.acc.unirla = b => unirSinMicroscopio(de(b));
       E.acc.menu = b => menuLamina(de(b), b);
@@ -141,7 +141,7 @@
     const mal = e => avisar(`No se pudo guardar: ${e.message}`), cerrar = () => $('.velo', raiz)?.remove();
     Object.assign(E.acc, {
       unirla2: () => unirSinMicroscopio(l),
-      mas: () => ir(l.real ? 'preparar' : 'escanear', l),
+      mas: () => ir('escanear', l),
       favorita: () => Al.cambiar(l, { favorita: !l.favorita }).then(() => ir('laminas'), mal),
       copiaUna: () => { m.remove(); Opitascopio.bolsillo.copiarUna(l); },
       datos: () => {
@@ -244,7 +244,7 @@
     n: 'Revisar', notas: [['Tres miradas', 'El lienzo, qué tan nítido quedó y qué tan segura es la posición de cada foto.'], ['No dice «todo en orden» si no lo está', 'Los huecos que dejaste siguen en la lista y se pueden recuperar.'], ['Sin depender del color', 'Lo borroso lleva trama y cruz; lo nítido queda limpio.'], ['La muestra sigue puesta', 'Por eso se revisa aquí: volver a montarla cuesta mucho más.']],
     ver(modo = 'lienzo') {
       const S = Se.S; if (!S || !S.motor.fotos.length) { raiz.innerHTML = `${cab('Revisar', 'laminas')}<div class="cu"><div class="caja"><b>No hay un escaneo abierto.</b><br>Empieza uno o continúa el que tengas a medias.</div></div><div class="pie"><button class="b" data-a="ir" data-ir="laminas">Ir a mis láminas</button></div>`; return; }
-      Opitascopio.obreros.preparar(); const sigue = S.sim.quieta && S.l.real ? 'preparar' : 'escanear'; const m = S.motor, suelta = S.l.sinFuente, L = m.fotos, z = lazos(m), malas = L.filter(f => f.mala), ab = suelta ? [] : m.plan.abiertos, om = m.omitidos, dud = L.filter(f => !f.mala && f.nd?.length), flojas = L.filter(f => L.length > 1 && (z.get(f.id) || 0) < 2), nIs = Object.keys(m.islas).filter(i => L.some(f => f.isla == i)).length, limpio = !malas.length && !dud.length && !ab.length && !om.length && !m.plan.dejados;
+      Opitascopio.obreros.preparar(); const sigue = 'escanear', m = S.motor, suelta = S.l.sinFuente, L = m.fotos, z = lazos(m), malas = L.filter(f => f.mala), ab = suelta ? [] : m.plan.abiertos, om = m.omitidos, dud = L.filter(f => !f.mala && f.nd?.length), flojas = L.filter(f => L.length > 1 && (z.get(f.id) || 0) < 2), nIs = Object.keys(m.islas).filter(i => L.some(f => f.isla == i)).length, limpio = !malas.length && !dud.length && !ab.length && !om.length && !m.plan.dejados;
       raiz.innerHTML = `${cab('Revisar el lienzo', suelta ? 'laminas' : 'escanear')}<div class="cu"><div class="seg" style="margin-bottom:12px">${[['lienzo', 'Lienzo'], ['nitidez', 'Nitidez'], ['seguridad', 'Posición']].map(q => `<button data-a="vm" data-v="${q[0]}" aria-pressed="${q[0] === modo}">${q[1]}</button>`).join('')}</div><div class="liz"><canvas id="rv"></canvas>${malas.map((f, i) => `<button class="pin" data-a="rep" data-i="${i}" aria-label="Foto borrosa ${i + 1}, repetir"></button>`).join('')}</div>
         ${modo === 'nitidez' ? '<div class="ley"><span><i class="va"></i>Nítido</span><span><i class="ra"></i>Regular</span><span><i class="tr"></i>Borroso ×</span><span><i class="nd">?</i>Sin medir</span></div>' : modo === 'seguridad' ? '<div class="ley"><span><i class="va"></i>Confirmada por 2 o más vecinas</span><span><i class="ra"></i>Solo una</span></div>' : ''}
         ${limpio ? `<p class="caja bien" style="margin-bottom:14px"><b>${plural(L.length, 'foto nítida', 'fotos nítidas')}, sin huecos en lo que recorriste.</b> Solo tú sabes si queda más tejido en la lámina.</p>` : ''}

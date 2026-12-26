@@ -46,6 +46,36 @@ async function curva() {
   return { fallas: mal || errores.length ? 1 : 0, texto, detalles: errores.map(error => ({ nombre: 'aviso', error })) };
 }
 
+/** Dejar un escaneo a medias, cerrar la app y seguir donde quedó. */
+async function seguir() {
+  const p = await abrir('?simulada&inclinado&fondo&objetivo=40', { telefono: true }), L = [];
+  const lista = 'globalThis.Opitascopio?.camaraSimulada && Opitascopio.app.E.actual';
+  const cargar = async () => {
+    await p.hasta(lista, 90);
+    for (const f of ['recorrido', 'seguir']) {
+      await p.evaluar(`${readFileSync(join(RAIZ, 'pruebas', `${f}.js`), 'utf8')};0`);
+    }
+  };
+  const correr = async orden => {
+    await p.evaluar(`${orden};0`);
+    await p.hasta('window.RES?.fin', 150);
+    return p.evaluar('RES');
+  };
+  await cargar();
+  const antes = await correr('empezarYDejar()');
+  let falla = antes.fallo;
+  for (const viejo of falla ? [] : [false, true]) {
+    await p.evaluar('window.RES = null; delete globalThis.Opitascopio; location.reload(); 0');
+    await cargar();
+    const r = await correr(`seguir(${JSON.stringify({ x: antes.x, y: antes.y, fotos: antes.fotos, viejo })})`);
+    L.push(...r.pasos);
+    falla ??= r.fallo ?? r.errores[0];
+  }
+  p.cerrar();
+  const texto = `${falla ? '✖' : '✔'} ${L.length} pasos: ${L.join(', ')}${falla ? `\n  ${falla}` : ''}`;
+  return { fallas: falla ? 1 : 0, texto, detalles: [] };
+}
+
 /** Un video grabado con el microscopio simulado: se arma entero y, otra vez, saliendo a la mitad. */
 async function video() {
   const p = await abrir('?simulada&inclinado'); // sin &fondo: esa opción pone la cámara en lugar del video
@@ -69,6 +99,7 @@ const TODO = {
   'Exportación a tamaño real': () => pagina('pruebas/exportar.html'),
   'Paseo por la app': () => paseo(),
   'Paseo por la app, sin obreros': () => paseo({ sinObreros: true }),
+  'Seguir donde quedó': seguir,
   'Desde un video': video,
   'Enderezar una lámina enorme': curva,
 };

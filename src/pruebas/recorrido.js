@@ -122,48 +122,56 @@ window.terminar = async (R, verdad) => {
   }
 };
 
+/** Permiso, preparar y empezar, como lo haría una persona con la cámara. */
+window.empezarEscaneo = async (R, { mano = false, objetivo = 10 } = {}) => {
+  const d = ms => new Promise(r => setTimeout(r, ms));
+  const $ = s => document.querySelector(s);
+  const tx = s => $(s)?.innerText.replace(/\s+/g, ' ') ?? '';
+  const { sim } = Opitascopio.camaraSimulada, campo = Opitascopio.optica.campo(objetivo);
+  Opitascopio.app.aj.fuente = 'camara'; // un computador ofrecería el simulador; un teléfono, la cámara
+  $('[data-a=grabar]')?.click(); // solo sale si se abrió con el código de la grabadora
+  await d(400);
+  if ($('[data-a=salta]')) { // la primera vez sale la bienvenida
+    $('[data-a=salta]').click();
+    await d(200);
+    $('[data-a=modo][data-v=experto]').click();
+    await d(400);
+  }
+  $('[data-ir=nuevo]').click();
+  await d(250);
+  if (mano) document.querySelector('[data-g=agarre][data-v=mano]').click();
+  if (objetivo !== 10) $(`[data-a=o][data-v="${objetivo}"]`).click();
+  await d(100);
+  $('[data-a=prep]').click();
+  await d(900);
+  $('[data-a=cierraH]')?.click();
+  const t0 = performance.now();
+  while (!$('[data-a=empezar]')) {
+    if (performance.now() - t0 > 30000) throw new Error('No terminó de preparar: ' + tx('#guia'));
+    const g = tx('#guia b');
+    if (g !== R.pasos.at(-1)) R.pasos.push(g);
+    const foco = objetivo >= 40 ? Math.sin(performance.now() / 500) * campo * 1.2 : 0;
+    sim.z = sim.plano(sim.x, sim.y) + foco;
+    if (/de lado/.test(g)) sim.moverLamina(14, 0);
+    if (/otra perilla/.test(g)) sim.moverLamina(0, -14);
+    if (/Trae tejido/.test(g)) sim.ir(1500, 1100);
+    await d(50);
+  }
+  $('[data-a=empezar]').click();
+  await d(600);
+  $('[data-a=cierraH]')?.click();
+};
+
 window.recorrer = async ({ mano = false, objetivo = 10, tope = 60000 } = {}) => {
   const R = (window.RES = { pasos: [], errores: [] });
   addEventListener('error', e => R.errores.push(`${e.message} ${e.filename?.split('/').pop()}:${e.lineno}`));
   addEventListener('unhandledrejection', e => R.errores.push(String(e.reason?.stack ?? e.reason)));
   const d = ms => new Promise(r => setTimeout(r, ms));
   const $ = s => document.querySelector(s);
-  const tx = s => $(s)?.innerText.replace(/\s+/g, ' ') ?? '';
   const S = () => Opitascopio.sesion.S;
   const C = Opitascopio.camaraSimulada, sim = C.sim, campo = Opitascopio.optica.campo(objetivo);
   try {
-    Opitascopio.app.aj.fuente = 'camara'; // un computador ofrecería el simulador; un teléfono, la cámara
-    $('[data-a=grabar]').click();
-    await d(400);
-    if ($('[data-a=salta]')) { // la primera vez sale la bienvenida
-      $('[data-a=salta]').click();
-      await d(200);
-      $('[data-a=modo][data-v=experto]').click();
-      await d(400);
-    }
-    $('[data-ir=nuevo]').click();
-    await d(250);
-    if (mano) document.querySelector('[data-g=agarre][data-v=mano]').click();
-    if (objetivo !== 10) $(`[data-a=o][data-v="${objetivo}"]`).click();
-    await d(100);
-    $('[data-a=prep]').click();
-    await d(900);
-    $('[data-a=cierraH]')?.click();
-    const t0 = performance.now();
-    while (!$('[data-a=empezar]')) {
-      if (performance.now() - t0 > 30000) throw new Error('No terminó de preparar: ' + tx('#guia'));
-      const g = tx('#guia b');
-      if (g !== R.pasos.at(-1)) R.pasos.push(g);
-      const foco = objetivo >= 40 ? Math.sin(performance.now() / 500) * campo * 1.2 : 0;
-      sim.z = sim.plano(sim.x, sim.y) + foco;
-      if (/de lado/.test(g)) sim.moverLamina(14, 0);
-      if (/otra perilla/.test(g)) sim.moverLamina(0, -14);
-      if (/Trae tejido/.test(g)) sim.ir(1500, 1100);
-      await d(50);
-    }
-    $('[data-a=empezar]').click();
-    await d(600);
-    $('[data-a=cierraH]')?.click();
+    await empezarEscaneo(R, { mano, objetivo });
 
     const K = (940 / 640) * (640 / 631.4); // píxeles del motor por píxel del simulador
     const tomas = [];

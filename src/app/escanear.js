@@ -31,6 +31,31 @@
     }
   }
 
+  /** Cómo poner el 40× o el 100× sin romper la lámina. */
+  function pasosObjetivo(M, padre) {
+    const zona = [['Lleva la zona elegida al centro', 'Con el objetivo anterior. La app reconoce el lugar']];
+    const pasos = M >= 100 ? [
+      ['Enfoca con 10× y después con 40×', 'Y no toques más el macrométrico'],
+      ['Gira el revólver a medio camino', 'Pon una sola gota de aceite sobre la lámina'],
+      ['Encaja el 100×', 'La punta debe tocar el aceite, sin burbujas'],
+      ['Sube el condensador y abre el diafragma', 'El 100× necesita mucha más luz'],
+    ] : [
+      ['Enfoca con 10×', 'Así el 40× entra casi enfocado'],
+      ['Gira el revólver, mirando de lado', 'El 40× queda a medio milímetro de la lámina'],
+      ['Abre un poco el diafragma', 'Desde aquí, solo la perilla pequeña'],
+    ];
+    const lista = [...(padre ? zona : []), ...pasos].map(p => `<li><b>${p[0]}</b>${p[1]}</li>`).join('');
+    const aceite = '<p class="caja ojo" style="margin-bottom:16px">Con aceite puesto no regreses al 40× seco. Si pasó, '
+      + 'límpialo con papel para lentes antes de usarlo.</p>';
+    return {
+      titulo: M >= 100 ? 'Antes de usar el objetivo 100×' : 'Cambia al objetivo 40×',
+      html: `<ol class="lista">${lista}</ol>${M >= 100 ? aceite : ''}<button class="b" data-a="cierraH" style="width:100%">`
+        + `${M >= 100 ? 'Listo, toca el aceite' : 'Listo'}</button>`,
+    };
+  }
+  /** Pasado este tiempo, lo más probable es que el microscopio se haya usado para otra cosa. */
+  const OTRO_RATO = 3 * 36e5;
+
   /* ================= PREPARAR ================= */
   P.preparar = {
     n: 'Preparar', notas: [
@@ -42,14 +67,15 @@
       const viva = vigente(); if (!l && !Se.S) return ir('nuevo'); cargando('Encendiendo la cámara'); await A.espera(40); const S = await abrirSesion(l || Se.S.l, 'preparar'); if (!S || !viva()) return; l = S.l; const { sim, motor } = S, M = l.M, D = Opitascopio.detectores.Detectores;
       const R = { i: 0, ox: 62, oy: -48, t: 0, hecho: false, m: null, best: 0, foco: new Opitascopio.foco.Foco({ M, capacidades: sim.capacidades }), med: motor.med, sig: 0, k: null, mov: { x: 0, y: 0 }, dir: {}, quieto: 0, tp: 0 }, R0 = { x: sim.x, y: sim.y };
       if (!l.padre && !S.retoma) sim.z += O.campo(M) * (M >= 40 ? -3 : 2.4) * (sim.signo);
+      const yaTiene = motor.fotos.length > 0; // es la misma lámina de antes: solo se vuelve a acomodar el teléfono
       const T = {
         enc: { b: sim.real ? 'Pon la cámara en el ocular' : 'Centra el círculo', m: sim.real ? 'Hasta ver el círculo de luz' : 'Mueve el teléfono en el adaptador hasta llenar la guía', ic: 'foco', ok: 'Encuadre fijado', sim: 'Arrastra la imagen para mover el teléfono.' },
         foco: { b: 'Enfoca el tejido', m: '', ic: 'busca', ok: 'Nítido. Esta será la referencia', sim: 'Desliza la perilla para enfocar.' },
         fondo: { b: 'Busca vidrio vacío', m: 'Sirve para quitar la sombra de la lámpara de todas las fotos', ic: 'luz', ok: 'Luz medida', sim: 'Arrastra la imagen hasta que no quede tejido.' },
         lado: { b: l.dedo ? 'Empuja la lámina a la derecha' : 'Gira la perilla que va de lado', m: 'Que la lámina vaya hacia tu derecha', ic: 'flecha', ok: 'Entendido', sim: 'Usa la perilla «Lado», hacia la derecha.' },
         fon: { b: l.dedo ? 'Ahora empújala lejos de ti' : 'Ahora la otra perilla', m: 'Que la lámina se aleje de ti', ic: 'flecha', giro: -90, ok: 'Listo: las indicaciones coincidirán con tu mano', sim: 'Usa la perilla «Fondo», hacia la izquierda.' } };
-      const ids = sim.real && (l.padre || S.retoma) ? ['enc', 'foco'] : l.padre ? ['foco'] : sim.real ? ['enc', 'foco', 'lado', 'fon'] : ['enc', 'foco', 'fondo', 'lado', 'fon'], en = k => ids[R.i] === k, atras = () => l.padre ? ir('visor', Se.L.find(q => q.id === l.padre)) : ir('nuevo');
-      raiz.innerHTML = `<section class="esc ${aj.grande ? 'grande' : ''}"><canvas id="pv" aria-label="Vista de la cámara"></canvas><div class="arr"><div class="barra"><button class="ib" data-a="atras" aria-label="Volver">${ic('atras')}</button><b>Preparar</b><button class="ib" data-a="omitir" style="width:auto;border-radius:22px;padding:0 14px">Omitir este paso</button></div>
+      const ids = sim.real && (l.padre || yaTiene) ? ['enc', 'foco'] : l.padre ? ['foco'] : sim.real ? ['enc', 'foco', 'lado', 'fon'] : ['enc', 'foco', 'fondo', 'lado', 'fon'], en = k => ids[R.i] === k, atras = () => l.padre ? ir('visor', Se.L.find(q => q.id === l.padre)) : ir(yaTiene ? 'laminas' : 'nuevo');
+      raiz.innerHTML = `<section class="esc ${aj.grande ? 'grande' : ''}"><canvas id="pv" aria-label="Vista de la cámara"></canvas><div class="arr"><div class="barra"><button class="ib" data-a="atras" aria-label="Volver">${ic('atras')}</button><b>${yaTiene ? 'Seguir el escaneo' : 'Preparar'}</b><button class="ib" data-a="omitir" style="width:auto;border-radius:22px;padding:0 14px">Omitir este paso</button></div>
         <div class="prog">${ids.map(() => '<i></i>').join('')}</div><div class="guia" id="guia" role="status"></div></div><div class="aba"><div id="ctl"></div>${htmlPerilla}</div></section>`;
       const cv = $('#pv'), g = $('#guia'), ctl = $('#ctl'), gira = perilla(sim); let ult = '';
       const dice = (b, m, i, t = '', acc, giro) => { const q = b + m + (acc || ''); if (q === ult) return; ult = q; g.dataset.t = t; g.innerHTML = guiaHTML({ b, m, ic: i, acc, giro }); hablar(b); };
@@ -57,9 +83,9 @@
         ctl.innerHTML = `${en('foco') ? '<div class="pq">Nitidez medida en la imagen</div><div class="medidor"><i id="mi"></i><u id="mu"></u></div>' : ''}<div class="simin"><b>Simulador.</b> ${p.sim}<button data-a="hacer">Hacer este paso por mí</button></div>${sim.real && en('enc') && sim.traseras?.length > 1 ? '<button class="b ap" data-a="otraCamara" style="width:100%">Cambiar de cámara</button>' : ''}`; };
       const sigue = () => { if (R.i < ids.length - 1) { R.i++; fija(); } else { if (!l.padre) { sim.ir(R0.x, R0.y); sim.z = sim.plano(sim.x, sim.y); } ctl.innerHTML = `<button class="b" data-a="empezar">Empezar a escanear</button>`; $('.b', ctl).focus(); $('.perilla', raiz).hidden = true; } };
       const listo = (msg) => { if (R.hecho) return; R.hecho = true; const p = T[ids[R.i]]; tono(880, 1320); dice(msg || p.ok, '', 'si', 'bien'); $$('.prog i', raiz)[R.i].className = 'ya'; const v = viva; setTimeout(() => v() && sigue(), quieto ? 400 : 900); };
-      if (M >= 40) {
-        const z = l.padre ? [['Lleva la zona elegida al centro', 'Con el objetivo anterior. La app reconoce el lugar']] : [], ps = M >= 100 ? [...z, ['Enfoca con 10× y después con 40×', 'Y no toques más el macrométrico'], ['Gira el revólver a medio camino', 'Pon una sola gota de aceite sobre la lámina'], ['Encaja el 100×', 'La punta debe tocar el aceite, sin burbujas'], ['Sube el condensador y abre el diafragma', 'El 100× necesita mucha más luz']] : [...z, ['Enfoca con 10×', 'Así el 40× entra casi enfocado'], ['Gira el revólver, mirando de lado', 'El 40× queda a medio milímetro de la lámina'], ['Abre un poco el diafragma', 'Desde aquí, solo la perilla pequeña']];
-        hoja(M >= 100 ? 'Antes de usar el objetivo 100×' : 'Cambia al objetivo 40×', `<ol class="lista">${ps.map(p => `<li><b>${p[0]}</b>${p[1]}</li>`).join('')}</ol>${M >= 100 ? '<p class="caja ojo" style="margin-bottom:16px">Con aceite puesto no regreses al 40× seco. Si pasó, límpialo con papel para lentes antes de usarlo.</p>' : ''}<button class="b" data-a="cierraH" style="width:100%">${M >= 100 ? 'Listo, toca el aceite' : 'Listo'}</button>`);
+      if (M >= 40 && !yaTiene) {
+        const q = pasosObjetivo(M, l.padre);
+        hoja(q.titulo, q.html);
       }
       Object.assign(E.acc, {
         cierraH: () => $('.velo', raiz)?.remove(), atras, empezar: () => ir('escanear', l), hacer: () => { R.auto = true; },
@@ -146,6 +172,7 @@
       Object.assign(E.acc, {
         salir: () => l.padre ? ir('visor', Se.L.find(q => q.id === l.padre)) : ir('laminas'), cierraH, son: b => { aj.sonido = !aj.sonido; A.guardarAj(); b.setAttribute('aria-pressed', aj.sonido); b.innerHTML = ic(aj.sonido ? 'son' : 'mudo'); tono(880); }, voz: b => { aj.voz = !aj.voz; A.guardarAj(); b.setAttribute('aria-pressed', aj.voz); if (aj.voz) hablar(cola.a ? cola.a.b : 'Voz guía activada', true); },
         ayuda: () => { const a = cola.a; H(a && a.nivel < 7 ? 'Sobre este aviso' : 'Tú mueves y enfocas. Yo tomo las fotos.', a && a.nivel < 7 ? `<p style="margin-bottom:12px"><b>${a.b}.</b> ${a.m}</p>${a.nivel === 5 ? `<div class="demo">${Ay.DEMO.micro}</div>` : ''}<p class="dim pq" style="margin:12px 0 16px">${EXPLICA[a.id.replace(/\d+$/, '')] || 'Si no se resuelve, siempre puedes guardar así o dejar el hueco y seguir.'}</p><button class="b" data-a="cierraH" style="width:100%">Entendido</button>` : `<ol class="pasos"><li>${D.encaja}<span><b>Lleva el marco al hueco</b>La línea punteada indica dónde va la siguiente foto</span></li><li>${D.enfoca}<span><b>Si hace falta, gira la perilla pequeña</b>Antes lo intento yo con el lente del teléfono</span></li><li>${D.completa}<span><b>Sigue las líneas amarillas</b>Por ahí continúa el tejido</span></li></ol><button class="b" data-a="cierraH" style="width:100%">Entendido</button>`); },
+        encuadrar: () => ir('preparar', l),
         muestra: () => H('Cómo enfocar', Ay.HTML_MUESTRA()), revisa: () => H('Qué revisar', Ay.HTML_REVISAR(M)),
         arreglado: () => { cierraH(); for (const e of ['alreves', 'aceite40']) if (sim.ev[e]) { sim.resolver(e); sim.z = sim.plano(sim.x, sim.y) + O.campo(M); } motor.foco.nuevoSitio(T); motor.foco.fase = null; motor.foco.fallidos = []; }, volvi: () => { if (!sim.alReves()) sim.z = sim.plano(sim.x, sim.y) + O.campo(M) * 1.5; sim.contacto = false; motor.foco.nuevoSitio(T); motor.foco.fase = null; },
         acepta: () => { const f = captura(sim.ult, true); avisar(f ? 'Guardada y marcada para revisar' : 'No encaja con las vecinas: no la guardé'); }, salta: () => { motor.omitir(); avisar('Se dejó el hueco. Puedes recuperarlo en Revisar'); }, tope: () => { motor.tope(); avisar('Anotado: por ahí no se puede seguir'); }, alreves: () => { if (l.ejes) l.ejes = l.ejes.map(v => -v); avisar('Corregido: di la vuelta a las indicaciones'); motor.obT = T; },
@@ -170,10 +197,15 @@
       const brujula = l.ejes ? (dx, dy) => { const [a, b, c, d] = l.ejes, det = a * d - b * c, u = -(dx * d - dy * c) / det, v = -(a * dy - b * dx) / det, x = Math.abs(u) > Math.abs(v); return x ? `${l.dedo ? 'Empuja la lámina' : 'Perilla de lado'}: lámina a tu ${u > 0 ? 'derecha' : 'izquierda'}` : `${l.dedo ? 'Empuja la lámina' : 'Perilla de fondo'}: lámina ${v > 0 ? 'lejos de ti' : 'hacia ti'}`; } : null;
       const auto = a => { const x = E.acc; if (a === 'aceptar') { if (!captura(sim.ult, true)) motor.omitir(); } else if (a === 'tope') motor.tope(); else if (a === 'fragmento') x.fragmento(); else if (a === 'pregunta') { const p = motor.pregunta, q = motor.fotos.filter(f => f.x0 != null).sort((m, n) => Math.hypot(m.gx - p.x, m.gy - p.y) - Math.hypot(n.gx - p.x, n.gy - p.y))[0]; const si = (!!q && Math.hypot(sim.x - q.x0 - (p.x - q.gx), sim.y - q.y0 - (p.y - q.gy)) < 90); si ? x.mismo() : x.otroCorte(); } else if (a === 'resolver') { if (s.bloqueo === 'telefono') sim.resolver('telefono'); else if (s.bloqueo === 'parpadeo') sim.resolver('parpadeo'); else if (s.bloqueo) x.limpie(); } };
       if (!aj.visto) { aj.visto = true; A.guardarAj(); E.acc.ayuda(); }
+      else if (l.real && M >= 40 && S.retoma && Date.now() - (l.toca || 0) > OTRO_RATO && !S.recordado) {
+        const q = pasosObjetivo(M, l.padre);
+        S.recordado = true;
+        H(q.titulo, q.html);
+      }
 
       /** Sin ocular a la vista no se sigue ni se dispara: lo que ve la cámara no es la lámina. */
       function sinOcular(t, im) {
-        const a = cola.poner({ id: 'ocular', nivel: 1, tipo: 'mal', ic: 'tel', b: 'No veo el ocular', m: 'Vuelve a poner la cámara sobre el ocular, hasta ver el círculo de luz' }, t);
+        const a = cola.poner({ id: 'ocular', nivel: 1, tipo: 'mal', ic: 'tel', b: 'No veo el ocular', m: 'Vuelve a poner la cámara sobre el ocular, hasta ver el círculo de luz', acc: [['encuadrar', 'Volver a encuadrar']] }, t);
         if (a) { g.dataset.t = a.tipo; g.innerHTML = guiaHTML(a); if (!a.mismo) { hablar(a.b, true); tono(330, 262); } }
         Gr.camara(im, false);
       }
@@ -201,7 +233,7 @@
         if (situ && sitT == null && (situ.tras === 'completo' ? ['completo', 'con_huecos'].includes(s.plan.estado) : motor.fotos.length >= (situ.tras ?? 0)) && motor.estado === 'siguiendo') { sitT = t; const c = { sim, motor }; situ.provoca?.(c); if (c.otra) { sim.ir(...c.otra); motor.estado = 'vidrio'; motor.desdeVidrio = true; motor.tVid = t - 9; } if (situ.provoca) avisar('Situación: ' + situ.n); }
         const lost = s.estado === 'perdido' || s.estado === 'vidrio'; tPerd = lost ? tPerd + dt : 0; tQ = motor.quieto ? tQ + dt : 0;
         const f = s.foco, girando = f?.girando && ['micro', 'macro'].includes(f.fase); if (girando && t - tT > .2) { tT = t; tono(240 + 560 * Math.min(1, (f.guia || 0) / 1.8)); }
-        const a = cola.poner(Ay.elegir(s, { M, seriados: motor.aj.seriados, cap: sim.capacidades, guiado: l.guiado, vel: motor.rapidez || 0, fotos: motor.fotos.length, enIsla: motor.fotos.some(q => q.isla === motor.isla), perdido: tPerd, retoma: S.retoma, confirma: motor.confirma, sinEspacio, luzCambio: t - luzT < 2.6, auto: aj.auto || !!mano, esperaMov: !!motor.esperaMov, forzado: !!motor.forzado, brujula, sospecha: motor.foco.sospecha, hay: motor.hay, quieto: tQ }), t);
+        const a = cola.poner(Ay.elegir(s, { M, seriados: motor.aj.seriados, cap: sim.capacidades, guiado: l.guiado, vel: motor.rapidez || 0, fotos: motor.fotos.length, enIsla: motor.fotos.some(q => q.isla === motor.isla), perdido: tPerd, retoma: S.retoma, confirma: motor.confirma, sinEspacio, real: sim.real, luzCambio: t - luzT < 2.6, auto: aj.auto || !!mano, esperaMov: !!motor.esperaMov, forzado: !!motor.forzado, brujula, sospecha: motor.foco.sospecha, hay: motor.hay, quieto: tQ }), t);
         if (a) { const foc = g.contains(document.activeElement); g.dataset.t = a.tipo; g.innerHTML = guiaHTML(a); if (foc) $('button', g)?.focus(); if (!a.mismo) { hablar(a.voz || a.b, a.nivel <= 3); if (a.nivel === 1) tono(220, 220); else if (a.nivel === 3) tono(330, 262); } }
         const n = s.medida?.n, b = $('#nb'), U = Opitascopio.nitidez.SUFICIENTE; b.style.width = (n || 0) * 100 + '%'; b.className = n >= U ? 'ok' : n < .3 ? 'mal' : ''; $('#np').style.left = Math.min(1, motor.foco.pico) * 100 + '%'; $('#nt').textContent = n == null ? 'Sin tejido' : n >= U ? 'Nítido' : n < .3 ? 'Borroso' : 'Regular';
         const fin = ['completo', 'con_huecos'].includes(s.plan.estado), bt = $('#fin'); bt.className = fin ? 'b' : 'b ap'; const tx = fin ? 'Revisar el lienzo' : 'Terminar aquí'; if (bt.textContent !== tx) bt.textContent = tx; $('#desh').disabled = !motor.ops.length; $('#disp').classList.toggle('flash', flash > 0); Opitascopio.lab?.pintar?.();
