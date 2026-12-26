@@ -97,7 +97,7 @@ It has been used on real phones, one iPhone and one Android. The figures below c
 | Hand-held phone, tilted and shaking | 16 to 22 photos in 30 to 40 seconds |
 | Slide built from a 24-second hand-held video | 13 photos in a single canvas |
 
-The phone-only version has been used on one iPhone and one Android. What is new in 1.2.0 and scanning from a video have been checked on a computer: they **still need trying on real phones**.
+The phone-only version has been used on one iPhone and one Android. Version 1.2.0 has been used on an iPhone with a 232-photo slide. The fixes in 1.2.1, straightening huge slides and scanning from a video have been checked on a computer: they **still need trying on real phones**.
 
 Details, and what is **not** proven, are in [docs/pruebas.md](docs/pruebas.md) (in Spanish).
 

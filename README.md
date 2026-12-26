@@ -105,7 +105,7 @@ Se ha usado con teléfonos reales, un iPhone y un Android. Las cifras de esta ta
 | Teléfono en la mano, torcido y con pulso | entre 16 y 22 fotos en 30 a 40 segundos |
 | Lámina armada desde un video de 24 segundos, en la mano | 13 fotos en un solo lienzo |
 
-La versión sin computador ya se ha usado en un iPhone y en un Android. Lo nuevo de la 1.2.0 y el escaneo desde un video se han comprobado en un computador: **falta probarlos en teléfonos reales**. Los detalles, y lo que **no** está demostrado, en [docs/pruebas.md](docs/pruebas.md).
+La versión sin computador ya se ha usado en un iPhone y en un Android. La 1.2.0 se usó en un iPhone con una lámina de 232 fotos. Lo corregido en la 1.2.1, enderezar láminas enormes y el escaneo desde un video se han comprobado en un computador: **falta probarlos en teléfonos reales**. Los detalles, y lo que **no** está demostrado, en [docs/pruebas.md](docs/pruebas.md).
 
 ## Límites
 

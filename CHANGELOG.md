@@ -2,6 +2,19 @@
 
 Las versiones siguen el [versionado semántico](https://semver.org/lang/es/).
 
+## 1.2.1
+
+Dos errores que aparecieron en un iPhone, con una lámina real de 232 fotos.
+
+- Corregido: en láminas grandes la app **perdía el lugar aunque la imagen encajara**. A veces lo encontraba y lo soltaba cada segundo; otras, no volvía a encontrarlo hasta cerrar la app. Casi siempre un lado del ocular se ve algo más oscuro que el otro, y la app lo tomaba por un cambio de lámpara. Al avanzar lo iba acumulando, hasta quedarse sin contraste. Pasaba desde la 1.0.0, pero se necesitaban muchas fotos para notarlo.
+- Si lleva un rato perdida, la app revisa sola su cuenta de la luz. Antes solo se arreglaba saliendo y volviendo a entrar.
+- Corregido: **«Sigue donde quedaste» parecía empezar un escaneo nuevo**. Ahora abre directo en el lienzo. A 40× y 100×, si pasaron varias horas, recuerda cómo poner el objetivo sin romper la lámina.
+- Si el teléfono quedó en otra posición, «Volver a encuadrar» sale en el mismo aviso.
+- Abrir los controles del teléfono, empezar a grabar la pantalla o recibir una llamada ya no hace perder el lugar.
+- Corregido: el aviso «Creo reconocerlo» se quedaba puesto aunque ya no reconociera nada.
+
+Las láminas empezadas con versiones anteriores se siguen igual.
+
 ## 1.2.0
 
 Hecha para láminas grandes. Con las mismas imágenes, cada posición y cada píxel salen iguales que en la 1.1.2. Las cifras, y cómo comprobarlas, en [docs/rendimiento.md](docs/rendimiento.md).

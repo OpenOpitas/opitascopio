@@ -12,7 +12,7 @@ Comprueban, sin navegador, que todo el código se puede leer, que el motor sigue
 npm run test:navegador
 ```
 
-Lo que solo se puede ver en un navegador, con el Chrome, Edge, Brave o Chromium que ya haya en el equipo y sin abrir ninguna ventana: el guardado (cierres a la mitad, falta de espacio, dos ventanas, láminas de versiones anteriores), las copias de seguridad, incluso dañadas, la exportación a tamaño real, una lámina armada desde un video, la pantalla que endereza láminas enormes y un paseo por toda la app tocando los botones, con obreros y sin ellos. Necesita Node.js 22 o posterior.
+Lo que solo se puede ver en un navegador, con el Chrome, Edge, Brave o Chromium que ya haya en el equipo y sin abrir ninguna ventana: el guardado (cierres a la mitad, falta de espacio, dos ventanas, láminas de versiones anteriores), las copias de seguridad, incluso dañadas, la exportación a tamaño real, una lámina armada desde un video, dejar un escaneo a medias y seguirlo con la app recién abierta, la pantalla que endereza láminas enormes y un paseo por toda la app tocando los botones, con obreros y sin ellos. Necesita Node.js 22 o posterior.
 
 Para correr solo una parte: `npm run test:navegador -- Guardado`, o el comienzo de cualquier otro nombre de los que imprime.
 
@@ -69,7 +69,9 @@ La carpeta `mediciones/` está fuera del repositorio a propósito: puede mostrar
 
 ### Reales
 
-Se ha usado en un iPhone y en un Android. Con el video de un escaneo real a 40×, en iPhone con adaptador, se midió el seguimiento: el motor pierde el lugar el 8 % del tiempo y lo recupera solo en pocos segundos. Esas imágenes no se publican, así que nadie de fuera puede repetir esa cifra; sí puede medir la suya con las herramientas de arriba. Son **pocos equipos**: hacen falta más microscopios y teléfonos.
+Se ha usado en un iPhone y en un Android. Con el video de un escaneo real a 40×, en iPhone con adaptador, se midió el seguimiento: el motor pierde el lugar el 9 % del tiempo y lo recupera solo en pocos segundos. Esas imágenes no se publican, así que nadie de fuera puede repetir esa cifra; sí puede medir la suya con las herramientas de arriba. Son **pocos equipos**: hacen falta más microscopios y teléfonos.
+
+La 1.2.0 se usó en un iPhone con una lámina real de 232 fotos, que se pudo volver a abrir y seguir escaneando. Ahí aparecieron los dos errores que corrige la 1.2.1. Sus causas se encontraron con dos videos de la pantalla, y se reproducen en `seguimiento.test.mjs` y en `Seguir donde quedó`. **Falta comprobar la 1.2.1 en un teléfono.**
 
 ### Simulados
 
@@ -122,6 +124,6 @@ El orden en que se corren las situaciones cambia algo los resultados: para compa
 - Que funcione con cualquier microscopio, teléfono o tejido.
 - Que las medidas en micras sean exactas: hay que calibrar con una regla de microscopio.
 - Que el enfoque automático baste a 100× con aceite: no se ha probado de verdad.
-- Que lo nuevo de la 1.2.0 y el escaneo desde un video vayan bien en un teléfono real: se han comprobado en un computador, con cámara y teléfono simulados. La versión sin computador, en su 1.1.2, sí se ha usado en un iPhone y en un Android.
+- Que lo corregido en la 1.2.1, enderezar una lámina enorme y el escaneo desde un video vayan bien en un teléfono real: se han comprobado en un computador, con cámara y teléfono simulados.
 - Cuánto tarda en un teléfono una lámina de cientos de fotos: las cifras de [rendimiento.md](rendimiento.md) son de un computador.
 - Que sirva para diagnosticar. No es su propósito.

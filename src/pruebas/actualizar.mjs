@@ -52,6 +52,8 @@ const antes = await correr('hacer las láminas', `
   $('[data-a=sinInstalar]')?.click();
   Object.assign(A.aj, { modo: 'experto', sinInstalar: true });
   A.guardarAj();
+  // desde la 1.2.0, lo que no pasa por el almacén no se guarda
+  const anotar = campos => (Al.cambiar ? Al.cambiar(Se.S.l, campos) : Object.assign(Se.S.l, campos));
   const hacer = async nombre => {
     A.ir('importar');
     $('[data-a=ej]').click();
@@ -60,12 +62,13 @@ const antes = await correr('hacer las láminas', `
     await hasta(() => /Abrir este/.test($('#org').innerText), 'organizar');
     $('#org').click();
     await hasta(() => $('#rv'), 'revisar');
-    Se.S.l.nombre = nombre;
+    await Se.guardar();
+    await anotar({ nombre });
   };
   await hacer('A medias');
   await Se.cerrar();
   await hacer('Unida');
-  Se.S.l.notas = [{ x: 500, y: 500, n: 'Cripta', d: 'Etiqueta tuya.', mia: true }];
+  await anotar({ notas: [{ x: 500, y: 500, n: 'Cripta', d: 'Etiqueta tuya.', mia: true }] });
   $('[data-ir=unir]').click();
   await hasta(() => $('#ab') && !$('#ab').disabled, 'unir');
   await Se.cerrar();
