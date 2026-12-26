@@ -121,6 +121,28 @@ Opitascopio.detectores = (() => {
       }
       return o;
     }
+    /** La lámpara está cambiando. Lo aprendido en este mismo cuadro se deshace: aún no se sabía. */
+    avisarCambio() {
+      this.cambiaLuz = true;
+      if (this.medido || !this.previo) return;
+      this.fondo = this.previo;
+      this.previo = null;
+      this.ajustarFondo();
+    }
+    /** ¿Es posible esa cuenta de la luz para una imagen? m: sus bloques. Nada se ve más claro que el vidrio, y casi
+        siempre hay algo al menos la mitad de claro. Si no cabe entre esas dos, devuelve la que sale de lo más claro. */
+    luzPosible(m, gan) {
+      const claro = v => ordenar(Float32Array.from({ length: 256 }, (_, k) => v[k * 3 + 1]))[243];
+      const suya = claro(m) / claro(this.liso);
+      return !(suya > .02) || (gan > suya * .9 && gan < suya * 2) ? gan : suya;
+    }
+    /** Revisa la cuenta con lo que se ve ahora. Devuelve si estaba mal. */
+    reponerLuz() {
+      if (!this.liso || !this.blq) return false;
+      const antes = this.gan;
+      this.gan = this.luzPosible(this.blq.m, antes);
+      return this.gan !== antes;
+    }
     /** La persona mostró vidrio vacío: este es el fondo exacto. */
     fijarFondo(rgb) { const q = this.bloques(rgb); this.fondo = q.m; this.medido = true; this.gan = 1; this.ajustarFondo(); this.texVidrio = ordenar(q.tex)[230]; }
     /** La persona asegura que hay tejido aunque casi no se vea: se baja la exigencia. */
@@ -132,9 +154,17 @@ Opitascopio.detectores = (() => {
     /** Máscara de tejido de 16 x 16. Combina absorción de luz y textura, relativas al fondo. */
     tejido(rgb, ruido) {
       const { m, tex } = this.blq = this.bloques(rgb);
-      if (!this.medido) { // fondo automático: lo más claro visto en cada lugar, suavizado con el conjunto
+      const espera = this.cambiaLuz && this.vistas; // mientras la lámpara cambia, lo claro puede ser solo la lámpara
+      this.cambiaLuz = false;
+      if (!this.medido && !espera) { // fondo automático: lo más claro visto en cada lugar, suavizado con el conjunto
+        this.previo = this.fondo.slice();
         const mx = [0, 1, 2].map(c => Float32Array.from({ length: 256 }, (_, k) => m[k * 3 + c]).sort()[243]);
-        const G = this.fondo; for (let i = 0; i < G.length; i++) { const v = m[i]; G[i] = this.vistas ? Math.max(G[i] * .9996, v, mx[i % 3] * .72) : Math.max(v, mx[i % 3] * .82); } if (this.vistas++ % 6 === 0) this.ajustarFondo();
+        const G = this.fondo, e = 1 / this.gan; // el fondo se guarda como si la lámpara no hubiera cambiado
+        for (let i = 0; i < G.length; i++) {
+          const v = m[i] * e, claro = mx[i % 3] * e;
+          G[i] = this.vistas ? Math.max(G[i] * .9996, v, claro * .72) : Math.max(v, claro * .82);
+        }
+        if (this.vistas++ % 6 === 0) this.ajustarFondo();
       }
       return this.mascara(m, tex, ruido, this.gan);
     }

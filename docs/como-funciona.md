@@ -35,6 +35,9 @@ Medido en un uso real, cuyas imágenes no se publican: con el teléfono algo inc
 - Si una foto no encaja, se pide una más cerca antes de darse por perdido.
 - En tejido real, dos vecinas correctas se parecen entre 0,6 y 0,8, no 0,9 como en el simulador. Por eso también vale que el lugar no tenga rival.
 - Solo se pregunta si es otro corte cuando se cruzó vidrio vacío: sin cruzarlo, el tejido es continuo.
+- El brillo del mismo tejido en dos momentos dice si la lámpara cambió. Se compara **después de quitar la sombra del ocular**: si no, pasar de un lado más claro a uno más oscuro parece un cambio de lámpara, y ese error se multiplica en cada campo que se avanza.
+- Si pasa segundo y medio perdido, se comprueba que esa cuenta de la luz sea posible: nada puede verse más claro que el vidrio.
+- Si la cámara se corta un momento y llega todo negro, se espera hasta 5 segundos sin dar el lugar por perdido.
 
 ## Unir las fotos
 

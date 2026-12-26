@@ -147,6 +147,113 @@ test('reconoce cualquier foto ya tomada, no solo la primera', () => {
   assert.equal(motor.pregunta, null);
 });
 
+/** Cambia la luz de una imagen: toda, o más abajo que arriba. */
+function alumbrar(lec, { todo = 1, abajo = 0 }) {
+  const { rgb, g128, g64 } = lec;
+  for (let k = 0; k < N * N; k++) {
+    const f = todo * (1 - abajo * (Math.floor(k / N) + 0.5) / N);
+    g128[k] *= f;
+    for (let c = 0; c < 3; c++) rgb[k * 3 + c] *= f;
+  }
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const i = y * 256 + x * 2;
+      g64[y * 64 + x] = (g128[i] + g128[i + 1] + g128[i + N] + g128[i + N + 1]) / 4;
+    }
+  }
+  return lec;
+}
+
+/** Baja por la lámina, con la luz que toque en cada momento. */
+function bajar({ semilla, luz, hasta = 2200 }) {
+  const tejido = crearTejido(semilla), r = azar(semilla + 1), DT = 1 / 12;
+  const ajustes = { calmado: true, sinTemblor: true, seriados: null };
+  const op = { M: 10, upp: 2, guiado: false, capacidades: { enfoque: 'sistema' }, ajustes };
+  const motor = new Opitascopio.motor.Motor(op), enfocado = { listo: true, copiar: [], orden: null, fase: 'ok' };
+  motor.foco.evaluar = () => enfocado;
+  motor.f = enfocado;
+  motor.lente.mirar = () => false;
+  let t = 0, y = -2200, perdidos = 0;
+  for (let k = 0; y < hasta; k++, t += DT) {
+    if (k % 20 < 11) y += 30;
+    motor.procesar(alumbrar(mirar(tejido, { x: 0, y }, [0, 0, 0], r), luz(t)), t);
+    perdidos += motor.estado !== 'siguiendo';
+  }
+  return { motor, tejido, r, t, y, perdidos };
+}
+
+for (const semilla of [7, 101]) {
+  test(`un lado más oscuro no se toma por un cambio de lámpara, semilla ${semilla}`, () => {
+    const { motor, perdidos } = bajar({ semilla, luz: () => ({ abajo: 0.25 }) });
+    assert.ok(motor.det.gan > 0.85 && motor.det.gan < 1.18, `la cuenta de la luz llegó a ${motor.det.gan.toFixed(2)}`);
+    assert.equal(perdidos, 0);
+  });
+}
+
+test('un cambio de lámpara de verdad sí se nota', () => {
+  const { motor, perdidos } = bajar({ semilla: 7, luz: t => ({ todo: t < 5 ? 1 : 0.55, abajo: 0.25 }) });
+  assert.ok(motor.det.gan > 0.48 && motor.det.gan < 0.64, `la cuenta de la luz quedó en ${motor.det.gan.toFixed(2)}`);
+  assert.equal(perdidos, 0);
+});
+
+test('si la lámpara sube, o baja y vuelve, el vidrio se sigue calculando bien', () => {
+  const sube = t => ({ todo: t < 5 ? 0.6 : Math.min(1, 0.6 + (t - 5) / 10) });
+  const baja = t => ({ todo: t > 5 && t < 12 ? 0.55 : 1 });
+  for (const [nombre, luz] of Object.entries({ sube, baja })) {
+    const { motor } = bajar({ semilla: 7, luz }), medio = (8 * 16 + 8) * 3 + 1;
+    const vidrio = motor.det.liso[medio] * motor.det.gan / 176; // 176: el verde del vidrio en el tejido inventado
+    assert.ok(vidrio > 0.86 && vidrio < 1.14, `${nombre}: calcula el vidrio a ${vidrio.toFixed(2)} del verdadero`);
+  }
+});
+
+test('con la cuenta de la luz mal, encuentra el lugar y no lo vuelve a soltar', () => {
+  for (const mala of [0.3, 6, 20]) {
+    const { motor, tejido, r, t, y } = bajar({ semilla: 7, luz: () => ({}), hasta: -400 });
+    motor.det.gan = mala;
+    motor.perderse('perdido');
+    const cuenta = { reencontrado: 0, perdido: 0 };
+    for (let k = 1; k < 96; k++) {
+      const s = motor.procesar(mirar(tejido, { x: 0, y: y - 60 }, [0, 0, 0], r), t + k / 12);
+      for (const e of s.eventos) if (e in cuenta) cuenta[e]++;
+    }
+    assert.deepEqual(cuenta, { reencontrado: 1, perdido: 0 }, `con la luz en ${mala}`);
+    assert.equal(motor.estado, 'siguiendo');
+  }
+});
+
+test('un corte de la cámara no hace perder el lugar, y una lámpara apagada sí se avisa', () => {
+  const { motor, tejido, r, t, y } = bajar({ semilla: 7, luz: () => ({}), hasta: -900 });
+  const negra = () => alumbrar(mirar(tejido, { x: 0, y }, [0, 0, 0], r), { todo: 0 });
+  let ahora = t;
+  for (const fin = t + 2.6; ahora < fin; ahora += 1 / 12) motor.procesar(negra(), ahora);
+  const antes = { ...motor.pos };
+  for (const fin = ahora + 1; ahora < fin; ahora += 1 / 12) {
+    motor.procesar(mirar(tejido, { x: 0, y }, [0, 0, 0], r), ahora);
+    assert.equal(motor.estado, 'siguiendo');
+  }
+  assert.ok(Math.hypot(motor.pos.x - antes.x, motor.pos.y - antes.y) < 8);
+  let s;
+  for (const fin = ahora + 7; ahora < fin; ahora += 1 / 12) s = motor.procesar(negra(), ahora);
+  assert.ok(s.bloqueo, 'siguió callado con todo negro');
+});
+
+test('una foto guardada con la cuenta de la luz mal no convierte el vidrio en tejido', () => {
+  const { motor, tejido, r } = bajar({ semilla: 7, luz: () => ({}), hasta: -1500 });
+  const vidrio = mirar(new Float32Array(LADO * LADO), { x: 0, y: 0 }, [0, 0, 0], r).rgb;
+  const mitad = mirar(tejido, { x: 0, y: 0 }, [0, 0, 0], r).rgb;
+  for (let k = 0; k < N * N * 3; k++) if (k % (N * 3) >= N * 1.5) mitad[k] = vidrio[k];
+  const { m, tex } = motor.det.bloques(mitad);
+  for (const gan of [0.1, 1, 9]) {
+    motor.fotos = [{ ...motor.fotos[0], blq: { m, t: tex }, gan, fija: null }];
+    motor.det.gan = 1;
+    motor.aprenderFondo(vidrio, 2);
+    const { tej } = motor.fotos[0];
+    let enVidrio = 0, enTejido = 0;
+    for (let k = 0; k < 256; k++) if (k % 16 > 8) enVidrio += tej[k]; else if (k % 16 < 7) enTejido += tej[k];
+    assert.ok(enVidrio < 8 && enTejido > 90, `con la luz en ${gan}: ${enVidrio} de vidrio y ${enTejido} de tejido`);
+  }
+});
+
 test('deshacer la deformación devuelve el punto original', () => {
   const { factor, inverso } = Opitascopio.lente;
   for (const forma of [TORCIDO, [0.08, -0.06, 0.03], [0, 0, 0]]) {
